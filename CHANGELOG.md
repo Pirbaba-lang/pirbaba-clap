@@ -19,10 +19,19 @@ All five Step 3 directions:
   `is-at-least` + `-s -S -C` _arguments options, fish root
   condition no longer leaks into subcommands, elvish/PowerShell
   leading blank + `-Native`, per-shell escaping). Still not
-  byte-identical to clap_complete/clap_mangen; no cargo/rustc on
-  this machine, so no byte-diff harness was built — exactness is
-  asserted against upstream wording/snapshot research, not a
-  measured snapshot diff.
+  byte-identical to clap_complete/clap_mangen.
+  Measured exactness (Step 3 harness, /tmp only, not committed):
+  same command tree as examples/generate rendered by real clap
+  4.6.10 (clap_builder/clap_complete/clap_mangen path deps) vs
+  pirbaba-clap. Diff lines (diff `<`+`>` count): short help
+  17 vs 17 lines, diff 4 (wrap point + trailing blank); long
+  help 33 vs 17, diff 36 (upstream next-line long format not
+  replicated); unknown-arg error identical (diff 0);
+  missing-value error identical (diff 0); man 72 vs 70, diff 4;
+  bash completion 164 vs 38, diff 188; zsh 132 vs 24, diff 148;
+  fish 48 vs 9, diff 57; elvish 57 vs 16, diff 63; powershell
+  69 vs 13, diff 74. Completions are structurally closer but
+  far from byte-identical.
 - **Derive**: codegen tool ported from Python to Pirbaba
   (`tools/derive/`, built and drift-checked in CI; Python tool
   removed). Wider schema (subcommands, groups,

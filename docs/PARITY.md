@@ -78,8 +78,8 @@ slice below in one file, `src/lib.prr` (~7,100 lines), plus
 ## Step 3 movement
 
 All five Step 3 directions ran: **A exactness** (wording/order/
-Jaro/smart-usage/completion-structure; no byte-diff harness —
-no cargo/rustc on this machine, so no snapshot-parity claim),
+Jaro/smart-usage/completion-structure; measured against real
+clap 4.6.10 with a /tmp harness — see below),
 **B derive growth** (Pirbaba tool, wider schema, typed struct),
 **C remaining builder surface** (mut_arg, default_value_if,
 last, trailing_var_arg, external subcommands, remove/try_get/
@@ -93,6 +93,19 @@ width**, **E release hygiene** (0.3.0, CHANGELOG,
 subcommand rules, ArgMatches-rest, errors-format, styling,
 derive, completions (dynamic), Unicode width, debug asserts —
 MISSING rows left: ValueEnum, macros, OsString.
+
+Measured exactness (Step 3 harness, /tmp only, not committed):
+same command tree as examples/generate rendered by real clap
+4.6.10 (clap_builder/clap_complete/clap_mangen path deps) vs
+pirbaba-clap. Diff lines (diff `<`+`>` count): short help
+17 vs 17 lines, diff 4 (wrap point + trailing blank); long
+help 33 vs 17, diff 36 (upstream next-line long format not
+replicated); unknown-arg error identical (diff 0);
+missing-value error identical (diff 0); man 72 vs 70, diff 4;
+bash completion 164 vs 38, diff 188; zsh 132 vs 24, diff 148;
+fish 48 vs 9, diff 57; elvish 57 vs 16, diff 63; powershell
+69 vs 13, diff 74. Completions are structurally closer but
+far from byte-identical.
 
 ## Proposed Step 4 gates (user chooses)
 
