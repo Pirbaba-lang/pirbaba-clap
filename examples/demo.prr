@@ -1,0 +1,36 @@
+byabohar std;
+byabohar clap;
+// Mirrors upstream clap examples/demo.rs shape (builder API form):
+// name/version/about/author, -n/--name, -c/--count default 1,
+// plus -d/--debug flag.
+kaj mul() -> songkhya {
+  dhoro bodlano cmd: Command = Command::notun("demo")
+    .version("0.1.0")
+    .author("Pirbaba contributors")
+    .about("Simple program to greet a person");
+  dhoro bodlano name: Arg = cmd.arg_new("name")
+    .short("n").long("name").value_name("NAME")
+    .help("Name of the person to greet").required(sotto);
+  dhoro bodlano count: Arg = cmd.arg_new("count")
+    .short("c").long("count").value_name("COUNT")
+    .help("Number of times to greet").default_value("1");
+  dhoro bodlano debug: Arg = cmd.arg_new("debug")
+    .short("d").long("debug").action_set_true()
+    .help("Turn debugging information on");
+  dhoro bodlano m: ArgMatches = cmd.get_matches();
+  dhoro bodlano who: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano who);
+  dhoro got: bul = m.get_one("name", &bodlano who);
+  dhoro times: songkhya = m.get_one_i64("count", 1);
+  jodi m.get_flag("debug") {
+    dhoro d: songkhya = bhul_chhapao_line("debug: on");
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < times {
+    dhoro a: songkhya = chhapao("Hello ");
+    dhoro b: songkhya = nijlekha_chhapao(&who);
+    dhoro c: songkhya = chhapao_line("!");
+    i = i + 1;
+  }
+  ferot 0;
+}

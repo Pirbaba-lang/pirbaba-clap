@@ -1,0 +1,10 @@
+vendor/
+pirbaba.lock
+.pirbaba-cache/
+.pirbaba-prebuilt-objs/
+examples/demo/demo
+examples/subcommand/subcommand-demo
+tests/cases/clap-cases
+*.ppm
+.pirbaba-prebuilt-objs
+.pirbaba-cache

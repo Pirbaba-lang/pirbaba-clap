@@ -1,0 +1,35 @@
+byabohar std;
+byabohar clap;
+// Subcommand example: `gitish add <file>` / `gitish status`
+kaj mul() -> songkhya {
+  dhoro bodlano cmd: Command = Command::notun("gitish")
+    .version("0.1.0")
+    .about("A tiny git-like tool")
+    .arg_required_else_help(sotto);
+  dhoro bodlano verbose: Arg = cmd.arg_new("verbose")
+    .short("v").long("verbose").action_count()
+    .help("Verbosity level");
+  dhoro bodlano add: Command = cmd.subcommand_new("add").about("Add a file");
+  dhoro bodlano file: Arg = add.arg_new("file")
+    .help("File to add").required(sotto);
+  dhoro bodlano status: Command = cmd.subcommand_new("status").about("Show status");
+  dhoro bodlano m: ArgMatches = cmd.get_matches();
+  dhoro bodlano sub_name: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano sub_name);
+  jodi m.subcommand_name(&bodlano sub_name) {
+    dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+    jodi lekha_mil(&sub_name, "add") {
+      dhoro bodlano f: nijlekha = nijlekha_notun();
+      dhoro s1: songkhya = nijlekha_shuru(&bodlano f);
+      dhoro got: bul = sm.get_one("file", &bodlano f);
+      dhoro a: songkhya = chhapao("added ");
+      dhoro b: songkhya = nijlekha_chhapao_line(&f);
+      ferot 0;
+    }
+    jodi lekha_mil(&sub_name, "status") {
+      dhoro a: songkhya = chhapao_line("clean");
+      ferot 0;
+    }
+  }
+  ferot 0;
+}

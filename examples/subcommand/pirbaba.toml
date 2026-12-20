@@ -1,0 +1,8 @@
+[package]
+name = "subcommand-demo"
+version = "0.1.0"
+entry = "main.prr"
+output = "subcommand-demo"
+
+[dependencies]
+clap = { path = "../.." }
