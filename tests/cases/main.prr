@@ -345,7 +345,7 @@ kaj mul() -> songkhya {
   {
     dhoro bodlano cmd: Command = Command::notun("shape");
     dhoro bodlano a1: Arg = Arg::notun("opt").long("opt").short("o");
-    dhoro bodlano cmd2: Command = cmd.arg(&a1);
+    dhoro bodlano cmd2: Command = cmd.add_arg(&a1);
     dhoro bodlano argv: vektor<nijlekha> = argv_notun();
     dhoro a: songkhya = push(&bodlano argv, "shape");
     dhoro b: songkhya = push(&bodlano argv, "-o");

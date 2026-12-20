@@ -13,7 +13,7 @@ Scale check (measured): upstream `Command` has 216 pub fns,
 | Command identity | `Command::new(name)` | DONE | `notun`/`new`; `bin_name` too |
 | Command metadata | `.version()`, `.about()`, `.author()` | DONE | short forms; author stored, not rendered (clap 4 default template also omits it) |
 | Long metadata | `.long_version()`, `.long_about()`, before/after help | MISSING | |
-| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.arg(&Arg)` + Pirbaba `arg_new(id)` chaining; no bulk/mutate |
+| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.add_arg(&Arg)` + Pirbaba `arg_new(id)` chaining; no bulk/mutate |
 | Subcommands | `.subcommand()`, nesting | DONE | `subcommand(&Command)` + `subcommand_new(name)`; nested dispatch + `help sub` |
 | Parsing entry | `.get_matches()`, `.try_get_matches_from(itr)` | DONE | + `try_get_matches()`; argv[0] = program name |
 | Parsing, rest | `.get_matches_from()`, `*_mut`, `.ignore_errors()`, `.no_binary_name()` | MISSING | |

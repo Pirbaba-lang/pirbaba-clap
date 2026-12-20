@@ -70,7 +70,7 @@ then `pirbaba fetch && pirbaba build`. Examples:
 ## What works (Step 1, all tested)
 
 - `Command`: `notun/new`, `version`, `about`, `author`, `bin_name`,
-  `arg(&Arg)`, `arg_new(id)`, `subcommand(&Command)`,
+  `add_arg(&Arg)`, `arg_new(id)`, `subcommand(&Command)`,
   `subcommand_new(name)`, `disable_help_flag`,
   `disable_version_flag`, `arg_required_else_help`,
   `subcommand_required`, `get_matches()`, `try_get_matches()`,

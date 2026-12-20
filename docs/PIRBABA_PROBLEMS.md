@@ -35,9 +35,9 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   diagnostic.
 - Actual: `EN: unknown name` pointing at the `&`.
 - Severity: medium (blocks the natural clap spelling
-  `cmd.arg(&Arg::notun("name").long("name"))`; diagnostic misleads).
+  `cmd.add_arg(&Arg::notun("name").long("name"))`; diagnostic misleads).
 - Workaround: `cmd.arg_new("name").long("name")` registers first
-  and returns the handle; `cmd.arg(&arg_var)` also works.
+  and returns the handle; `cmd.add_arg(&arg_var)` also works.
 - Agents: 3 triage (diagnostic at minimum), 10–20 if temporaries
   should be borrowable for the call.
 
@@ -167,3 +167,33 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
 - Severity: low-medium (test/API ergonomics).
 - Workaround: `push()` helper in `tests/cases/main.prr`.
 - Agents: 10 (with R4, one args/string-list std slice).
+
+## CL11 — Released 0.11.0 reserves `arg`/`jukti` as names; local build does not
+
+- Repro (released v0.11.0 from install.sh, CI run 50653071758):
+  ```pirbaba
+  bastobayon Command {
+    kaj arg(&bodlano ami, a: &Arg) -> Command { ... }
+    kaj jukti(&bodlano ami, a: &Arg) -> Command { ... }
+  }
+  // also any parameter/variable named `arg`
+  ```
+- Expected: method names are contextual (LANGUAGE.md in the
+  current tree documents exactly that for builtin names, R23).
+- Actual: released 0.11.0: `EN: reserved word: 'arg' is a
+  keyword/builtin and cannot be used as a name` (same for
+  `jukti`). The local `~/workspace/pirba/pirbaba` binary — also
+  reporting `pirbaba 0.11.0` — accepts all of it. Same version
+  string, different language.
+- Severity: high for API parity (clap's central method is
+  literally `.arg(...)`; Banglish `.jukti(...)` likewise), and
+  the version-string collision makes local-vs-CI divergence
+  invisible until CI.
+- Workaround: method renamed `add_arg` / `jukti_dao`; internal
+  variables renamed. Verified against the released compiler
+  installed locally, not just the workspace binary. When a
+  release ships the R23 contextual-names fix, `.arg()` can be
+  restored as an alias.
+- Agents: 3 triage (is a 0.11.1/0.12 release with R23 planned?)
+  + version-string discipline (dev builds should not report the
+  released version number).
