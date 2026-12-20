@@ -12,3 +12,4 @@ examples/demo_en/demo-en
 examples/demo_bn/demo-bn
 examples/generate/generate-demo
 examples/derive/derive-demo
+tools/derive/pirbaba-clap-derive

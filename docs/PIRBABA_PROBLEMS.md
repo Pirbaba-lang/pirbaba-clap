@@ -341,8 +341,8 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   library-visible reflection.
 - Severity: medium for clap parity (derive is clap's most-used
   API); it is a compiler feature, not a library bug.
-- Workaround: schema→builder codegen prototype
-  (`tools/pirbaba-clap-derive.py`, `examples/derive/`).
+- Workaround: schema→builder codegen (Step 3: Pirbaba tool in
+  `tools/derive/`, `examples/derive/`).
 - Agents: design gate first (30+ if scoped); schema fields map
   1:1 onto future derive attributes.
 
@@ -357,3 +357,87 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
 - Workaround: English `static mut` + Banglish wrapper functions
   with inner `onirapod` blocks.
 - Agents: 3 (keyword table / parser parity).
+
+## CL22 — `folafol<StructWithOwnedFields, E>` rejected; struct return works
+
+- Repro (shape): `kaj f() -> folafol<GreetArgs, songkhya>` where
+  `GreetArgs` has owned `nijlekha` fields. Returning `GreetArgs`
+  directly compiles; wrapping it in `folafol<...>` is a type
+  mismatch on released 0.11.0. Same family as CL3
+  (`Option<String>` payload).
+- Expected: Result payload of any struct type, or a diagnostic
+  naming the restriction.
+- Severity: medium (blocks the natural derive `try_parse() ->
+  Result<Args, Error>` shape).
+- Workaround: generated `*_try_parse_from(argv, &mut out) ->
+  folafol<bul, ClapError>` with field-wise fill.
+- Agents: 10 (owned-payload enum/Result codegen), shared with CL3.
+
+## CL23 — Borrowing an owned field of a nested struct is rejected
+
+- Repro (shape): `&bodlano g.add.file`, `lekha_mil(&g.add.file,
+  ...)`, `nijlekha_chhapao(&args.root.name)` where the inner
+  field is an owned `nijlekha` — all type mismatch on released
+  0.11.0. Passing `&bodlano out.add` to a helper taking
+  `&bodlano SubArgs` compiles, but reading the nested owned
+  field still fails.
+- Expected: nested field borrow like flat field borrow
+  (`&args.name` works).
+- Severity: medium (blocks nested derive struct form:
+  `args.add.file`).
+- Workaround: generated struct flattens subcommand fields
+  (`add_present`, `add_file`).
+- Agents: 10 (nested place-expression borrow checking/codegen).
+
+## CL24 — No owned-string to `&lekha` view; no std write-bytes file API
+
+- Repro (shape): write a generated `nijlekha` buffer to a file,
+  or pass it where `&lekha` is expected. There is no
+  `nijlekha_lekha`-style view function in std, and
+  `fail_lekho(path, content)` requires `&lekha` content.
+- Expected: a borrow view of an owned string as `&lekha`, and/or
+  a write-bytes file API taking ptr/len (1:1:1).
+- Severity: medium (any program generating text and writing it
+  out hits this; the derive tool needed raw syscalls).
+- Workaround: unsafe syscalls with `nijlekha_tottho_thikana`.
+- Agents: 3–5 (std API addition, 1:1:1).
+
+## CL25 — `vektor<nijlekha>` shallow storage + Drop frees shared buffers
+
+- Repro (shape): push a `nijlekha` into a `vektor<nijlekha>`,
+  let the original go out of scope, then read the stored copy —
+  storage is shallow and `nijlekha` Drop frees the shared
+  buffer, so the stored string dangles/corrupts. Returning a
+  shallow copy has the same hazard.
+- Expected: move semantics on push/return (source emptied), or
+  a compile error, or documented deep-copy behaviour.
+- Severity: high (silent memory corruption in ordinary-looking
+  code; the derive tool's schema store corrupted until every
+  store/get deep-copied).
+- Workaround: deep-copy on store and on get, zero shallow
+  copies before scope exit.
+- Agents: 10–20 (move/Drop semantics for owned types in
+  containers), after 3-agent triage with a minimal repro.
+
+## CL26 — Struct field cap is exactly 8; ninth field is a syntax error
+
+- Repro: a `kathamo` with 9 fields — syntax error at the ninth
+  field on released 0.11.0; 8 fields compile.
+- Expected: no small fixed cap, or a diagnostic naming the cap.
+- Severity: medium (generated derive structs for real CLIs
+  exceed 8 fields immediately).
+- Workaround: derive tool errors clearly past 8 fields instead
+  of emitting uncompilable code; split the schema.
+- Agents: 5–10 (raise/remove the cap; check ABI/codegen
+  assumptions behind it).
+
+## CL27 — Scalar `&mut` out-parameter assignment rejected
+
+- Repro (shape): `kaj f(out: &bodlano songkhya) { out = 1; }` —
+  assignment to immutable variable on released 0.11.0, although
+  field-wise fill through `&mut out.field` works for structs.
+- Expected: write-through for scalar out-parameters, or a
+  diagnostic suggesting the return-value form.
+- Severity: low (helpers return values instead).
+- Workaround: return-value helpers.
+- Agents: 3 triage; may share root cause with CL23 place rules.

@@ -7,10 +7,10 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 2 — validation, typed values, introspection,
-completions, man pages, polish, derive codegen prototype, and a
-full English/Bangla/Banglish surface.** This is not full clap
-parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
+**Status: Step 3 (package 0.3.0) — exactness pass, derive
+growth (Pirbaba codegen tool + typed-struct form), remaining
+builder surface, Unicode display width, release hygiene, on
+top of Steps 1+2.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
 DONE / PARTIAL / MISSING matrix and
 [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for the derive
 story.
@@ -113,7 +113,7 @@ then `pirbaba fetch && pirbaba build`. Examples:
 (`--generate bash|zsh|fish|elvish|powershell|man`), and
 [examples/derive](examples/derive/main.prr) (schema codegen).
 
-## What works (Steps 1+2, tested)
+## What works (Steps 1+2+3, tested)
 
 - **Builder core**: `Command`/`Arg`/`ArgMatches`, long/short
   flags, `--opt=value`, attached/combined shorts, positionals,
@@ -164,11 +164,37 @@ then `pirbaba fetch && pirbaba build`. Examples:
   NEVER)`, ANSI headings/errors, `NO_COLOR`/tty aware), help
   wrapping to terminal width.
 - **Derive**: no native derive exists in Pirbaba yet (no
-  proc-macros/attributes, CL20), so Step 2 ships a schema→
-  builder codegen prototype: `tools/pirbaba-clap-derive.py`
-  turns `examples/derive/schema.toml` into checked-in builder
-  code + typed getters, drift-checked in CI. Design and the
-  exact compiler asks: [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md).
+  proc-macros/attributes, CL20), so the schema→code generator
+  is a Pirbaba program itself (`tools/derive/`, built in CI;
+  the Step 2 Python tool is removed). It validates a wider
+  schema (subcommands, groups, conflicts/requires, env,
+  aliases, possible values, count/append/flag/set_false,
+  defaults, typed string/i64/u64/f64/bool/count) and emits
+  builder code + typed getters + a typed struct form
+  (`GreetArgs`, `greet_parse()`), drift- and error-path-checked
+  in CI. Struct form is capped at 8 fields by the compiler
+  (CL26) and subcommand fields are flattened (CL23). Design:
+  [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md).
+- **Step 3 builder surface**: `mut_arg`, `default_value_if(s)`
+  (packed `"cond=value"`), `last(true)`, `trailing_var_arg`,
+  `allow_external_subcommands`, `remove_one/remove_many`,
+  `try_get_one/try_get_many` (tri-state), `get_occurrences`,
+  debug asserts (panic-style error, exit 101), full `Styles`
+  (ANSI SGR code strings), dynamic completions
+  (`COMPLETE=bash ./demo`, callback `_PIRBABA_CLAP_COMPLETE=1`),
+  `get_matches_from`, `no_binary_name`, `ignore_errors`,
+  `args_conflicts_with_subcommands`, `multicall`.
+- **Exactness**: exclusive/conflict wording and ordering,
+  defaults never trigger/satisfy validation (env does), Jaro
+  suggestions, ambiguous inference as unknown + similar tip,
+  bool/boolish/Rust parse-error wording, smart usage in
+  conflict/missing-required errors, completion structure and
+  escaping closer to clap_complete. Not byte-identical; no
+  cargo/rustc here, so no snapshot diff harness was built.
+- **Unicode width**: per-char display width modelled on
+  unicode-width (wide/emoji=2, combining/ZWJ=0, Bangla spacing
+  vowel signs=1) for help alignment/wrapping; বাংলা=3,
+  শিক্ষা=4, 中文=4 tested.
 - **Trilingual surface**: Banglish core with Banglish aliases,
   English `_string` out-param variants for every public
   out-param API, Bangla constructors/getters with `নিজলেখা`.
@@ -177,13 +203,13 @@ then `pirbaba fetch && pirbaba build`. Examples:
 ## Limits (honest)
 
 Not byte-identical to clap: completion scripts and man pages
-are our rendering of the same information; suggestion matching
-is edit-distance, not clap's Jaro-Winkler; help alignment and
-wrapping use byte width, not Unicode display width (Bangla
-help text may misalign). Missing: native derive, dynamic
-completions, `Styles` customisation, `mut_arg`,
-`default_value_if`, `last`/`trailing_var_arg`, `remove_*`/
-`try_get_*`, debug asserts, OsString values, macros.
+are our rendering of the same information (nested/alias
+completion contexts and man synopsis details still differ);
+width is an approximation of unicode-width, not the full
+table, with no grapheme/sequence width. Missing: native
+derive (CL20), OsString values, macros, ValueEnum, `*_mut`
+entry variants. `.arg()` is still blocked — latest Pirbaba
+release is 0.11.0 (CL11), so `add_arg`/`arg_new` stay.
 `possible_value` is a Pirbaba spelling — upstream clap 4.6
 spells it `value_parser(PossibleValuesParser::new([...]))`.
 Full matrix: [docs/PARITY.md](docs/PARITY.md).
@@ -195,12 +221,13 @@ PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
   sh scripts/run_tests.sh
 ```
 
-Builds six examples plus the in-binary case program
-(138 assertions), then shell assertions on stdout/stderr/exit
-codes, derive-codegen drift, and shell-syntax / groff checks
-where those tools exist (honest skip otherwise). CI installs
-the latest released Pirbaba plus zsh/fish/groff and runs the
-same script.
+Builds six examples, the derive tool, and the in-binary case
+program, then shell assertions on stdout/stderr/exit codes,
+dynamic-completion env protocol, derive drift/error paths/
+wide schema, and shell-syntax / groff checks where those
+tools exist (honest skip otherwise). CI installs the latest
+released Pirbaba plus zsh/fish/groff and runs the same script.
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

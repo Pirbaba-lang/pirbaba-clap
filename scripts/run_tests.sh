@@ -18,7 +18,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive tests/cases; do
+for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive tests/cases tools/derive; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -34,8 +34,8 @@ check() {
   set +e; "$@" >"$TMP/out" 2>"$TMP/err"; rc=$?; set -e
   ok=1
   [ "$rc" = "$want" ] || ok=0
-  if [ "$out_sub" != "-" ]; then grep -qF "$out_sub" "$TMP/out" || ok=0; fi
-  if [ "$err_sub" != "-" ]; then grep -qF "$err_sub" "$TMP/err" || ok=0; fi
+  if [ "$out_sub" != "-" ]; then grep -qF -- "$out_sub" "$TMP/out" || ok=0; fi
+  if [ "$err_sub" != "-" ]; then grep -qF -- "$err_sub" "$TMP/err" || ok=0; fi
   if [ "$ok" = 1 ]; then pass=$((pass+1)); echo "ok $name"
   else
     fail=$((fail+1)); echo "FAIL $name exit=$rc want=$want"
@@ -84,13 +84,13 @@ check "demo_en greet"          0 "Hello World!" - "$DEMO_EN" -n World -c 2
 check "demo_en help"           0 "Usage: demo [OPTIONS] --name <NAME>" - "$DEMO_EN" --help
 check "demo_en ranged error"   2 - "42 is not in 1..=10" "$DEMO_EN" -n World -c 42
 check "demo_bn greet"          0 "Hello Rahim!" - "$DEMO_BN" -n Rahim
-check "generate bash"          0 "complete -F _demo demo" - "$GEN" --generate bash
+check "generate bash"          0 "complete -o nosort -o bashdefault -o default -F _demo demo" - "$GEN" --generate bash
 check "generate bash values"   0 "compgen -W \"red green blue" - "$GEN" --generate bash
 check "generate zsh"           0 "#compdef demo" - "$GEN" --generate zsh
 check "generate zsh sub"       0 "'add:Add a file'" - "$GEN" --generate zsh
 check "generate fish"          0 "__fish_use_subcommand" - "$GEN" --generate fish
 check "generate elvish"        0 "edit:completion:arg-completer[demo]" - "$GEN" --generate elvish
-check "generate powershell"    0 "Register-ArgumentCompleter -CommandName 'demo'" - "$GEN" --generate powershell
+check "generate powershell"    0 "Register-ArgumentCompleter -Native -CommandName 'demo'" - "$GEN" --generate powershell
 check "generate man TH"        0 ".TH demo 1" - "$GEN" --generate man
 check "generate man sub ref"   0 'demo\-add(1)' - "$GEN" --generate man
 check "generate bad shell"     2 - "[possible values: bash, zsh, fish, elvish, powershell, man]" "$GEN" --generate tcsh
@@ -98,11 +98,99 @@ check "derive greet"           0 "Hello World!" - "$DERIVE" -n World -c 2
 check "derive help"            0 "Usage: greet [OPTIONS] --name <NAME> [COMMAND]" - "$DERIVE" --help
 check "derive ranged error"    2 - "42 is not in 1..=10" "$DERIVE" -n World -c 42
 
-# derive generator output is byte-identical to the checked-in file
-if python3 tools/pirbaba-clap-derive.py examples/derive/schema.toml "$TMP/generated.prr" >/dev/null \
+# derive generator (Pirbaba tool) output is byte-identical
+DERIVE_TOOL=tools/derive/pirbaba-clap-derive
+if "$DERIVE_TOOL" examples/derive/schema.toml -o "$TMP/generated.prr" >/dev/null \
    && cmp -s "$TMP/generated.prr" examples/derive/generated.prr; then
-  pass=$((pass+1)); echo "ok derive codegen drift"
+  pass=$((pass+1)); echo "ok derive codegen drift (pirbaba tool)"
 else fail=$((fail+1)); echo "FAIL derive codegen drift"; fi
+
+# --- Step 3 shell assertions ---
+check "dynamic COMPLETE=bash"  0 "_PIRBABA_CLAP_COMPLETE=1" - env COMPLETE=bash "$GEN"
+check "dynamic sub candidates" 0 "status" - env _PIRBABA_CLAP_COMPLETE=1 "$GEN" st
+check "dynamic flag candidates" 0 "--color" - env _PIRBABA_CLAP_COMPLETE=1 "$GEN" --co
+check "dynamic value candidates" 0 "red" - env _PIRBABA_CLAP_COMPLETE=1 "$GEN" --color r
+check "derive tool help"       0 "Usage: pirbaba-clap-derive" - "$DERIVE_TOOL" --help
+printf 'name = "x"\n[[arg]]\nid = "a"\nbogus_key = "y"\n' > "$TMP/bad1.toml"
+check "derive unknown key"     1 - "unknown" "$DERIVE_TOOL" "$TMP/bad1.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "nope"\n' > "$TMP/bad2.toml"
+check "derive unknown type"    1 - "unknown arg type" "$DERIVE_TOOL" "$TMP/bad2.toml"
+printf '[[arg]]\nid = "a"\n' > "$TMP/bad3.toml"
+check "derive missing name"    1 - "root name is required" "$DERIVE_TOOL" "$TMP/bad3.toml"
+# wider schema: count/possible/bool_value/f64/set_false/env/alias
+cat > "$TMP/wide.toml" <<'EOF2'
+name = "wide"
+version = "2.0"
+about = "Wide schema"
+[[arg]]
+id = "verbose"
+type = "count"
+short = "v"
+long = "verbose"
+[[arg]]
+id = "mode"
+long = "mode"
+possible = ["fast", "slow"]
+default = "fast"
+[[arg]]
+id = "ratio"
+type = "f64"
+long = "ratio"
+default = "1.5"
+[[arg]]
+id = "color"
+long = "no-color"
+action = "set_false"
+[[arg]]
+id = "token"
+long = "token"
+env = "WIDE_TOKEN"
+EOF2
+mkdir -p "$TMP/widepkg"
+if "$DERIVE_TOOL" "$TMP/wide.toml" -o "$TMP/widepkg/generated.prr" >/dev/null 2>&1; then
+  pass=$((pass+1)); echo "ok derive wide schema generates"
+else fail=$((fail+1)); echo "FAIL derive wide schema generates"; fi
+cat > "$TMP/widepkg/pirbaba.toml" <<EOF2
+[package]
+name = "widepkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "widepkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/widepkg/main.prr" <<'EOF2'
+byabohar std;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: WideArgs = wide_parse();
+  dhoro a: songkhya = nijlekha_chhapao_line(&args.mode);
+  dhoro b: songkhya = songkhya_chhapao_line(args.verbose);
+  jodi args.color { dhoro c: songkhya = chhapao_line("color-on"); } nahole { dhoro c: songkhya = chhapao_line("color-off"); }
+  ferot 0;
+}
+EOF2
+# generated module must sit beside main as generated.prr; check
+# the toolchain resolves it, else inline it
+if (cd "$TMP/widepkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive wide schema builds"
+  check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
+else
+  # fallback: inline generated code into main
+  python3 - "$TMP/widepkg" <<'PYEOF2'
+import sys
+d=sys.argv[1]
+gen=open(d+'/generated.prr').read()
+main=open(d+'/main.prr').read().replace('byabohar generated;'+chr(10),'')
+lines=[l for l in gen.splitlines() if not l.startswith('byabohar ')]
+open(d+'/main.prr','w').write(main+chr(10)+chr(10).join(lines)+chr(10))
+PYEOF2
+  if (cd "$TMP/widepkg" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+    pass=$((pass+1)); echo "ok derive wide schema builds (inlined)"
+    check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
+  else fail=$((fail+1)); echo "FAIL derive wide schema builds"; fi
+fi
 
 # shell syntax checks where the shell exists (honest skip otherwise)
 "$GEN" --generate bash > "$TMP/demo.bash"

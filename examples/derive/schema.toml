@@ -1,8 +1,11 @@
-# Derive-prototype schema: the declarative source of truth.
-# tools/pirbaba-clap-derive.py turns this into builder code.
+# Derive schema: the declarative source of truth.
+# tools/derive (Pirbaba program) turns this into builder code +
+# typed struct form. Regenerate: pirbaba-clap-derive schema.toml
 name = "greet"
 version = "1.0"
 about = "Greet a person"
+long_about = "Greet a person, optionally loudly"
+alias = "hi"
 
 [[arg]]
 id = "name"
@@ -12,6 +15,7 @@ value_name = "NAME"
 help = "Name of the person to greet"
 required = true
 type = "string"
+env = "GREET_NAME"
 
 [[arg]]
 id = "count"
@@ -30,13 +34,38 @@ short = "d"
 long = "debug"
 help = "Turn debugging information on"
 type = "bool"
+conflicts = "quiet"
+
+[[arg]]
+id = "quiet"
+short = "q"
+long = "quiet"
+help = "Be quiet"
+type = "bool"
+
+[[arg]]
+id = "tag"
+long = "tag"
+value_name = "TAG"
+help = "Tag to attach (repeatable)"
+action = "append"
+type = "string"
+
+
+
+[[group]]
+id = "output"
+args = ["debug", "quiet"]
+multiple = false
 
 [[subcommand]]
 name = "add"
 about = "Add a file"
+visible_alias = "a"
 
 [[subcommand.arg]]
 id = "file"
 help = "File to add"
 required = true
 type = "string"
+

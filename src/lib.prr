@@ -3,7 +3,11 @@
 // no Rust source copied. Step 1: core builder API. Step 2: validation
 // depth, typed values, introspection, completions, man pages, polish
 // parity (aliases/global/env/infer/styling/wrapping), full English +
-// Bangla out-param surface (see docs/PARITY.md).
+// Bangla out-param surface. Step 3: exactness pass, derive growth
+// (Pirbaba codegen tool + generated struct form), remaining builder
+// surface (mut_arg/default_value_if/last/trailing/external/multicall/
+// Styles/dynamic completions/debug asserts), Unicode display width,
+// release hygiene 0.3.0 (see docs/PARITY.md).
 // See docs/PARITY.md for what is DONE / PARTIAL / MISSING and
 // docs/PIRBABA_PROBLEMS.md for compiler problems hit (CL1...).
 //
@@ -103,14 +107,29 @@ kathamo ArgMatches { gopon st: songkhya }
 kathamo ClapError { gopon st: songkhya }
 kathamo ArgGroup { gopon st: songkhya }
 kathamo Man { gopon st: songkhya }
+kathamo Styles { gopon st: songkhya }
 // colour mode for the parse/render in flight (auto/always/never);
 // static mut access needs an unsafe block (see CL problems doc)
 static mut CL_COLOR_MODE: i64 = 0;
 static mut CL_LONG_HELP: i64 = 0;
+static mut CL_STYLES_BUF: i64 = 0;
+static mut CL_LAST_MATCHES: i64 = 0;
 kaj cl_color_mode_bosao(v: songkhya) -> songkhya { onirapod { CL_COLOR_MODE = v; } ferot v; }
 kaj cl_color_mode_nao() -> songkhya { onirapod { ferot CL_COLOR_MODE; } }
 kaj cl_long_help_bosao(v: songkhya) -> songkhya { onirapod { CL_LONG_HELP = v; } ferot v; }
 kaj cl_long_help_nao() -> songkhya { onirapod { ferot CL_LONG_HELP; } }
+kaj cl_styles_bosao(v: songkhya) -> songkhya { onirapod { CL_STYLES_BUF = v; } ferot v; }
+kaj cl_styles_nao() -> songkhya { onirapod { ferot CL_STYLES_BUF; } }
+kaj cl_last_matches_bosao(v: songkhya) -> songkhya { onirapod { CL_LAST_MATCHES = v; } ferot v; }
+kaj cl_last_matches_nao() -> songkhya { onirapod { ferot CL_LAST_MATCHES; } }
+// style slots (clap builder::styling::Styles fields)
+sthir CLAP_STYLE_HEADER: songkhya = 0;
+sthir CLAP_STYLE_USAGE: songkhya = 1;
+sthir CLAP_STYLE_LITERAL: songkhya = 2;
+sthir CLAP_STYLE_PLACEHOLDER: songkhya = 3;
+sthir CLAP_STYLE_ERROR: songkhya = 4;
+sthir CLAP_STYLE_VALID: songkhya = 5;
+sthir CLAP_STYLE_INVALID: songkhya = 6;
 
 // ---- buffer word offsets ----
 // Command: 0 name_p 1 name_l 2 version_p 3 version_l 4 about_p
@@ -129,6 +148,8 @@ kaj cl_long_help_nao() -> songkhya { onirapod { ferot CL_LONG_HELP; } }
 //  (alias triples: ptr,len,visible) 52 max_term_width
 //  53 help_template_p 54 help_template_l 55 parent_cmd
 //  56 args_conflicts_subs 57 subcommand_value_name_p 58 _l
+//  59 no_binary_name 60 ignore_errors 61 allow_external_subs
+//  62 multicall 63 styles_buf 64 debug_asserts_off
 // Arg: 0 id_p 1 id_l 2 long_p 3 long_l 4 short_byte 5 help_p
 //  6 help_l 7 value_name_p 8 value_name_l 9 required 10 default_p
 //  11 default_l 12 action 13 positional(-1 option) 14 poss_p
@@ -149,6 +170,12 @@ kaj cl_long_help_nao() -> songkhya { onirapod { ferot CL_LONG_HELP; } }
 //  58 help_heading_p 59 help_heading_l 60 display_order
 //  61 hide_possible 62 allow_negative 63 next_line_help
 //  64 overrides_p 65 overrides_n 66 overrides_cap
+//  67 custom_msg_p 68 custom_msg_l 69 last 70 trailing_var_arg
+//  71 default_if_p 72 default_if_n 73 default_if_cap
+//  (default_if entries are 6 words: cond_id p/l, cond_val p/l,
+//   default p/l)
+// Styles: 7 slots x (code_p, code_l) at 0..13, ANSI SGR codes
+//  header usage literal placeholder error valid invalid
 // ArgGroup: 0 id_p 1 id_l 2 args_p 3 args_n 4 args_cap (pairs)
 //  5 required 6 multiple 7 conflicts_p 8 conflicts_n 9 conflicts_cap
 //  10 requires_p 11 requires_n 12 requires_cap 13 id_alias_p 14 id_alias_l
@@ -253,6 +280,154 @@ kaj cl_niche_bait(c: songkhya) -> songkhya {
   jodi c >= 65 { jodi c <= 90 { ferot c + 32; } }
   ferot c;
 }
+// ---- Unicode display width (Step 3 D) ----
+// Model: unicode-width crate rules approximated with compact ranges
+// (upstream clap `unicode` feature uses unicode-width). Control and
+// combining marks (std unicode_is_mark, Unicode 15 tables) are 0,
+// East Asian Wide/Fullwidth + emoji presentation ranges are 2, the
+// rest 1. Bangla: vowel signs / virama / candrabindu / nukta are
+// marks in std tables -> 0, so a conjunct cluster measures as its
+// base consonants (terminal rendering of Indic clusters varies;
+// this matches unicode-width, not every terminal). ZWJ/ZWNJ and
+// variation selectors are 0; a ZWJ emoji sequence therefore sums
+// its emoji (2 each) where unicode-width's str width collapses
+// some sequences to 2 — stated limit in docs/PARITY.md.
+kaj cl_utf8_decode(p: songkhya, len: songkhya, i: songkhya, out: songkhya) -> songkhya {
+  // returns bytes consumed; codepoint written to out word 0
+  dhoro c: songkhya = cl_b(p, i);
+  jodi c < 128 { dhoro z: songkhya = cl_wset(out, 0, c); ferot 1; }
+  jodi c >= 194 {
+    jodi c <= 223 {
+      jodi i + 1 < len {
+        dhoro c1: songkhya = cl_b(p, i + 1);
+        jodi c1 >= 128 { jodi c1 <= 191 {
+          dhoro z: songkhya = cl_wset(out, 0, (c - 192) * 64 + (c1 - 128));
+          ferot 2;
+        } }
+      }
+    }
+  }
+  jodi c >= 224 {
+    jodi c <= 239 {
+      jodi i + 2 < len {
+        dhoro c1: songkhya = cl_b(p, i + 1);
+        dhoro c2: songkhya = cl_b(p, i + 2);
+        jodi c1 >= 128 { jodi c1 <= 191 { jodi c2 >= 128 { jodi c2 <= 191 {
+          dhoro z: songkhya = cl_wset(out, 0, (c - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128));
+          ferot 3;
+        } } } }
+      }
+    }
+  }
+  jodi c >= 240 {
+    jodi c <= 244 {
+      jodi i + 3 < len {
+        dhoro c1: songkhya = cl_b(p, i + 1);
+        dhoro c2: songkhya = cl_b(p, i + 2);
+        dhoro c3: songkhya = cl_b(p, i + 3);
+        jodi c1 >= 128 { jodi c1 <= 191 { jodi c2 >= 128 { jodi c2 <= 191 { jodi c3 >= 128 { jodi c3 <= 191 {
+          dhoro z: songkhya = cl_wset(out, 0, (c - 240) * 262144 + (c1 - 128) * 4096 + (c2 - 128) * 64 + (c3 - 128));
+          ferot 4;
+        } } } } } }
+      }
+    }
+  }
+  // invalid byte: replacement char width 1, consume 1
+  dhoro z9: songkhya = cl_wset(out, 0, 65533);
+  ferot 1;
+}
+kaj cl_cp_width(cp: songkhya) -> songkhya {
+  jodi cp == 0 { ferot 0; }
+  jodi cp < 32 { ferot 0; }
+  jodi cp >= 127 { jodi cp < 160 { ferot 0; } }
+  jodi cp == 173 { ferot 1; }
+  // zero-width joiner/non-joiner, variation selectors, BOM, tag chars
+  jodi cp == 8204 { ferot 0; }
+  jodi cp == 8205 { ferot 0; }
+  jodi cp == 65279 { ferot 0; }
+  jodi cp >= 65024 { jodi cp <= 65039 { ferot 0; } }
+  jodi cp >= 917760 { jodi cp <= 917999 { ferot 0; } }
+  // Bangla spacing vowel signs are width 1 in unicode-width
+  // (ি ী ে ৈ ো ৌ ং ঃ), unlike া/ু/ূ/ৃ/virama which are 0
+  jodi cp == 2434 { ferot 1; }
+  jodi cp == 2435 { ferot 1; }
+  jodi cp == 2495 { ferot 1; }
+  jodi cp == 2496 { ferot 1; }
+  jodi cp == 2503 { ferot 1; }
+  jodi cp == 2504 { ferot 1; }
+  jodi cp == 2507 { ferot 1; }
+  jodi cp == 2508 { ferot 1; }
+  // combining marks (incl. Bangla vowel signs/virama/nukta)
+  jodi unicode_is_mark(cp) { ferot 0; }
+  // East Asian Wide / Fullwidth (unicode-width table, compacted)
+  jodi cp >= 4352 { jodi cp <= 4447 { ferot 2; } }
+  jodi cp == 9001 { ferot 2; }
+  jodi cp == 9002 { ferot 2; }
+  jodi cp >= 11904 { jodi cp <= 42191 { jodi cp != 12351 { ferot 2; } } }
+  jodi cp >= 44032 { jodi cp <= 55203 { ferot 2; } }
+  jodi cp >= 63744 { jodi cp <= 64255 { ferot 2; } }
+  jodi cp >= 65040 { jodi cp <= 65049 { ferot 2; } }
+  jodi cp >= 65072 { jodi cp <= 65103 { ferot 2; } }
+  jodi cp >= 65104 { jodi cp <= 65126 { ferot 2; } }
+  jodi cp >= 65280 { jodi cp <= 65376 { ferot 2; } }
+  jodi cp >= 65504 { jodi cp <= 65510 { ferot 2; } }
+  jodi cp >= 94176 { jodi cp <= 94180 { ferot 2; } }
+  jodi cp >= 94208 { jodi cp <= 100343 { ferot 2; } }
+  jodi cp >= 100352 { jodi cp <= 101631 { ferot 2; } }
+  jodi cp >= 110576 { jodi cp <= 110579 { ferot 2; } }
+  jodi cp >= 110581 { jodi cp <= 110587 { ferot 2; } }
+  jodi cp >= 110589 { jodi cp <= 110590 { ferot 2; } }
+  jodi cp >= 110592 { jodi cp <= 110882 { ferot 2; } }
+  jodi cp >= 110898 { jodi cp <= 110898 { ferot 2; } }
+  jodi cp >= 110928 { jodi cp <= 110930 { ferot 2; } }
+  jodi cp >= 110933 { jodi cp <= 110933 { ferot 2; } }
+  jodi cp >= 110948 { jodi cp <= 110951 { ferot 2; } }
+  jodi cp >= 110960 { jodi cp <= 111355 { ferot 2; } }
+  jodi cp >= 126980 { jodi cp <= 126980 { ferot 2; } }
+  jodi cp >= 127183 { jodi cp <= 127183 { ferot 2; } }
+  jodi cp >= 127374 { jodi cp <= 127374 { ferot 2; } }
+  jodi cp >= 127377 { jodi cp <= 127386 { ferot 2; } }
+  jodi cp >= 127488 { jodi cp <= 127490 { ferot 2; } }
+  jodi cp >= 127504 { jodi cp <= 127547 { ferot 2; } }
+  jodi cp >= 127552 { jodi cp <= 127560 { ferot 2; } }
+  jodi cp >= 127568 { jodi cp <= 127569 { ferot 2; } }
+  jodi cp >= 127584 { jodi cp <= 127589 { ferot 2; } }
+  jodi cp >= 127744 { jodi cp <= 128511 { ferot 2; } }
+  jodi cp >= 128512 { jodi cp <= 128591 { ferot 2; } }
+  jodi cp >= 128640 { jodi cp <= 128767 { ferot 2; } }
+  jodi cp >= 128992 { jodi cp <= 129023 { ferot 2; } }
+  jodi cp >= 129036 { jodi cp <= 129039 { ferot 2; } }
+  jodi cp >= 129096 { jodi cp <= 129103 { ferot 2; } }
+  jodi cp >= 129114 { jodi cp <= 129119 { ferot 2; } }
+  jodi cp >= 129160 { jodi cp <= 129167 { ferot 2; } }
+  jodi cp >= 129198 { jodi cp <= 129231 { ferot 2; } }
+  jodi cp >= 129280 { jodi cp <= 129535 { ferot 2; } }
+  jodi cp >= 129648 { jodi cp <= 129679 { ferot 2; } }
+  jodi cp >= 129680 { jodi cp <= 129727 { ferot 2; } }
+  jodi cp >= 129728 { jodi cp <= 129733 { ferot 2; } }
+  jodi cp >= 129744 { jodi cp <= 129750 { ferot 2; } }
+  jodi cp >= 129792 { jodi cp <= 129938 { ferot 2; } }
+  jodi cp >= 131072 { jodi cp <= 196607 { ferot 2; } }
+  jodi cp >= 196608 { jodi cp <= 262141 { ferot 2; } }
+  ferot 1;
+}
+kaj cl_str_width(p: songkhya, len: songkhya) -> songkhya {
+  dhoro outbuf: songkhya = cl_buf_notun(2);
+  dhoro bodlano w: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro adv: songkhya = cl_utf8_decode(p, len, i, outbuf);
+    w = w + cl_cp_width(cl_w(outbuf, 0));
+    i = i + adv;
+  }
+  ferot w;
+}
+// public width helpers (English + Banglish)
+kaj clap_str_width(s: &lekha) -> songkhya {
+  ferot cl_str_width(cl_lekha_ptr(s), s.doirgho());
+}
+kaj clap_char_width(cp: songkhya) -> songkhya { ferot cl_cp_width(cp); }
+kaj lekhar_prostho(s: &lekha) -> songkhya { ferot clap_str_width(s); }
 // growable word-array push: arr stored at buf[pidx], count nidx, cap cidx
 kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
   dhoro bodlano n: songkhya = cl_w(buf, nidx);
@@ -776,6 +951,54 @@ kaj cl_ansi(out: &bodlano nijlekha, code: &lekha) -> songkhya {
   dhoro c: songkhya = cl_jog(out, "m");
   ferot 0;
 }
+kaj cl_ansi_ptr(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
+  dhoro ok: bul = bait_jog(out, 27);
+  dhoro a: songkhya = cl_jog(out, "[");
+  dhoro b: songkhya = cl_jog_ptr(out, p, len);
+  dhoro c: songkhya = cl_jog(out, "m");
+  ferot 0;
+}
+// Styles (Step 3 C): slot code from cmd styles, else in-flight
+// global, else clap defaults (header/usage/literal bold, error
+// bold red, valid green, invalid red, placeholder plain).
+kaj cl_style_code(cmd: songkhya, slot: songkhya, out: songkhya) -> songkhya {
+  // writes ptr/len to out words 0/1; returns 1 when a code applies
+  dhoro bodlano buf: songkhya = 0;
+  jodi cmd != 0 { buf = cl_w(cmd, 63); }
+  jodi buf == 0 { buf = cl_styles_nao(); }
+  jodi buf != 0 {
+    jodi cl_w(buf, slot * 2 + 1) > 0 {
+      dhoro z: songkhya = cl_wset(out, 0, cl_w(buf, slot * 2));
+      dhoro z2: songkhya = cl_wset(out, 1, cl_w(buf, slot * 2 + 1));
+      ferot 1;
+    }
+    // explicit empty code in a set Styles means "no styling"
+    jodi cl_w(buf, 14) == 1 { ferot 0; }
+  }
+  dhoro bodlano code: &lekha = "";
+  jodi slot == CLAP_STYLE_HEADER { code = "1"; }
+  jodi slot == CLAP_STYLE_USAGE { code = "1"; }
+  jodi slot == CLAP_STYLE_LITERAL { code = "1"; }
+  jodi slot == CLAP_STYLE_ERROR { code = "1;31"; }
+  jodi slot == CLAP_STYLE_VALID { code = "32"; }
+  jodi slot == CLAP_STYLE_INVALID { code = "31"; }
+  jodi code.doirgho() == 0 { ferot 0; }
+  dhoro z: songkhya = cl_wset(out, 0, cl_lekha_ptr(code));
+  dhoro z2: songkhya = cl_wset(out, 1, code.doirgho());
+  ferot 1;
+}
+kaj cl_styled_jog(cmd: songkhya, slot: songkhya, out: &bodlano nijlekha, p: songkhya, len: songkhya, color: bul) -> songkhya {
+  dhoro codebuf: songkhya = cl_buf_notun(2);
+  dhoro bodlano styled: songkhya = 0;
+  jodi color { styled = cl_style_code(cmd, slot, codebuf); }
+  jodi styled == 1 { dhoro a: songkhya = cl_ansi_ptr(out, cl_w(codebuf, 0), cl_w(codebuf, 1)); }
+  dhoro b: songkhya = cl_jog_ptr(out, p, len);
+  jodi styled == 1 { dhoro c: songkhya = cl_ansi(out, "0"); }
+  ferot 0;
+}
+kaj cl_styled_lekha(cmd: songkhya, slot: songkhya, out: &bodlano nijlekha, s: &lekha, color: bul) -> songkhya {
+  ferot cl_styled_jog(cmd, slot, out, cl_lekha_ptr(s), s.doirgho(), color);
+}
 kaj cl_jog_bold(out: &bodlano nijlekha, s: &lekha, color: bul) -> songkhya {
   jodi color { dhoro a: songkhya = cl_ansi(out, "1"); }
   dhoro b: songkhya = cl_jog(out, s);
@@ -803,9 +1026,10 @@ kaj cl_wrap_jog(out: &bodlano nijlekha, p: songkhya, len: songkhya, col: songkhy
       j = j + 1;
     }
     dhoro wlen: songkhya = j - i;
+    dhoro wdisp: songkhya = cl_str_width(p + i, wlen);
     jodi wlen > 0 {
       jodi cur > indent {
-        jodi cur + 1 + wlen > width {
+        jodi cur + 1 + wdisp > width {
           dhoro a: songkhya = cl_jog(out, "\n");
           dhoro b: songkhya = cl_pad(out, 0, indent);
           cur = indent;
@@ -815,7 +1039,7 @@ kaj cl_wrap_jog(out: &bodlano nijlekha, p: songkhya, len: songkhya, col: songkhy
         }
       }
       dhoro c: songkhya = cl_jog_ptr(out, p + i, wlen);
-      cur = cur + wlen;
+      cur = cur + wdisp;
     }
     // consume separators; explicit newline forces break
     jotokkhon j < len {
@@ -981,15 +1205,27 @@ kaj cl_arg_invocation(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
     dhoro a: songkhya = cl_jog(out, "-");
     dhoro ok: bul = bait_jog(out, cl_w(jarg, 4));
   } nahole {
-    dhoro n: songkhya = cl_value_name(jarg, out);
-    ferot n;
+    jodi cl_w(jarg, 9) == 1 {
+      dhoro a: songkhya = cl_jog(out, "<");
+      dhoro n: songkhya = cl_jog_ptr(out, cl_w(jarg, 0), cl_w(jarg, 1));
+      dhoro b: songkhya = cl_jog(out, ">");
+    } nahole {
+      dhoro a: songkhya = cl_jog(out, "[");
+      dhoro n: songkhya = cl_jog_ptr(out, cl_w(jarg, 0), cl_w(jarg, 1));
+      dhoro b: songkhya = cl_jog(out, "]");
+    }
+    jodi cl_is_variadic(jarg) { dhoro e: songkhya = cl_jog(out, "..."); }
+    ferot 0;
   }
   dhoro v: songkhya = cl_arg_value_part(jarg, out);
+  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
+    dhoro e: songkhya = cl_jog(out, "...");
+  }
   ferot 0;
 }
 kaj cl_usage(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro color: bul = cl_color_chalu(cmd);
-  dhoro a0: songkhya = cl_jog_bold(out, "Usage:", color);
+  dhoro a0: songkhya = cl_styled_lekha(cmd, CLAP_STYLE_USAGE, out, "Usage:", color);
   dhoro sp: songkhya = cl_jog(out, " ");
   jodi cl_w(cmd, 42) > 0 {
     dhoro a: songkhya = cl_jog_ptr(out, cl_w(cmd, 41), cl_w(cmd, 42));
@@ -1058,7 +1294,14 @@ kaj cl_usage(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
       jodi cl_arg_slot(cmd, jarg) == slot {
         found = 1;
         dhoro c: songkhya = cl_jog(out, " ");
-        jodi cl_w(jarg, 9) == 1 {
+        jodi cl_w(jarg, 69) == 1 {
+          // last(true): upstream usage form [-- <NAME>]
+          jodi cl_w(jarg, 9) == 1 { dhoro d0: songkhya = cl_jog(out, "-- <"); }
+          nahole { dhoro d0: songkhya = cl_jog(out, "[-- <"); }
+          dhoro e: songkhya = cl_value_name(jarg, out);
+          jodi cl_w(jarg, 9) == 1 { dhoro f: songkhya = cl_jog(out, ">"); }
+          nahole { dhoro f: songkhya = cl_jog(out, ">]"); }
+        } nahole jodi cl_w(jarg, 9) == 1 {
           dhoro d: songkhya = cl_jog(out, "<");
           dhoro e: songkhya = cl_value_name(jarg, out);
           dhoro f: songkhya = cl_jog(out, ">");
@@ -1184,7 +1427,8 @@ kaj cl_help_width(cmd: songkhya) -> songkhya {
   jotokkhon i < cl_w(cmd, 12) {
     dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
     jodi cl_w(sub, 47) == 0 {
-      jodi cl_w(sub, 1) + 2 > width { width = cl_w(sub, 1) + 2; }
+      dhoro sw: songkhya = cl_str_width(cl_w(sub, 0), cl_w(sub, 1)) + 2;
+      jodi sw > width { width = sw; }
     }
     i = i + 1;
   }
@@ -1196,7 +1440,8 @@ kaj cl_help_width(cmd: songkhya) -> songkhya {
       dhoro bodlano left: nijlekha = nijlekha_notun();
       dhoro s0: songkhya = nijlekha_shuru(&bodlano left);
       dhoro n: songkhya = cl_left_column(jarg, &bodlano left);
-      jodi nijlekha_doirgho(&left) > width { width = nijlekha_doirgho(&left); }
+      dhoro lw: songkhya = cl_str_width(cl_nij_ptr(&left), nijlekha_doirgho(&left));
+      jodi lw > width { width = lw; }
       dhoro fr: songkhya = nijlekha_mukto(&bodlano left);
     }
     i = i + 1;
@@ -1209,8 +1454,21 @@ kaj cl_render_arg_line(cmd: songkhya, jarg: songkhya, width: songkhya, out: &bod
   dhoro bodlano left: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano left);
   dhoro n: songkhya = cl_left_column(jarg, &bodlano left);
-  dhoro b: songkhya = cl_jog_ptr(out, cl_nij_ptr(&left), nijlekha_doirgho(&left));
-  dhoro p: songkhya = cl_pad(out, nijlekha_doirgho(&left), width + 2);
+  // literal style up to '<', placeholder style for <VALUE> part
+  dhoro color: bul = cl_color_chalu(cmd);
+  dhoro bodlano lt: songkhya = 0 - 1;
+  dhoro bodlano li: songkhya = 0;
+  jotokkhon li < nijlekha_doirgho(&left) {
+    jodi nijlekha_bait_e(&left, li) == 60 { lt = li; li = nijlekha_doirgho(&left); }
+    nahole { li = li + 1; }
+  }
+  jodi lt >= 0 {
+    dhoro b: songkhya = cl_styled_jog(cmd, CLAP_STYLE_LITERAL, out, cl_nij_ptr(&left), lt, color);
+    dhoro b2: songkhya = cl_styled_jog(cmd, CLAP_STYLE_PLACEHOLDER, out, cl_nij_ptr(&left) + lt, nijlekha_doirgho(&left) - lt, color);
+  } nahole {
+    dhoro b: songkhya = cl_styled_jog(cmd, CLAP_STYLE_LITERAL, out, cl_nij_ptr(&left), nijlekha_doirgho(&left), color);
+  }
+  dhoro p: songkhya = cl_pad(out, cl_str_width(cl_nij_ptr(&left), nijlekha_doirgho(&left)), width + 2);
   // help text (long_help in long mode) + suffix, wrapped
   dhoro bodlano text: nijlekha = nijlekha_notun();
   dhoro t0: songkhya = nijlekha_shuru(&bodlano text);
@@ -1240,7 +1498,7 @@ kaj cl_render_arg_line(cmd: songkhya, jarg: songkhya, width: songkhya, out: &bod
 kaj cl_heading_jog(cmd: songkhya, out: &bodlano nijlekha, title_p: songkhya, title_l: songkhya) -> songkhya {
   dhoro a: songkhya = cl_jog(out, "\n");
   dhoro color: bul = cl_color_chalu(cmd);
-  dhoro b: songkhya = cl_jog_bold_ptr(out, title_p, title_l, color);
+  dhoro b: songkhya = cl_styled_jog(cmd, CLAP_STYLE_HEADER, out, title_p, title_l, color);
   dhoro c: songkhya = cl_jog(out, "\n");
   ferot 0;
 }
@@ -1254,8 +1512,8 @@ kaj cl_render_commands_section(cmd: songkhya, width: songkhya, out: &bodlano nij
     dhoro sub: songkhya = cl_w(buf, i);
     jodi cl_w(sub, 47) == 0 {
       dhoro b: songkhya = cl_jog(out, "  ");
-      dhoro c: songkhya = cl_jog_ptr(out, cl_w(sub, 0), cl_w(sub, 1));
-      dhoro bodlano col: songkhya = cl_w(sub, 1) + 2;
+      dhoro c: songkhya = cl_styled_jog(cmd, CLAP_STYLE_LITERAL, out, cl_w(sub, 0), cl_w(sub, 1), cl_color_chalu(cmd));
+      dhoro bodlano col: songkhya = cl_str_width(cl_w(sub, 0), cl_w(sub, 1)) + 2;
       // visible aliases: name [aliases: a, b]
       dhoro bodlano any_alias: songkhya = 0;
       dhoro bodlano j: songkhya = 0;
@@ -1273,7 +1531,7 @@ kaj cl_render_commands_section(cmd: songkhya, width: songkhya, out: &bodlano nij
             jodi first == 0 { dhoro a2: songkhya = cl_jog(out, ", "); col = col + 2; }
             first = 0;
             dhoro a3: songkhya = cl_jog_ptr(out, cl_w(cl_w(sub, 49), j), cl_w(cl_w(sub, 49), j + 1));
-            col = col + cl_w(cl_w(sub, 49), j + 1);
+            col = col + cl_str_width(cl_w(cl_w(sub, 49), j), cl_w(cl_w(sub, 49), j + 1));
           }
           j = j + 3;
         }
@@ -1580,6 +1838,59 @@ kaj cl_edit_dist(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkh
   }
   ferot cl_w(prev, bl);
 }
+// Jaro similarity x1000 (upstream suggestions: strsim::jaro > 0.7)
+kaj cl_jaro(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkhya {
+  jodi al == 0 { jodi bl == 0 { ferot 1000; } ferot 0; }
+  jodi bl == 0 { ferot 0; }
+  jodi al > 128 { ferot 0; }
+  jodi bl > 128 { ferot 0; }
+  dhoro bodlano maxlen: songkhya = al;
+  jodi bl > maxlen { maxlen = bl; }
+  dhoro bodlano window: songkhya = maxlen / 2;
+  jodi window > 0 { window = window - 1; }
+  dhoro a_match: songkhya = cl_buf_notun(128);
+  dhoro b_match: songkhya = cl_buf_notun(128);
+  dhoro bodlano matches: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < al {
+    dhoro bodlano lo: songkhya = 0;
+    jodi i > window { lo = i - window; }
+    dhoro bodlano hi: songkhya = i + window + 1;
+    jodi hi > bl { hi = bl; }
+    dhoro bodlano j: songkhya = lo;
+    dhoro bodlano found: songkhya = 0;
+    jotokkhon j < hi {
+      jodi found == 0 {
+        jodi cl_w(b_match, j) == 0 {
+          jodi cl_b(a, i) == cl_b(b, j) {
+            dhoro z: songkhya = cl_wset(a_match, i, 1);
+            dhoro z2: songkhya = cl_wset(b_match, j, 1);
+            matches = matches + 1;
+            found = 1;
+          }
+        }
+      }
+      j = j + 1;
+    }
+    i = i + 1;
+  }
+  jodi matches == 0 { ferot 0; }
+  dhoro bodlano trans: songkhya = 0;
+  dhoro bodlano k: songkhya = 0;
+  i = 0;
+  jotokkhon i < al {
+    jodi cl_w(a_match, i) == 1 {
+      jotokkhon cl_w(b_match, k) == 0 { k = k + 1; }
+      jodi cl_b(a, i) != cl_b(b, k) { trans = trans + 1; }
+      k = k + 1;
+    }
+    i = i + 1;
+  }
+  dhoro t1: songkhya = matches * 1000 / al;
+  dhoro t2: songkhya = matches * 1000 / bl;
+  dhoro t3: songkhya = (matches - trans / 2) * 1000 / matches;
+  ferot (t1 + t2 + t3) / 3;
+}
 
 // ---- errors ----
 kaj cl_colorize_msg(msg: &bodlano nijlekha) -> songkhya {
@@ -1594,7 +1905,10 @@ kaj cl_colorize_msg(msg: &bodlano nijlekha) -> songkhya {
     jodi line_start == 1 {
       jodi i + 6 <= len {
         jodi cl_ptr_eq_lekha(p + i, 6, "error:") {
-          dhoro a: songkhya = cl_ansi(&bodlano out, "1;31");
+          dhoro codebuf: songkhya = cl_buf_notun(2);
+          jodi cl_style_code(0, CLAP_STYLE_ERROR, codebuf) == 1 {
+            dhoro a: songkhya = cl_ansi_ptr(&bodlano out, cl_w(codebuf, 0), cl_w(codebuf, 1));
+          }
           dhoro b: songkhya = cl_jog(&bodlano out, "error");
           dhoro c: songkhya = cl_ansi(&bodlano out, "0");
           dhoro d: songkhya = cl_jog(&bodlano out, ":");
@@ -1605,7 +1919,10 @@ kaj cl_colorize_msg(msg: &bodlano nijlekha) -> songkhya {
       }
       jodi i + 6 <= len {
         jodi cl_ptr_eq_lekha(p + i, 6, "Usage:") {
-          dhoro a: songkhya = cl_ansi(&bodlano out, "1");
+          dhoro codebuf: songkhya = cl_buf_notun(2);
+          jodi cl_style_code(0, CLAP_STYLE_USAGE, codebuf) == 1 {
+            dhoro a: songkhya = cl_ansi_ptr(&bodlano out, cl_w(codebuf, 0), cl_w(codebuf, 1));
+          }
           dhoro b: songkhya = cl_jog(&bodlano out, "Usage:");
           dhoro c: songkhya = cl_ansi(&bodlano out, "0");
           i = i + 6;
@@ -1723,7 +2040,15 @@ kaj cl_invalid_typed_error(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l
 kaj cl_range_error(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkhya) -> songkhya {
   dhoro bodlano reason: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano reason);
-  dhoro a: songkhya = cl_jog_ptr(&bodlano reason, val_p, val_l);
+  // upstream renders the parsed (normalised) value, not raw text
+  dhoro vbuf: songkhya = cl_buf_notun(2);
+  jodi cl_w(jarg, 40) == CLAP_PARSER_RANGED_U64 {
+    dhoro ok: bul = cl_parse_u64(val_p, val_l, vbuf);
+    dhoro a: songkhya = cl_jog_u64(&bodlano reason, cl_w(vbuf, 0));
+  } nahole {
+    dhoro ok: bul = cl_parse_i64(val_p, val_l, vbuf);
+    dhoro a: songkhya = cl_jog_songkhya(&bodlano reason, cl_w(vbuf, 0));
+  }
   dhoro b: songkhya = cl_jog(&bodlano reason, " is not in ");
   jodi cl_w(jarg, 40) == CLAP_PARSER_RANGED_U64 {
     dhoro c: songkhya = cl_jog_u64(&bodlano reason, cl_w(jarg, 41));
@@ -1738,6 +2063,42 @@ kaj cl_range_error(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkh
   dhoro fr: songkhya = nijlekha_mukto(&bodlano reason);
   ferot err;
 }
+// Rust ParseIntError Display for a failed integer parse
+kaj cl_int_reason(val_p: songkhya, val_l: songkhya, is_u64: songkhya, out: songkhya) -> songkhya {
+  jodi val_l == 0 {
+    dhoro z: songkhya = cl_wset(out, 0, cl_lekha_ptr("cannot parse integer from empty string"));
+    dhoro z2: songkhya = cl_wset(out, 1, 38);
+    ferot 0;
+  }
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano neg: songkhya = 0;
+  jodi cl_b(val_p, 0) == 45 { neg = 1; i = 1; }
+  nahole jodi cl_b(val_p, 0) == 43 { i = 1; }
+  dhoro bodlano digits: songkhya = 1;
+  jodi i >= val_l { digits = 0; }
+  jotokkhon i < val_l {
+    dhoro c: songkhya = cl_b(val_p, i);
+    jodi c < 48 { digits = 0; }
+    jodi c > 57 { digits = 0; }
+    i = i + 1;
+  }
+  jodi digits == 1 {
+    jodi neg == 1 {
+      jodi is_u64 == 0 {
+        dhoro z: songkhya = cl_wset(out, 0, cl_lekha_ptr("number too small to fit in target type"));
+        dhoro z2: songkhya = cl_wset(out, 1, 38);
+        ferot 0;
+      }
+    } nahole {
+      dhoro z: songkhya = cl_wset(out, 0, cl_lekha_ptr("number too large to fit in target type"));
+      dhoro z2: songkhya = cl_wset(out, 1, 38);
+      ferot 0;
+    }
+  }
+  dhoro z: songkhya = cl_wset(out, 0, cl_lekha_ptr("invalid digit found in string"));
+  dhoro z2: songkhya = cl_wset(out, 1, 29);
+  ferot 0;
+}
 kaj cl_validate_typed(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkhya) -> songkhya {
   dhoro kind: songkhya = cl_w(jarg, 40);
   jodi kind == CLAP_PARSER_STRING { ferot 0; }
@@ -1750,15 +2111,21 @@ kaj cl_validate_typed(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: son
   }
   jodi kind == CLAP_PARSER_I64 {
     jodi cl_parse_i64(val_p, val_l, outbuf) { ferot 0; }
-    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("invalid digit found in string"), 29);
+    dhoro rbuf: songkhya = cl_buf_notun(2);
+    dhoro rz: songkhya = cl_int_reason(val_p, val_l, 0, rbuf);
+    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_w(rbuf, 0), cl_w(rbuf, 1));
   }
   jodi kind == CLAP_PARSER_U64 {
     jodi cl_parse_u64(val_p, val_l, outbuf) { ferot 0; }
-    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("invalid digit found in string"), 29);
+    dhoro rbuf: songkhya = cl_buf_notun(2);
+    dhoro rz: songkhya = cl_int_reason(val_p, val_l, 1, rbuf);
+    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_w(rbuf, 0), cl_w(rbuf, 1));
   }
   jodi kind == CLAP_PARSER_RANGED_I64 {
     jodi cl_parse_i64(val_p, val_l, outbuf) == mittha {
-      ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("invalid digit found in string"), 29);
+      dhoro rbuf: songkhya = cl_buf_notun(2);
+      dhoro rz: songkhya = cl_int_reason(val_p, val_l, 0, rbuf);
+      ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_w(rbuf, 0), cl_w(rbuf, 1));
     }
     dhoro v: songkhya = cl_w(outbuf, 0);
     jodi v < cl_w(jarg, 41) { dhoro e: songkhya = cl_range_error(cmd, jarg, val_p, val_l); ferot e; }
@@ -1767,7 +2134,9 @@ kaj cl_validate_typed(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: son
   }
   jodi kind == CLAP_PARSER_RANGED_U64 {
     jodi cl_parse_u64(val_p, val_l, outbuf) == mittha {
-      ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("invalid digit found in string"), 29);
+      dhoro rbuf: songkhya = cl_buf_notun(2);
+      dhoro rz: songkhya = cl_int_reason(val_p, val_l, 1, rbuf);
+      ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_w(rbuf, 0), cl_w(rbuf, 1));
     }
     dhoro v: songkhya = cl_w(outbuf, 0);
     jodi cl_u64_gt(cl_w(jarg, 41), v) { dhoro e: songkhya = cl_range_error(cmd, jarg, val_p, val_l); ferot e; }
@@ -1776,15 +2145,46 @@ kaj cl_validate_typed(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: son
   }
   jodi kind == CLAP_PARSER_F64 {
     jodi cl_parse_f64(val_p, val_l, outbuf) { ferot 0; }
+    jodi val_l == 0 {
+      ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("cannot parse float from empty string"), 36);
+    }
     ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("invalid float literal"), 21);
   }
   jodi kind == CLAP_PARSER_BOOL {
     jodi cl_parse_bool(val_p, val_l, mittha, outbuf) { ferot 0; }
-    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("provided string was not `true` or `false`"), 41);
+    // upstream BoolValueParser: InvalidValue with possible
+    // values exactly "true, false" (+ similar-value tip)
+    dhoro bodlano msg: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
+    jodi val_l == 0 {
+      dhoro a: songkhya = cl_jog(&bodlano msg, "error: a value is required for '");
+      dhoro b: songkhya = cl_arg_error_name(jarg, &bodlano msg);
+      dhoro c: songkhya = cl_jog(&bodlano msg, "' but none was supplied\n  [possible values: true, false]\n");
+    } nahole {
+      dhoro a: songkhya = cl_jog(&bodlano msg, "error: invalid value '");
+      dhoro b: songkhya = cl_jog_ptr(&bodlano msg, val_p, val_l);
+      dhoro c: songkhya = cl_jog(&bodlano msg, "' for '");
+      dhoro d: songkhya = cl_arg_error_name(jarg, &bodlano msg);
+      dhoro e: songkhya = cl_jog(&bodlano msg, "'\n  [possible values: true, false]\n");
+      dhoro j_true: songkhya = cl_jaro(val_p, val_l, cl_lekha_ptr("true"), 4);
+      dhoro j_false: songkhya = cl_jaro(val_p, val_l, cl_lekha_ptr("false"), 5);
+      jodi j_true > 700 {
+        jodi j_true >= j_false {
+          dhoro x: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar value exists: 'true'\n");
+        }
+      }
+      jodi j_false > 700 {
+        jodi j_false > j_true {
+          dhoro x: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar value exists: 'false'\n");
+        }
+      }
+    }
+    dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, mittha);
+    ferot cl_error_buf(CLAP_ERR_INVALID_VALUE, &bodlano msg, 2, 1);
   }
   jodi kind == CLAP_PARSER_BOOLISH {
     jodi cl_parse_bool(val_p, val_l, sotto, outbuf) { ferot 0; }
-    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("invalid boolish value"), 21);
+    ferot cl_invalid_typed_error(cmd, jarg, val_p, val_l, cl_lekha_ptr("value was not a boolean"), 23);
   }
   jodi kind == CLAP_PARSER_CUSTOM {
     dhoro bodlano r: songkhya = 0;
@@ -1821,15 +2221,17 @@ kaj cl_validate_value(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: son
   }
   dhoro k: songkhya = cl_jog(&bodlano msg, "]\n");
   dhoro bodlano best: songkhya = 0 - 1;
-  dhoro bodlano bestd: songkhya = 99;
+  dhoro bodlano bestd: songkhya = 0;
   i = 0;
   jotokkhon i < cl_w(jarg, 15) {
-    dhoro dd: songkhya = cl_edit_dist(val_p, val_l, cl_w(cl_w(jarg, 14), i), cl_w(cl_w(jarg, 14), i + 1));
-    jodi dd < bestd { bestd = dd; best = i; }
+    dhoro dd: songkhya = cl_jaro(val_p, val_l, cl_w(cl_w(jarg, 14), i), cl_w(cl_w(jarg, 14), i + 1));
+    jodi dd > 700 {
+      jodi dd >= bestd { bestd = dd; best = i; }
+    }
     i = i + 2;
   }
   jodi best >= 0 {
-    jodi bestd <= 3 {
+    jodi bestd > 700 {
       dhoro x: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar value exists: '");
       dhoro y: songkhya = cl_jog_ptr(&bodlano msg, cl_w(cl_w(jarg, 14), best), cl_w(cl_w(jarg, 14), best + 1));
       dhoro z: songkhya = cl_jog(&bodlano msg, "'\n");
@@ -1903,6 +2305,16 @@ kaj cl_find_positional(cmd: songkhya, slot: songkhya) -> songkhya {
   }
   ferot 0;
 }
+// parse-time positional lookup: a last(true) positional is only
+// reachable after `--` (only_pos)
+kaj cl_find_positional_parse(cmd: songkhya, slot: songkhya, only_pos: songkhya) -> songkhya {
+  dhoro jarg: songkhya = cl_find_positional(cmd, slot);
+  jodi jarg == 0 { ferot 0; }
+  jodi cl_w(jarg, 69) == 1 {
+    jodi only_pos == 0 { ferot 0; }
+  }
+  ferot jarg;
+}
 kaj cl_find_sub(cmd: songkhya, p: songkhya, len: songkhya) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 12) {
@@ -1946,41 +2358,76 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
   dhoro c: songkhya = cl_jog(&bodlano msg, "' found\n");
   dhoro bodlano tipped: songkhya = 0;
   jodi is_long {
-    // similar long?
-    dhoro bodlano best: songkhya = 0;
-    dhoro bodlano bestd: songkhya = 99;
+    // similar long? pool = every long + alias (hidden included),
+    // jaro > 0.7, best wins, ties to the later pool entry
+    dhoro bodlano best_p: songkhya = 0;
+    dhoro bodlano best_l: songkhya = 0;
+    dhoro bodlano bestj: songkhya = 0;
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < cl_w(cmd, 9) {
       dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
       jodi cl_w(jarg, 3) > 0 {
-        dhoro d: songkhya = cl_edit_dist(p + 2, len - 2, cl_w(jarg, 2), cl_w(jarg, 3));
-        jodi d < bestd { bestd = d; best = jarg; }
+        dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_w(jarg, 2), cl_w(jarg, 3));
+        jodi d > 700 {
+          jodi d >= bestj { bestj = d; best_p = cl_w(jarg, 2); best_l = cl_w(jarg, 3); }
+        }
+      }
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < cl_w(jarg, 48) {
+        dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_w(cl_w(jarg, 47), j), cl_w(cl_w(jarg, 47), j + 1));
+        jodi d > 700 {
+          jodi d >= bestj { bestj = d; best_p = cl_w(cl_w(jarg, 47), j); best_l = cl_w(cl_w(jarg, 47), j + 1); }
+        }
+        j = j + 3;
       }
       i = i + 1;
     }
-    jodi best != 0 {
-      jodi bestd <= 3 {
-        dhoro x: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar argument exists: '--");
-        dhoro y: songkhya = cl_jog_ptr(&bodlano msg, cl_w(best, 2), cl_w(best, 3));
-        dhoro z: songkhya = cl_jog(&bodlano msg, "'\n");
-        tipped = 1;
+    jodi cl_w(cmd, 18) == 0 {
+      dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("help"), 4);
+      jodi d > 700 {
+        jodi d >= bestj { bestj = d; best_p = cl_lekha_ptr("help"); best_l = 4; }
       }
     }
-    // tip: to pass as value, when a positional exists
+    jodi cl_w(cmd, 3) > 0 {
+      jodi cl_w(cmd, 19) == 0 {
+        dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("version"), 7);
+        jodi d > 700 {
+          jodi d >= bestj { bestj = d; best_p = cl_lekha_ptr("version"); best_l = 7; }
+        }
+      }
+    }
+    jodi best_p != 0 {
+      dhoro x: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar argument exists: '--");
+      dhoro y: songkhya = cl_jog_ptr(&bodlano msg, best_p, best_l);
+      dhoro z: songkhya = cl_jog(&bodlano msg, "'\n");
+      tipped = 1;
+    }
+    // trailing tip: positional exists and (no similar tip, or a
+    // last/trailing positional exists)
     dhoro bodlano has_pos: songkhya = 0;
+    dhoro bodlano has_last: songkhya = 0;
     i = 0;
     jotokkhon i < cl_w(cmd, 9) {
       dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-      jodi cl_arg_is_positional(jarg) { has_pos = 1; }
+      jodi cl_arg_is_positional(jarg) {
+        has_pos = 1;
+        jodi cl_w(jarg, 69) == 1 { has_last = 1; }
+        jodi cl_w(jarg, 70) == 1 { has_last = 1; }
+      }
       i = i + 1;
     }
     jodi has_pos == 1 {
-      jodi tipped == 0 { dhoro x: songkhya = cl_jog(&bodlano msg, "\n"); }
-      dhoro x: songkhya = cl_jog(&bodlano msg, "  tip: to pass '");
-      dhoro y: songkhya = cl_jog_ptr(&bodlano msg, p, len);
-      dhoro z: songkhya = cl_jog(&bodlano msg, "' as a value, use '-- ");
-      dhoro w: songkhya = cl_jog_ptr(&bodlano msg, p, len);
-      dhoro v: songkhya = cl_jog(&bodlano msg, "'\n");
+      dhoro bodlano show: songkhya = 0;
+      jodi tipped == 0 { show = 1; }
+      jodi has_last == 1 { show = 1; }
+      jodi show == 1 {
+        jodi tipped == 0 { dhoro x: songkhya = cl_jog(&bodlano msg, "\n"); }
+        dhoro x: songkhya = cl_jog(&bodlano msg, "  tip: to pass '");
+        dhoro y: songkhya = cl_jog_ptr(&bodlano msg, p, len);
+        dhoro z: songkhya = cl_jog(&bodlano msg, "' as a value, use '-- ");
+        dhoro w: songkhya = cl_jog_ptr(&bodlano msg, p, len);
+        dhoro v: songkhya = cl_jog(&bodlano msg, "'\n");
+      }
     }
   }
   dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
@@ -2127,79 +2574,390 @@ kaj cl_num_args_error(cmd: songkhya, jarg: songkhya, got: songkhya) -> songkhya 
   dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
   ferot cl_error_buf(CLAP_ERR_WRONG_NUMBER_OF_VALUES, &bodlano msg, 2, 1);
 }
-kaj cl_validate_relations(cmd: songkhya, m: songkhya) -> songkhya {
+// smart usage (Step 3 A): spelled used+required options, all
+// positionals, no [OPTIONS]/[COMMAND] (except required <COMMAND>)
+kaj cl_buf_contains(buf: songkhya, n: songkhya, v: songkhya) -> bul {
   dhoro bodlano i: songkhya = 0;
-  // conflicts + exclusive + overrides
+  jotokkhon i < n {
+    jodi cl_w(buf, i) == v { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj cl_usage_smart(cmd: songkhya, used: songkhya, used_n: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro color: bul = cl_color_chalu(cmd);
+  dhoro a0: songkhya = cl_styled_lekha(cmd, CLAP_STYLE_USAGE, out, "Usage:", color);
+  dhoro sp: songkhya = cl_jog(out, " ");
+  jodi cl_w(cmd, 42) > 0 {
+    dhoro a: songkhya = cl_jog_ptr(out, cl_w(cmd, 41), cl_w(cmd, 42));
+    ferot 0;
+  }
+  dhoro dn: songkhya = cl_display_name(cmd, out);
+  dhoro spelled: songkhya = cl_buf_notun(512);
+  dhoro bodlano spelled_n: songkhya = 0;
+  // required options first (declaration order)
+  dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_present_source(m, jarg, 2) {
-      dhoro bodlano j: songkhya = 0;
-      jotokkhon j < cl_w(jarg, 20) {
-        dhoro other: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(jarg, 19), j), cl_w(cl_w(jarg, 19), j + 1));
-        jodi other != 0 {
-          jodi other != jarg {
-            jodi cl_present_source(m, other, 2) {
-              ferot cl_conflict_error(cmd, jarg, other);
-            }
-          }
-        } nahole {
-          // conflict target is a group
-          jodi cl_present_id(cmd, m, cl_w(cl_w(jarg, 19), j), cl_w(cl_w(jarg, 19), j + 1), 2) {
-            dhoro bodlano gi: songkhya = 0;
-            jotokkhon gi < cl_w(cmd, 23) {
-              dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
-              jodi cl_ptr_eq(cl_w(cl_w(jarg, 19), j), cl_w(cl_w(jarg, 19), j + 1), cl_w(grp, 0), cl_w(grp, 1)) {
-                dhoro member: songkhya = cl_group_member_present(cmd, m, grp, 2, jarg);
-                jodi member != 0 { ferot cl_conflict_error(cmd, jarg, member); }
-              }
-              gi = gi + 1;
+    jodi cl_w(jarg, 9) == 1 {
+      jodi cl_arg_is_positional(jarg) == mittha {
+        dhoro z: songkhya = cl_wset(spelled, spelled_n, jarg);
+        spelled_n = spelled_n + 1;
+      }
+    }
+    i = i + 1;
+  }
+  i = 0;
+  jotokkhon i < used_n {
+    dhoro jarg: songkhya = cl_w(used, i);
+    jodi jarg != 0 {
+      jodi cl_arg_is_positional(jarg) == mittha {
+        jodi cl_buf_contains(spelled, spelled_n, jarg) == mittha {
+          dhoro z: songkhya = cl_wset(spelled, spelled_n, jarg);
+          spelled_n = spelled_n + 1;
+        }
+      }
+    }
+    i = i + 1;
+  }
+  i = 0;
+  jotokkhon i < spelled_n {
+    dhoro c: songkhya = cl_jog(out, " ");
+    dhoro d: songkhya = cl_arg_invocation(cl_w(spelled, i), out);
+    i = i + 1;
+  }
+  // all positionals by slot
+  dhoro bodlano slot: songkhya = 0;
+  dhoro bodlano done: songkhya = 0;
+  jotokkhon done == 0 {
+    dhoro parg: songkhya = cl_find_positional(cmd, slot);
+    jodi parg == 0 { done = 1; }
+    nahole {
+      dhoro c: songkhya = cl_jog(out, " ");
+      jodi cl_w(parg, 69) == 1 {
+        jodi cl_w(parg, 9) == 1 { dhoro d0: songkhya = cl_jog(out, "-- <"); }
+        nahole { dhoro d0: songkhya = cl_jog(out, "[-- <"); }
+        dhoro e: songkhya = cl_value_name(parg, out);
+        jodi cl_w(parg, 9) == 1 { dhoro f: songkhya = cl_jog(out, ">"); }
+        nahole { dhoro f: songkhya = cl_jog(out, ">]"); }
+      } nahole jodi cl_w(parg, 9) == 1 {
+        dhoro d: songkhya = cl_jog(out, "<");
+        dhoro e: songkhya = cl_value_name(parg, out);
+        dhoro f: songkhya = cl_jog(out, ">");
+      } nahole jodi cl_buf_contains(used, used_n, parg) {
+        dhoro d: songkhya = cl_jog(out, "<");
+        dhoro e: songkhya = cl_jog_ptr(out, cl_w(parg, 0), cl_w(parg, 1));
+        dhoro f: songkhya = cl_jog(out, ">");
+      } nahole {
+        dhoro d: songkhya = cl_jog(out, "[");
+        dhoro e: songkhya = cl_jog_ptr(out, cl_w(parg, 0), cl_w(parg, 1));
+        dhoro f: songkhya = cl_jog(out, "]");
+      }
+      jodi cl_is_variadic(parg) { dhoro g: songkhya = cl_jog(out, "..."); }
+    }
+    slot = slot + 1;
+    jodi slot > 64 { done = 1; }
+  }
+  jodi cl_w(cmd, 21) == 1 {
+    jodi cl_w(cmd, 12) > 0 {
+      dhoro c: songkhya = cl_jog(out, " <COMMAND>");
+    }
+  }
+  ferot 0;
+}
+kaj cl_err_tail_smart(cmd: songkhya, msg: &bodlano nijlekha, used: songkhya, used_n: songkhya) -> songkhya {
+  jodi used_n == 0 { ferot cl_err_tail(cmd, msg, sotto); }
+  dhoro a: songkhya = cl_jog(msg, "\n");
+  dhoro u: songkhya = cl_usage_smart(cmd, used, used_n, msg);
+  dhoro b: songkhya = cl_jog(msg, "\n");
+  dhoro c: songkhya = cl_jog(msg, "\nFor more information, try '--help'.\n");
+  ferot 0;
+}
+// explicit (non-default) args in first-occurrence entry order
+kaj cl_explicit_args(cmd: songkhya, m: songkhya, buf: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(m, 2) {
+    dhoro e: songkhya = cl_w(cl_w(m, 1), i);
+    jodi cl_w(e, 4) != CLAP_SOURCE_DEFAULT {
+      dhoro jarg: songkhya = cl_find_arg_id(cmd, cl_w(e, 0), cl_w(e, 1));
+      jodi jarg != 0 {
+        jodi cl_buf_contains(buf, n, jarg) == mittha {
+          dhoro z: songkhya = cl_wset(buf, n, jarg);
+          n = n + 1;
+        }
+      }
+    }
+    i = i + 1;
+  }
+  ferot n;
+}
+kaj cl_arg_in_group(cmd: songkhya, grp: songkhya, jarg: songkhya) -> bul {
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < cl_w(grp, 3) {
+    jodi cl_ptr_eq(cl_w(cl_w(grp, 2), j), cl_w(cl_w(grp, 2), j + 1), cl_w(jarg, 0), cl_w(jarg, 1)) { ferot sotto; }
+    j = j + 2;
+  }
+  ferot mittha;
+}
+kaj cl_conflicts_listed(cmd: songkhya, holder: songkhya, target: songkhya) -> bul {
+  // holder's conflicts_with contains target id or a group with target
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < cl_w(holder, 20) {
+    dhoro p: songkhya = cl_w(cl_w(holder, 19), j);
+    dhoro l: songkhya = cl_w(cl_w(holder, 19), j + 1);
+    jodi cl_ptr_eq(p, l, cl_w(target, 0), cl_w(target, 1)) { ferot sotto; }
+    dhoro bodlano gi: songkhya = 0;
+    jotokkhon gi < cl_w(cmd, 23) {
+      dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
+      jodi cl_ptr_eq(p, l, cl_w(grp, 0), cl_w(grp, 1)) {
+        jodi cl_arg_in_group(cmd, grp, target) { ferot sotto; }
+      }
+      gi = gi + 1;
+    }
+    j = j + 2;
+  }
+  ferot mittha;
+}
+kaj cl_validate_relations(cmd: songkhya, m: songkhya) -> songkhya {
+  dhoro explicit: songkhya = cl_buf_notun(512);
+  dhoro explicit_n: songkhya = cl_explicit_args(cmd, m, explicit);
+  // exclusive first (upstream validate_exclusive): distinct
+  // generic message, help usage
+  jodi explicit_n > 1 {
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < explicit_n {
+      dhoro jarg: songkhya = cl_w(explicit, i);
+      jodi cl_w(jarg, 29) == 1 {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro x: songkhya = cl_jog(&bodlano msg, "error: the argument '");
+        dhoro y: songkhya = cl_arg_invocation(jarg, &bodlano msg);
+        dhoro z: songkhya = cl_jog(&bodlano msg, "' cannot be used with one or more of the other specified arguments\n");
+        dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
+        ferot cl_error_buf(CLAP_ERR_ARGUMENT_CONFLICT, &bodlano msg, 2, 1);
+      }
+      i = i + 1;
+    }
+  }
+  // ordinary conflicts: subject = first explicit arg (entry
+  // order) with any conflict; others in explicit order, group
+  // targets unrolled to all members
+  dhoro bodlano si: songkhya = 0;
+  jotokkhon si < explicit_n {
+    dhoro subject: songkhya = cl_w(explicit, si);
+    dhoro others: songkhya = cl_buf_notun(512);
+    dhoro bodlano others_n: songkhya = 0;
+    // subject's own conflicts list
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < cl_w(subject, 20) {
+      dhoro cp: songkhya = cl_w(cl_w(subject, 19), j);
+      dhoro cl2: songkhya = cl_w(cl_w(subject, 19), j + 1);
+      dhoro other: songkhya = cl_find_arg_id(cmd, cp, cl2);
+      jodi other != 0 {
+        jodi other != subject {
+          jodi cl_present_source(m, other, 2) {
+            jodi cl_buf_contains(others, others_n, other) == mittha {
+              dhoro z: songkhya = cl_wset(others, others_n, other);
+              others_n = others_n + 1;
             }
           }
         }
-        j = j + 2;
-      }
-      jodi cl_w(jarg, 29) == 1 {
-        dhoro bodlano k: songkhya = 0;
-        jotokkhon k < cl_w(cmd, 9) {
-          dhoro other: songkhya = cl_w(cl_w(cmd, 8), k);
-          jodi other != jarg {
-            jodi cl_present_source(m, other, 2) {
-              ferot cl_conflict_error(cmd, jarg, other);
+      } nahole {
+        // group target: unroll all members (even absent) when
+        // any member is explicit-present
+        dhoro bodlano gi: songkhya = 0;
+        jotokkhon gi < cl_w(cmd, 23) {
+          dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
+          jodi cl_ptr_eq(cp, cl2, cl_w(grp, 0), cl_w(grp, 1)) {
+            jodi cl_group_member_present(cmd, m, grp, 2, subject) != 0 {
+              dhoro bodlano mj: songkhya = 0;
+              jotokkhon mj < cl_w(grp, 3) {
+                dhoro member: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(grp, 2), mj), cl_w(cl_w(grp, 2), mj + 1));
+                jodi member != 0 {
+                  jodi member != subject {
+                    jodi cl_buf_contains(others, others_n, member) == mittha {
+                      dhoro z: songkhya = cl_wset(others, others_n, member);
+                      others_n = others_n + 1;
+                    }
+                  }
+                }
+                mj = mj + 2;
+              }
             }
           }
+          gi = gi + 1;
+        }
+      }
+      j = j + 2;
+    }
+    // symmetrised: explicit others declaring conflict with subject
+    dhoro bodlano oi: songkhya = 0;
+    jotokkhon oi < explicit_n {
+      dhoro other: songkhya = cl_w(explicit, oi);
+      jodi other != subject {
+        jodi cl_conflicts_listed(cmd, other, subject) {
+          // group-unroll case is reported from declaring side
+          // only: skip when other's listing is via a group
+          dhoro bodlano via_group: songkhya = 0;
+          dhoro bodlano jj: songkhya = 0;
+          jotokkhon jj < cl_w(other, 20) {
+            dhoro cp: songkhya = cl_w(cl_w(other, 19), jj);
+            dhoro cl2: songkhya = cl_w(cl_w(other, 19), jj + 1);
+            jodi cl_find_arg_id(cmd, cp, cl2) == 0 {
+              dhoro bodlano gi: songkhya = 0;
+              jotokkhon gi < cl_w(cmd, 23) {
+                dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
+                jodi cl_ptr_eq(cp, cl2, cl_w(grp, 0), cl_w(grp, 1)) {
+                  jodi cl_arg_in_group(cmd, grp, subject) { via_group = 1; }
+                }
+                gi = gi + 1;
+              }
+            }
+            jj = jj + 2;
+          }
+          jodi via_group == 0 {
+            jodi cl_buf_contains(others, others_n, other) == mittha {
+              dhoro z: songkhya = cl_wset(others, others_n, other);
+              others_n = others_n + 1;
+            }
+          }
+        }
+      }
+      oi = oi + 1;
+    }
+    // groups subject belongs to: group conflicts + non-multiple
+    dhoro bodlano gi: songkhya = 0;
+    jotokkhon gi < cl_w(cmd, 23) {
+      dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
+      jodi cl_arg_in_group(cmd, grp, subject) {
+        dhoro bodlano j: songkhya = 0;
+        jotokkhon j < cl_w(grp, 8) {
+          dhoro other: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(grp, 7), j), cl_w(cl_w(grp, 7), j + 1));
+          jodi other != 0 {
+            jodi other != subject {
+              jodi cl_present_source(m, other, 2) {
+                jodi cl_buf_contains(others, others_n, other) == mittha {
+                  dhoro z: songkhya = cl_wset(others, others_n, other);
+                  others_n = others_n + 1;
+                }
+              }
+            }
+          }
+          j = j + 2;
+        }
+        jodi cl_w(grp, 6) == 0 {
+          dhoro bodlano mj: songkhya = 0;
+          jotokkhon mj < cl_w(grp, 3) {
+            dhoro member: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(grp, 2), mj), cl_w(cl_w(grp, 2), mj + 1));
+            jodi member != 0 {
+              jodi member != subject {
+                jodi cl_present_source(m, member, 2) {
+                  jodi cl_buf_contains(others, others_n, member) == mittha {
+                    dhoro z: songkhya = cl_wset(others, others_n, member);
+                    others_n = others_n + 1;
+                  }
+                }
+              }
+            }
+            mj = mj + 2;
+          }
+        }
+      }
+      gi = gi + 1;
+    }
+    jodi others_n > 0 {
+      // order others by explicit rank (absent unrolled last,
+      // stable)
+      dhoro bodlano x: songkhya = 1;
+      jotokkhon x < others_n {
+        dhoro bodlano y: songkhya = x;
+        dhoro bodlano go: songkhya = 1;
+        jotokkhon go == 1 {
+          jodi y > 0 {
+            dhoro bodlano rank_y: songkhya = 999;
+            dhoro bodlano rank_p: songkhya = 999;
+            dhoro bodlano ri: songkhya = 0;
+            jotokkhon ri < explicit_n {
+              jodi cl_w(explicit, ri) == cl_w(others, y) { rank_y = ri; }
+              jodi cl_w(explicit, ri) == cl_w(others, y - 1) { rank_p = ri; }
+              ri = ri + 1;
+            }
+            jodi rank_y < rank_p {
+              dhoro tmp: songkhya = cl_w(others, y);
+              dhoro z: songkhya = cl_wset(others, y, cl_w(others, y - 1));
+              dhoro z2: songkhya = cl_wset(others, y - 1, tmp);
+              y = y - 1;
+            } nahole { go = 0; }
+          } nahole { go = 0; }
+        }
+        x = x + 1;
+      }
+      dhoro bodlano msg: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
+      dhoro x0: songkhya = cl_jog(&bodlano msg, "error: the argument '");
+      dhoro y0: songkhya = cl_arg_invocation(subject, &bodlano msg);
+      jodi others_n == 1 {
+        dhoro z0: songkhya = cl_jog(&bodlano msg, "' cannot be used with '");
+        dhoro w0: songkhya = cl_arg_invocation(cl_w(others, 0), &bodlano msg);
+        dhoro v0: songkhya = cl_jog(&bodlano msg, "'\n");
+      } nahole {
+        dhoro z0: songkhya = cl_jog(&bodlano msg, "' cannot be used with:\n");
+        dhoro bodlano k: songkhya = 0;
+        jotokkhon k < others_n {
+          dhoro b0: songkhya = cl_jog(&bodlano msg, "  ");
+          dhoro c0: songkhya = cl_arg_invocation(cl_w(others, k), &bodlano msg);
+          dhoro d0: songkhya = cl_jog(&bodlano msg, "\n");
           k = k + 1;
         }
       }
-    }
-    i = i + 1;
-  }
-  // groups: multiple=false, conflicts, requires handled in finish
-  i = 0;
-  jotokkhon i < cl_w(cmd, 23) {
-    dhoro grp: songkhya = cl_w(cl_w(cmd, 22), i);
-    dhoro first: songkhya = cl_group_member_present(cmd, m, grp, 2, 0);
-    jodi first != 0 {
-      jodi cl_w(grp, 6) == 0 {
-        dhoro second: songkhya = cl_group_member_present(cmd, m, grp, 2, first);
-        jodi second != 0 { ferot cl_conflict_error(cmd, first, second); }
-      }
-      dhoro bodlano j: songkhya = 0;
-      jotokkhon j < cl_w(grp, 8) {
-        jodi cl_present_id(cmd, m, cl_w(cl_w(grp, 7), j), cl_w(cl_w(grp, 7), j + 1), 2) {
-          dhoro other: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(grp, 7), j), cl_w(cl_w(grp, 7), j + 1));
-          jodi other != 0 { ferot cl_conflict_error(cmd, first, other); }
+      // smart usage: explicit non-hidden except others, plus
+      // their requires targets
+      dhoro used: songkhya = cl_buf_notun(512);
+      dhoro bodlano used_n: songkhya = 0;
+      dhoro bodlano ui: songkhya = 0;
+      jotokkhon ui < explicit_n {
+        dhoro uarg: songkhya = cl_w(explicit, ui);
+        jodi cl_w(uarg, 18) == 0 {
+          jodi cl_buf_contains(others, others_n, uarg) == mittha {
+            dhoro z: songkhya = cl_wset(used, used_n, uarg);
+            used_n = used_n + 1;
+          }
         }
-        j = j + 2;
+        ui = ui + 1;
       }
+      ui = 0;
+      jotokkhon ui < explicit_n {
+        dhoro uarg: songkhya = cl_w(explicit, ui);
+        jodi cl_buf_contains(others, others_n, uarg) == mittha {
+          dhoro bodlano j: songkhya = 0;
+          jotokkhon j < cl_w(uarg, 23) {
+            dhoro req: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(uarg, 22), j), cl_w(cl_w(uarg, 22), j + 1));
+            jodi req != 0 {
+              jodi cl_buf_contains(others, others_n, req) == mittha {
+                jodi cl_buf_contains(used, used_n, req) == mittha {
+                  dhoro z: songkhya = cl_wset(used, used_n, req);
+                  used_n = used_n + 1;
+                }
+              }
+            }
+            j = j + 2;
+          }
+        }
+        ui = ui + 1;
+      }
+      dhoro t: songkhya = cl_err_tail_smart(cmd, &bodlano msg, used, used_n);
+      ferot cl_error_buf(CLAP_ERR_ARGUMENT_CONFLICT, &bodlano msg, 2, 1);
     }
-    i = i + 1;
+    si = si + 1;
   }
   // too many occurrences for Set action
-  i = 0;
+  dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
     jodi cl_w(jarg, 12) == CLAP_ACTION_SET {
       jodi cl_arg_takes_value(jarg) {
+        jodi cl_is_variadic(jarg) == mittha {
         jodi cl_w(jarg, 66) == 0 {
           dhoro bodlano occs: songkhya = 0;
           dhoro bodlano last_occ: songkhya = 0 - 2;
@@ -2218,10 +2976,11 @@ kaj cl_validate_relations(cmd: songkhya, m: songkhya) -> songkhya {
             dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
             dhoro a: songkhya = cl_jog(&bodlano msg, "error: the argument '");
             dhoro b: songkhya = cl_arg_invocation(jarg, &bodlano msg);
-            dhoro c: songkhya = cl_jog(&bodlano msg, "' was provided more than once, but cannot be used multiple times\n");
+            dhoro c: songkhya = cl_jog(&bodlano msg, "' cannot be used multiple times\n");
             dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
             ferot cl_error_buf(CLAP_ERR_TOO_MANY_OCCURRENCES, &bodlano msg, 2, 1);
           }
+        }
         }
       }
     }
@@ -2277,6 +3036,17 @@ kaj cl_validate_relations(cmd: songkhya, m: songkhya) -> songkhya {
   }
   ferot 0;
 }
+kaj cl_exclusive_present(cmd: songkhya, m: songkhya) -> bul {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(cmd, 9) {
+    dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
+    jodi cl_w(jarg, 29) == 1 {
+      jodi cl_present_source(m, jarg, 2) { ferot sotto; }
+    }
+    i = i + 1;
+  }
+  ferot mittha;
+}
 kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
   dhoro zc: songkhya = cl_color_mode_bosao(cl_w(cmd, 43));
   // env fallback, then defaults, then SetFalse implicit default
@@ -2297,7 +3067,10 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
         dhoro fr: songkhya = nijlekha_mukto(&bodlano val);
       }
       jodi from_env == 0 {
-        jodi cl_w(jarg, 38) > 0 {
+        jodi cl_w(jarg, 72) > 0 {
+          // default_value_if rules resolve in pass 2 below, after
+          // every other arg's env/default is known
+        } nahole jodi cl_w(jarg, 38) > 0 {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro bodlano j: songkhya = 0;
           jotokkhon j < cl_w(jarg, 38) {
@@ -2320,6 +3093,51 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro err: songkhya = cl_store_one(cmd, m, jarg, cl_lekha_ptr("false"), 5, CLAP_SOURCE_DEFAULT);
           jodi err != 0 { ferot err; }
+          }
+        }
+      }
+    }
+    i = i + 1;
+  }
+  // pass 2: default_value_if / default_value_ifs (Step 3 C).
+  // Precedence: CLI > env > default_value_if > default_value.
+  i = 0;
+  jotokkhon i < cl_w(cmd, 9) {
+    dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
+    jodi cl_w(jarg, 72) > 0 {
+      jodi cl_matches_has(m, cl_w(jarg, 0), cl_w(jarg, 1)) == mittha {
+        dhoro bodlano applied: songkhya = 0;
+        dhoro bodlano r: songkhya = 0;
+        jotokkhon r < cl_w(jarg, 72) {
+          dhoro cp: songkhya = cl_w(cl_w(jarg, 71), r);
+          dhoro cl2: songkhya = cl_w(cl_w(jarg, 71), r + 1);
+          dhoro vp: songkhya = cl_w(cl_w(jarg, 71), r + 2);
+          dhoro vl: songkhya = cl_w(cl_w(jarg, 71), r + 3);
+          dhoro bodlano hit: songkhya = 0;
+          dhoro bodlano e_i: songkhya = 0;
+          jotokkhon e_i < cl_w(m, 2) {
+            dhoro e: songkhya = cl_w(cl_w(m, 1), e_i);
+            jodi cl_ptr_eq(cl_w(e, 0), cl_w(e, 1), cp, cl2) {
+              jodi vl == 0 { hit = 1; }
+              jodi cl_ptr_eq(cl_w(e, 2), cl_w(e, 3), vp, vl) { hit = 1; }
+            }
+            e_i = e_i + 1;
+          }
+          jodi hit == 1 {
+            jodi applied == 0 {
+              dhoro occ: songkhya = cl_begin_occ(m);
+              dhoro err: songkhya = cl_store_value(cmd, m, jarg, cl_w(cl_w(jarg, 71), r + 4), cl_w(cl_w(jarg, 71), r + 5), CLAP_SOURCE_DEFAULT);
+              jodi err != 0 { ferot err; }
+              applied = 1;
+            }
+          }
+          r = r + 6;
+        }
+        jodi applied == 0 {
+          jodi cl_w(jarg, 11) > 0 {
+            dhoro occ: songkhya = cl_begin_occ(m);
+            dhoro err: songkhya = cl_store_value(cmd, m, jarg, cl_w(jarg, 10), cl_w(jarg, 11), CLAP_SOURCE_DEFAULT);
+            jodi err != 0 { ferot err; }
           }
         }
       }
@@ -2373,9 +3191,26 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
       }
     }
     jodi need == 1 {
-      jodi cl_present_source(m, jarg, 0) == mittha {
-        dhoro z: songkhya = cl_wset(missing_buf, missing_n, jarg);
-        missing_n = missing_n + 1;
+      // defaults do not satisfy required (upstream explicit rule);
+      // explicit exclusive or a conflicting explicit arg excuses
+      jodi cl_present_source(m, jarg, 2) == mittha {
+        dhoro bodlano excused: songkhya = 0;
+        jodi cl_exclusive_present(cmd, m) { excused = 1; }
+        dhoro bodlano ei: songkhya = 0;
+        jotokkhon ei < cl_w(cmd, 9) {
+          dhoro other: songkhya = cl_w(cl_w(cmd, 8), ei);
+          jodi other != jarg {
+            jodi cl_present_source(m, other, 2) {
+              jodi cl_conflicts_listed(cmd, other, jarg) { excused = 1; }
+              jodi cl_conflicts_listed(cmd, jarg, other) { excused = 1; }
+            }
+          }
+          ei = ei + 1;
+        }
+        jodi excused == 0 {
+          dhoro z: songkhya = cl_wset(missing_buf, missing_n, jarg);
+          missing_n = missing_n + 1;
+        }
       }
     }
     // requires: present arg requires others
@@ -2384,7 +3219,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
       jotokkhon j < cl_w(jarg, 23) {
         dhoro other: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(jarg, 22), j), cl_w(cl_w(jarg, 22), j + 1));
         jodi other != 0 {
-          jodi cl_present_source(m, other, 0) == mittha {
+          jodi cl_present_source(m, other, 2) == mittha {
             dhoro bodlano dup: songkhya = 0;
             dhoro bodlano k: songkhya = 0;
             jotokkhon k < missing_n {
@@ -2398,7 +3233,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
           }
         } nahole {
           // requires a group: any member satisfies
-          jodi cl_present_id(cmd, m, cl_w(cl_w(jarg, 22), j), cl_w(cl_w(jarg, 22), j + 1), 0) == mittha {
+          jodi cl_present_id(cmd, m, cl_w(cl_w(jarg, 22), j), cl_w(cl_w(jarg, 22), j + 1), 2) == mittha {
             dhoro bodlano gi: songkhya = 0;
             jotokkhon gi < cl_w(cmd, 23) {
               dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
@@ -2431,7 +3266,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
       jotokkhon j < cl_w(grp, 11) {
         dhoro other: songkhya = cl_find_arg_id(cmd, cl_w(cl_w(grp, 10), j), cl_w(cl_w(grp, 10), j + 1));
         jodi other != 0 {
-          jodi cl_present_source(m, other, 0) == mittha {
+          jodi cl_present_source(m, other, 2) == mittha {
             dhoro bodlano dup: songkhya = 0;
             dhoro bodlano k: songkhya = 0;
             jotokkhon k < missing_n {
@@ -2491,7 +3326,31 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
       dhoro d: songkhya = cl_jog(&bodlano msg, ">\n");
       k = k + 1;
     }
-    dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
+    // smart usage: explicit non-hidden + missing required
+    dhoro used: songkhya = cl_buf_notun(512);
+    dhoro bodlano used_n: songkhya = cl_explicit_args(cmd, m, used);
+    dhoro bodlano ui: songkhya = 0;
+    dhoro bodlano wn: songkhya = 0;
+    jotokkhon ui < used_n {
+      jodi cl_w(cl_w(used, ui), 18) == 0 {
+        dhoro z: songkhya = cl_wset(used, wn, cl_w(used, ui));
+        wn = wn + 1;
+      }
+      ui = ui + 1;
+    }
+    used_n = wn;
+    ui = 0;
+    jotokkhon ui < missing_n {
+      dhoro marg: songkhya = cl_w(missing_buf, ui);
+      jodi marg != 0 {
+        jodi cl_buf_contains(used, used_n, marg) == mittha {
+          dhoro z: songkhya = cl_wset(used, used_n, marg);
+          used_n = used_n + 1;
+        }
+      }
+      ui = ui + 1;
+    }
+    dhoro t: songkhya = cl_err_tail_smart(cmd, &bodlano msg, used, used_n);
     ferot cl_error_buf(CLAP_ERR_MISSING_REQUIRED_ARGUMENT, &bodlano msg, 2, 1);
   }
   ferot 0;
@@ -2533,27 +3392,72 @@ kaj cl_invalid_sub_error(cmd: songkhya, p: songkhya, len: songkhya) -> songkhya 
   dhoro a: songkhya = cl_jog(&bodlano msg, "error: unrecognized subcommand '");
   dhoro b: songkhya = cl_jog_ptr(&bodlano msg, p, len);
   dhoro c: songkhya = cl_jog(&bodlano msg, "'\n");
-  dhoro bodlano best: songkhya = 0;
-  dhoro bodlano bestd: songkhya = 99;
+  // candidates: names + aliases (hidden included), jaro > 0.7,
+  // ascending confidence (stable for ties)
+  dhoro cand: songkhya = cl_buf_notun(512);
+  dhoro bodlano cand_n: songkhya = 0;
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 12) {
     dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
-    dhoro d: songkhya = cl_edit_dist(p, len, cl_w(sub, 0), cl_w(sub, 1));
-    jodi d < bestd { bestd = d; best = sub; }
+    dhoro d: songkhya = cl_jaro(p, len, cl_w(sub, 0), cl_w(sub, 1));
+    jodi d > 700 {
+      dhoro z: songkhya = cl_wset(cand, cand_n * 3, cl_w(sub, 0));
+      dhoro z2: songkhya = cl_wset(cand, cand_n * 3 + 1, cl_w(sub, 1));
+      dhoro z3: songkhya = cl_wset(cand, cand_n * 3 + 2, d);
+      cand_n = cand_n + 1;
+    }
     dhoro bodlano j: songkhya = 0;
     jotokkhon j < cl_w(sub, 50) {
-      dhoro d2: songkhya = cl_edit_dist(p, len, cl_w(cl_w(sub, 49), j), cl_w(cl_w(sub, 49), j + 1));
-      jodi d2 < bestd { bestd = d2; best = sub; }
+      dhoro d2: songkhya = cl_jaro(p, len, cl_w(cl_w(sub, 49), j), cl_w(cl_w(sub, 49), j + 1));
+      jodi d2 > 700 {
+        dhoro z: songkhya = cl_wset(cand, cand_n * 3, cl_w(cl_w(sub, 49), j));
+        dhoro z2: songkhya = cl_wset(cand, cand_n * 3 + 1, cl_w(cl_w(sub, 49), j + 1));
+        dhoro z3: songkhya = cl_wset(cand, cand_n * 3 + 2, d2);
+        cand_n = cand_n + 1;
+      }
       j = j + 3;
     }
     i = i + 1;
   }
-  jodi best != 0 {
-    jodi bestd <= 3 {
-      dhoro x: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar subcommand exists: '");
-      dhoro y: songkhya = cl_jog_ptr(&bodlano msg, cl_w(best, 0), cl_w(best, 1));
-      dhoro z: songkhya = cl_jog(&bodlano msg, "'\n");
+  // insertion sort ascending by score (stable)
+  dhoro bodlano x: songkhya = 1;
+  jotokkhon x < cand_n {
+    dhoro bodlano y: songkhya = x;
+    dhoro bodlano go: songkhya = 1;
+    jotokkhon go == 1 {
+      jodi y > 0 {
+        jodi cl_w(cand, y * 3 + 2) < cl_w(cand, (y - 1) * 3 + 2) {
+          dhoro t0: songkhya = cl_w(cand, y * 3);
+          dhoro t1: songkhya = cl_w(cand, y * 3 + 1);
+          dhoro t2: songkhya = cl_w(cand, y * 3 + 2);
+          dhoro z: songkhya = cl_wset(cand, y * 3, cl_w(cand, (y - 1) * 3));
+          dhoro z2: songkhya = cl_wset(cand, y * 3 + 1, cl_w(cand, (y - 1) * 3 + 1));
+          dhoro z3: songkhya = cl_wset(cand, y * 3 + 2, cl_w(cand, (y - 1) * 3 + 2));
+          dhoro z4: songkhya = cl_wset(cand, (y - 1) * 3, t0);
+          dhoro z5: songkhya = cl_wset(cand, (y - 1) * 3 + 1, t1);
+          dhoro z6: songkhya = cl_wset(cand, (y - 1) * 3 + 2, t2);
+          y = y - 1;
+        } nahole { go = 0; }
+      } nahole { go = 0; }
     }
+    x = x + 1;
+  }
+  jodi cand_n == 1 {
+    dhoro t1: songkhya = cl_jog(&bodlano msg, "\n  tip: a similar subcommand exists: '");
+    dhoro t2: songkhya = cl_jog_ptr(&bodlano msg, cl_w(cand, 0), cl_w(cand, 1));
+    dhoro t3: songkhya = cl_jog(&bodlano msg, "'\n");
+  }
+  jodi cand_n > 1 {
+    dhoro t1: songkhya = cl_jog(&bodlano msg, "\n  tip: some similar subcommands exist: ");
+    dhoro bodlano k: songkhya = 0;
+    jotokkhon k < cand_n {
+      jodi k > 0 { dhoro t2: songkhya = cl_jog(&bodlano msg, ", "); }
+      dhoro t3: songkhya = cl_jog(&bodlano msg, "'");
+      dhoro t4: songkhya = cl_jog_ptr(&bodlano msg, cl_w(cand, k * 3), cl_w(cand, k * 3 + 1));
+      dhoro t5: songkhya = cl_jog(&bodlano msg, "'");
+      k = k + 1;
+    }
+    dhoro t6: songkhya = cl_jog(&bodlano msg, "\n");
   }
   dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
   ferot cl_error_buf(CLAP_ERR_INVALID_SUBCOMMAND, &bodlano msg, 2, 1);
@@ -2635,23 +3539,9 @@ kaj cl_infer_long(cmd: songkhya, p: songkhya, len: songkhya, cand_buf: songkhya)
   ferot found;
 }
 kaj cl_ambiguous_long_error(cmd: songkhya, p: songkhya, len: songkhya, cand_buf: songkhya) -> songkhya {
-  dhoro bodlano msg: nijlekha = nijlekha_notun();
-  dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
-  dhoro a: songkhya = cl_jog(&bodlano msg, "error: unexpected argument '");
-  dhoro b: songkhya = cl_jog_ptr(&bodlano msg, p, len);
-  dhoro c: songkhya = cl_jog(&bodlano msg, "' found\n");
-  dhoro d: songkhya = cl_jog(&bodlano msg, "\n  tip: some similar arguments exist: ");
-  dhoro bodlano i: songkhya = 0;
-  jotokkhon i < cl_w(cand_buf, 200) {
-    jodi i > 0 { dhoro x: songkhya = cl_jog(&bodlano msg, ", "); }
-    dhoro x: songkhya = cl_jog(&bodlano msg, "'--");
-    dhoro y: songkhya = cl_jog_ptr(&bodlano msg, cl_w(cand_buf, i * 2), cl_w(cand_buf, i * 2 + 1));
-    dhoro z: songkhya = cl_jog(&bodlano msg, "'");
-    i = i + 1;
-  }
-  dhoro e: songkhya = cl_jog(&bodlano msg, "\n");
-  dhoro t: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
-  ferot cl_error_buf(CLAP_ERR_UNKNOWN_ARGUMENT, &bodlano msg, 2, 1);
+  // upstream has no ambiguous-inference error: it degrades to the
+  // ordinary unknown-argument error with did-you-mean tip
+  ferot cl_unknown_arg_error(cmd, p, len, sotto);
 }
 kaj cl_infer_sub(cmd: songkhya, p: songkhya, len: songkhya) -> songkhya {
   dhoro bodlano found: songkhya = 0;
@@ -2803,10 +3693,147 @@ kaj cl_merge_globals(parent_cmd: songkhya, parent_m: songkhya, sub_m: songkhya) 
   }
   ferot 0;
 }
+// ---- debug asserts (Step 3 C) ----
+// Upstream panics in debug builds on builder misuse. Pirbaba has no
+// debug/release distinction visible to a library, so violations
+// return a ClapError (kind FORMAT, exit 101 like a panic) from the
+// parse entry points; Command.debug_asserts(false) disables.
+kaj cl_assert_error(cmd: songkhya, what_p: songkhya, what_l: songkhya, name_p: songkhya, name_l: songkhya) -> songkhya {
+  dhoro bodlano msg: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
+  dhoro a: songkhya = cl_jog(&bodlano msg, "error: debug assertion failed: Command ");
+  dhoro b: songkhya = cl_jog_ptr(&bodlano msg, cl_w(cmd, 0), cl_w(cmd, 1));
+  dhoro c: songkhya = cl_jog(&bodlano msg, ": ");
+  dhoro d: songkhya = cl_jog_ptr(&bodlano msg, what_p, what_l);
+  jodi name_l > 0 {
+    dhoro e: songkhya = cl_jog(&bodlano msg, " '");
+    dhoro f: songkhya = cl_jog_ptr(&bodlano msg, name_p, name_l);
+    dhoro g: songkhya = cl_jog(&bodlano msg, "'");
+  }
+  dhoro h: songkhya = cl_jog(&bodlano msg, "\n");
+  ferot cl_error_buf(CLAP_ERR_FORMAT, &bodlano msg, 101, 1);
+}
+kaj cl_id_known(cmd: songkhya, p: songkhya, len: songkhya) -> bul {
+  jodi cl_find_arg_id(cmd, p, len) != 0 { ferot sotto; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(cmd, 23) {
+    dhoro grp: songkhya = cl_w(cl_w(cmd, 22), i);
+    jodi cl_ptr_eq(p, len, cl_w(grp, 0), cl_w(grp, 1)) { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj cl_debug_assert(cmd: songkhya) -> songkhya {
+  jodi cl_w(cmd, 64) == 1 { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(cmd, 9) {
+    dhoro a: songkhya = cl_w(cl_w(cmd, 8), i);
+    jodi cl_w(a, 1) == 0 {
+      ferot cl_assert_error(cmd, cl_lekha_ptr("argument id must not be empty"), 29, 0, 0);
+    }
+    jodi cl_w(a, 9) == 1 {
+      jodi cl_w(a, 11) > 0 {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("required argument cannot have a default value:"), 46, cl_w(a, 0), cl_w(a, 1));
+      }
+      jodi cl_w(a, 38) > 0 {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("required argument cannot have default values:"), 45, cl_w(a, 0), cl_w(a, 1));
+      }
+      jodi cl_w(a, 29) == 1 {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("exclusive argument cannot be required:"), 38, cl_w(a, 0), cl_w(a, 1));
+      }
+    }
+    // self-conflict / self-require / unknown relation targets
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < cl_w(a, 20) {
+      dhoro p: songkhya = cl_w(cl_w(a, 19), j);
+      dhoro l: songkhya = cl_w(cl_w(a, 19), j + 1);
+      jodi cl_ptr_eq(p, l, cl_w(a, 0), cl_w(a, 1)) {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("argument cannot conflict with itself:"), 37, cl_w(a, 0), cl_w(a, 1));
+      }
+      jodi cl_id_known(cmd, p, l) == mittha {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("conflicts_with refers to unknown argument:"), 42, p, l);
+      }
+      j = j + 2;
+    }
+    j = 0;
+    jotokkhon j < cl_w(a, 23) {
+      dhoro p: songkhya = cl_w(cl_w(a, 22), j);
+      dhoro l: songkhya = cl_w(cl_w(a, 22), j + 1);
+      jodi cl_ptr_eq(p, l, cl_w(a, 0), cl_w(a, 1)) {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("argument cannot require itself:"), 31, cl_w(a, 0), cl_w(a, 1));
+      }
+      jodi cl_id_known(cmd, p, l) == mittha {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("requires refers to unknown argument:"), 36, p, l);
+      }
+      j = j + 2;
+    }
+    // duplicates against later args
+    dhoro bodlano k: songkhya = i + 1;
+    jotokkhon k < cl_w(cmd, 9) {
+      dhoro b: songkhya = cl_w(cl_w(cmd, 8), k);
+      jodi cl_ptr_eq(cl_w(a, 0), cl_w(a, 1), cl_w(b, 0), cl_w(b, 1)) {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("argument names must be unique, but this id is in use by more than one argument:"), 79, cl_w(a, 0), cl_w(a, 1));
+      }
+      jodi cl_w(a, 3) > 0 {
+        jodi cl_ptr_eq(cl_w(a, 2), cl_w(a, 3), cl_w(b, 2), cl_w(b, 3)) {
+          jodi cl_w(b, 3) > 0 {
+            ferot cl_assert_error(cmd, cl_lekha_ptr("long flag must be unique, but this long is in use by more than one argument: --"), 79, cl_w(a, 2), cl_w(a, 3));
+          }
+        }
+      }
+      jodi cl_w(a, 4) != 0 {
+        jodi cl_w(a, 4) == cl_w(b, 4) {
+          dhoro one: songkhya = boraddo(4);
+          dhoro b0: songkhya = cl_bset(one, 0, 45);
+          dhoro b1: songkhya = cl_bset(one, 1, cl_w(a, 4));
+          dhoro b2: songkhya = cl_bset(one, 2, 0);
+          ferot cl_assert_error(cmd, cl_lekha_ptr("short flag must be unique, but this short is in use by more than one argument:"), 78, one, 2);
+        }
+      }
+      k = k + 1;
+    }
+    i = i + 1;
+  }
+  // duplicate subcommand names
+  i = 0;
+  jotokkhon i < cl_w(cmd, 12) {
+    dhoro bodlano k: songkhya = i + 1;
+    jotokkhon k < cl_w(cmd, 12) {
+      dhoro s1: songkhya = cl_w(cl_w(cmd, 11), i);
+      dhoro s2: songkhya = cl_w(cl_w(cmd, 11), k);
+      jodi cl_ptr_eq(cl_w(s1, 0), cl_w(s1, 1), cl_w(s2, 0), cl_w(s2, 1)) {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("subcommand names must be unique, but this name is in use by more than one subcommand:"), 85, cl_w(s1, 0), cl_w(s1, 1));
+      }
+      k = k + 1;
+    }
+    i = i + 1;
+  }
+  // group members must exist
+  i = 0;
+  jotokkhon i < cl_w(cmd, 23) {
+    dhoro grp: songkhya = cl_w(cl_w(cmd, 22), i);
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < cl_w(grp, 3) {
+      dhoro p: songkhya = cl_w(cl_w(grp, 2), j);
+      dhoro l: songkhya = cl_w(cl_w(grp, 2), j + 1);
+      jodi cl_find_arg_id(cmd, p, l) == 0 {
+        ferot cl_assert_error(cmd, cl_lekha_ptr("group refers to unknown argument:"), 33, p, l);
+      }
+      j = j + 2;
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
+
 // parse tokens[start..] for cmd; returns folafol
 kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatches, ClapError> {
   dhoro zc: songkhya = cl_color_mode_bosao(cl_w(cmd, 43));
+  dhoro zs: songkhya = cl_styles_bosao(cl_w(cmd, 63));
+  dhoro aerr: songkhya = cl_debug_assert(cmd);
+  jodi aerr != 0 { ferot bhul(ClapError { st: aerr }); }
   dhoro m: songkhya = cl_matches_buf(cmd);
+  dhoro zlm: songkhya = cl_last_matches_bosao(m);
   dhoro bodlano i: songkhya = start;
   dhoro bodlano n: songkhya = cl_token_n(toks);
   dhoro bodlano pos_slot: songkhya = 0;
@@ -2904,7 +3931,7 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatch
             }
             jodi jarg == 0 {
               // allow_hyphen positional captures unknown hyphen token
-              dhoro parg: songkhya = cl_find_positional(cmd, pos_slot);
+              dhoro parg: songkhya = cl_find_positional_parse(cmd, pos_slot, only_pos);
               jodi parg != 0 {
                 jodi cl_w(parg, 33) == 1 {
                   dhoro occ: songkhya = cl_begin_occ(m);
@@ -3015,7 +4042,7 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatch
                 }
                 dhoro jarg: songkhya = cl_find_short(cmd, c);
                 jodi jarg == 0 {
-                  dhoro parg: songkhya = cl_find_positional(cmd, pos_slot);
+                  dhoro parg: songkhya = cl_find_positional_parse(cmd, pos_slot, only_pos);
                   jodi parg != 0 {
                     jodi cl_w(parg, 33) == 1 {
                       jodi k == 1 {
@@ -3114,6 +4141,9 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatch
             jodi pos_count > 0 {
               ferot bhul(ClapError { st: cl_unknown_arg_error(cmd, p, len, mittha) });
             }
+            jodi cl_w(m, 2) > 0 {
+              ferot bhul(ClapError { st: cl_unknown_arg_error(cmd, p, len, mittha) });
+            }
           }
           dhoro z: songkhya = cl_set_usage_prefix(cmd, sub);
           dhoro zi: songkhya = cl_inject_globals(cmd, sub);
@@ -3134,8 +4164,37 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatch
         }
       }
     }
+    // external subcommand capture (Step 3 C): unknown bare token
+    // with subcommands present becomes the external subcommand,
+    // remaining tokens are its raw args under id "" (upstream shape)
+    jodi only_pos == 0 {
+      jodi cl_w(cmd, 61) == 1 {
+        jodi cl_w(cmd, 12) > 0 {
+          jodi cl_b(p, 0) != 45 {
+            jodi cl_find_sub(cmd, p, len) == 0 {
+              dhoro ext_m: songkhya = cl_matches_buf(cmd);
+              dhoro bodlano k: songkhya = i + 1;
+              jotokkhon k < n {
+                dhoro occ0: songkhya = cl_begin_occ(ext_m);
+                dhoro dummy: songkhya = cl_buf_notun(112);
+                dhoro zd: songkhya = cl_set_lekha(dummy, 0, 1, "");
+                dhoro ze: songkhya = cl_entry_add(ext_m, dummy, cl_token_p(toks, k), cl_token_l(toks, k), CLAP_SOURCE_COMMAND_LINE);
+                k = k + 1;
+              }
+              dhoro z2: songkhya = cl_wset(m, 4, cl_dup(p, len));
+              dhoro z3: songkhya = cl_wset(m, 5, len);
+              dhoro z4: songkhya = cl_wset(m, 6, ext_m);
+              dhoro z5: songkhya = cl_wset(m, 7, 1);
+              dhoro err: songkhya = cl_finish(cmd, m, saw_any);
+              jodi err != 0 { ferot bhul(ClapError { st: err }); }
+              ferot thik(ArgMatches { st: m });
+            }
+          }
+        }
+      }
+    }
     // positional
-    dhoro parg: songkhya = cl_find_positional(cmd, pos_slot);
+    dhoro parg: songkhya = cl_find_positional_parse(cmd, pos_slot, only_pos);
     jodi parg == 0 {
       jodi cl_w(cmd, 12) > 0 {
         jodi only_pos == 0 {
@@ -3153,6 +4212,19 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatch
     dhoro err: songkhya = cl_store_value(cmd, m, parg, p, len, CLAP_SOURCE_COMMAND_LINE);
     jodi err != 0 { ferot bhul(ClapError { st: err }); }
     pos_count = pos_count + (cl_w(m, 2) - before);
+    jodi cl_w(parg, 70) == 1 {
+      // trailing_var_arg: everything after the first value is
+      // captured verbatim, including flag-looking tokens and `--`
+      dhoro bodlano k: songkhya = i + 1;
+      jotokkhon k < n {
+        dhoro occ2: songkhya = cl_begin_occ(m);
+        dhoro err2: songkhya = cl_store_value(cmd, m, parg, cl_token_p(toks, k), cl_token_l(toks, k), CLAP_SOURCE_COMMAND_LINE);
+        jodi err2 != 0 { ferot bhul(ClapError { st: err2 }); }
+        k = k + 1;
+      }
+      i = n;
+      choluk;
+    }
     jodi cl_w(parg, 12) == CLAP_ACTION_APPEND {
       jodi cl_w(parg, 30) < 0 {
         // append positional stays variadic (Step 1 behaviour)
@@ -3296,6 +4368,68 @@ bastobayon ArgMatches {
   kaj upo_adesher_mil(&ami) -> ArgMatches { ferot ami.subcommand_matches(); }
 }
 
+// ---- entry dispatch (Step 3 C: multicall/no_binary_name/ignore) ----
+kaj cl_entry_parse(cmd: songkhya, toks: songkhya) -> folafol<ArgMatches, ClapError> {
+  dhoro bodlano start: songkhya = 1;
+  jodi cl_token_n(toks) == 0 { start = 0; }
+  jodi cl_w(cmd, 59) == 1 { start = 0; }
+  jodi cl_w(cmd, 62) == 1 {
+    jodi cl_token_n(toks) > 0 {
+      dhoro p: songkhya = cl_token_p(toks, 0);
+      dhoro len: songkhya = cl_token_l(toks, 0);
+      dhoro bodlano base: songkhya = 0;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < len {
+        jodi cl_b(p, i) == 47 { base = i + 1; }
+        i = i + 1;
+      }
+      dhoro sub: songkhya = cl_find_sub(cmd, p + base, len - base);
+      jodi sub > 0 {
+        // busybox-style: argv[0] basename selects the applet
+        dhoro zb: songkhya = cl_wset(sub, 16, cl_dup(p + base, len - base));
+        dhoro zb2: songkhya = cl_wset(sub, 17, len - base);
+        dhoro zi: songkhya = cl_inject_globals(cmd, sub);
+        dhoro r: folafol<ArgMatches, ClapError> = cl_parse(sub, toks, 1);
+        milao r {
+          thik(sm) => {
+            dhoro m: songkhya = cl_matches_buf(cmd);
+            dhoro z2: songkhya = cl_wset(m, 4, cl_dup(cl_w(sub, 0), cl_w(sub, 1)));
+            dhoro z3: songkhya = cl_wset(m, 5, cl_w(sub, 1));
+            dhoro z4: songkhya = cl_wset(m, 6, sm.st);
+            dhoro z5: songkhya = cl_wset(m, 7, 1);
+            dhoro zm: songkhya = cl_merge_globals(cmd, m, sm.st);
+            dhoro err: songkhya = cl_finish(cmd, m, 1);
+            jodi err != 0 { ferot bhul(ClapError { st: err }); }
+            ferot thik(ArgMatches { st: m });
+          }
+          bhul(e) => { ferot bhul(e); }
+        }
+      }
+    }
+  }
+  dhoro r: folafol<ArgMatches, ClapError> = cl_parse(cmd, toks, start);
+  milao r {
+    thik(m) => { ferot thik(m); }
+    bhul(e) => {
+      jodi cl_w(cmd, 60) == 1 {
+        jodi e.kind() != CLAP_ERR_DISPLAY_HELP {
+          jodi e.kind() != CLAP_ERR_DISPLAY_VERSION {
+            jodi e.kind() != CLAP_ERR_DISPLAY_HELP_ON_MISSING {
+              // ignore_errors: hand back whatever was collected
+              dhoro m: songkhya = cl_last_matches_nao();
+              jodi m != 0 {
+                dhoro ferr: songkhya = cl_finish(cmd, m, 1);
+                ferot thik(ArgMatches { st: m });
+              }
+            }
+          }
+        }
+      }
+      ferot bhul(e);
+    }
+  }
+}
+
 // ---- entry points ----
 kaj cl_tokens_from_vec(argv: &vektor<nijlekha>) -> songkhya {
   dhoro toks: songkhya = cl_tokens_notun();
@@ -3329,16 +4463,14 @@ bastobayon Command {
   // exactly like clap; parse errors exit_code 2. Never exits.
   kaj try_get_matches_from(&bodlano ami, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError> {
     dhoro toks: songkhya = cl_tokens_from_vec(argv);
-    jodi cl_token_n(toks) == 0 { ferot cl_parse(ami.st, toks, 0); }
-    ferot cl_parse(ami.st, toks, 1);
+    ferot cl_entry_parse(ami.st, toks);
   }
   kaj chesta_mil_nao_hote(&bodlano ami, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError> {
     ferot ami.try_get_matches_from(argv);
   }
   kaj try_get_matches(&bodlano ami) -> folafol<ArgMatches, ClapError> {
     dhoro toks: songkhya = cl_tokens_from_argv();
-    jodi cl_token_n(toks) == 0 { ferot cl_parse(ami.st, toks, 0); }
-    ferot cl_parse(ami.st, toks, 1);
+    ferot cl_entry_parse(ami.st, toks);
   }
   // get_matches: real argv; help/version -> stdout exit 0,
   // error -> stderr exit 2 (clap Error::exit behaviour).
@@ -5006,7 +6138,7 @@ kaj cl_comp_bash(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano 
   dhoro f0: songkhya = cl_jog(&bodlano fnnam, "_");
   dhoro f1: songkhya = cl_shell_fn_name(bin_p, bin_l, &bodlano fnnam);
   dhoro a: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
-  dhoro b: songkhya = cl_jog(out, "() {\n    local cur prev words cword\n    _init_completion -n = || return\n    local sub=\"\" i\n    for ((i=1; i<cword; i++)); do\n        case \"${words[i]}\" in\n");
+  dhoro b: songkhya = cl_jog(out, "() {\n    local cur prev words cword\n    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    prev=\"${COMP_WORDS[COMP_CWORD-1]}\"\n    words=( \"${COMP_WORDS[@]}\" )\n    cword=$COMP_CWORD\n    local sub=\"\" i\n    for ((i=1; i<cword; i++)); do\n        if [[ -n $sub ]]; then break; fi\n        case \"${words[i]}\" in\n");
   // subcommand detection cases
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 12) {
@@ -5052,7 +6184,15 @@ kaj cl_comp_bash(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano 
   dhoro r3: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
   dhoro s: songkhya = cl_jog(out, " ");
   dhoro t: songkhya = cl_jog_ptr(out, bin_p, bin_l);
-  dhoro u: songkhya = cl_jog(out, "\n");
+  dhoro u: songkhya = cl_jog(out, "\nif [[ $(type -t compopt) = \"builtin\" ]]; then\n    complete -o nosort -o bashdefault -o default -F ");
+  dhoro u2: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
+  dhoro u3: songkhya = cl_jog(out, " ");
+  dhoro u4: songkhya = cl_jog_ptr(out, bin_p, bin_l);
+  dhoro u5: songkhya = cl_jog(out, "\nelse\n    complete -o bashdefault -o default -F ");
+  dhoro u6: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
+  dhoro u7: songkhya = cl_jog(out, " ");
+  dhoro u8: songkhya = cl_jog_ptr(out, bin_p, bin_l);
+  dhoro u9: songkhya = cl_jog(out, "\nfi\n");
   dhoro fr: songkhya = nijlekha_mukto(&bodlano fnnam);
   ferot 0;
 }
@@ -5067,6 +6207,13 @@ kaj cl_escape_for(out: &bodlano nijlekha, p: songkhya, len: songkhya, mode: song
       jodi c == 58 { dhoro a: songkhya = cl_jog(out, "\\:"); i = i + 1; choluk; }
       jodi c == 39 { dhoro a: songkhya = cl_jog(out, "'\\''"); i = i + 1; choluk; }
       jodi c == 92 { dhoro a: songkhya = cl_jog(out, "\\\\"); i = i + 1; choluk; }
+      jodi c == 36 { dhoro a: songkhya = cl_jog(out, "\\$"); i = i + 1; choluk; }
+      jodi c == 96 { dhoro a: songkhya = cl_jog(out, "\\`"); i = i + 1; choluk; }
+      jodi c == 40 { dhoro a: songkhya = cl_jog(out, "\\("); i = i + 1; choluk; }
+      jodi c == 41 { dhoro a: songkhya = cl_jog(out, "\\)"); i = i + 1; choluk; }
+    }
+    jodi mode == 2 {
+      jodi c == 39 { dhoro a: songkhya = cl_jog(out, "''"); i = i + 1; choluk; }
     }
     jodi mode == 1 {
       jodi c == 39 { dhoro a: songkhya = cl_jog(out, "\\'"); i = i + 1; choluk; }
@@ -5158,7 +6305,7 @@ kaj cl_comp_zsh(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano n
   dhoro b: songkhya = cl_jog_ptr(out, bin_p, bin_l);
   dhoro c: songkhya = cl_jog(out, "\n_");
   dhoro d: songkhya = cl_shell_fn_name(bin_p, bin_l, out);
-  dhoro e: songkhya = cl_jog(out, "() {\n    local -a commands\n    commands=(\n");
+  dhoro e: songkhya = cl_jog(out, "() {\n    autoload -U is-at-least\n    local -a commands\n    commands=(\n");
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 12) {
     dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
@@ -5173,7 +6320,7 @@ kaj cl_comp_zsh(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano n
     }
     i = i + 1;
   }
-  dhoro m2: songkhya = cl_jog(out, "    )\n    _arguments -C \\\n");
+  dhoro m2: songkhya = cl_jog(out, "    )\n    local _arguments_options=(-s -S -C)\n    _arguments \"${_arguments_options[@]}\" \\\n");
   dhoro r: songkhya = cl_comp_zsh_args(cmd, out);
   jodi cl_w(cmd, 18) == 0 {
     dhoro h: songkhya = cl_jog(out, "        '--help[Print help]' \\\n        '-h[Print help]' \\\n");
@@ -5259,7 +6406,11 @@ kaj cl_comp_fish(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano 
     }
     i = i + 1;
   }
-  dhoro r: songkhya = cl_comp_fish_cmd(cmd, bin_p, bin_l, 0, 0, out);
+  dhoro bodlano rcond: nijlekha = nijlekha_notun();
+  dhoro rcs: songkhya = nijlekha_shuru(&bodlano rcond);
+  jodi cl_w(cmd, 12) > 0 { dhoro rc1: songkhya = cl_jog(&bodlano rcond, "__fish_use_subcommand"); }
+  dhoro r: songkhya = cl_comp_fish_cmd(cmd, bin_p, bin_l, cl_nij_ptr(&rcond), nijlekha_doirgho(&rcond), out);
+  dhoro rcfr: songkhya = nijlekha_mukto(&bodlano rcond);
   jodi cl_w(cmd, 18) == 0 {
     dhoro a: songkhya = cl_jog(out, "complete -c ");
     dhoro b: songkhya = cl_jog_ptr(out, bin_p, bin_l);
@@ -5288,7 +6439,7 @@ kaj cl_comp_fish(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano 
   ferot 0;
 }
 kaj cl_comp_elvish(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano nijlekha) -> songkhya {
-  dhoro a: songkhya = cl_jog(out, "set edit:completion:arg-completer[");
+  dhoro a: songkhya = cl_jog(out, "\nset edit:completion:arg-completer[");
   dhoro b: songkhya = cl_jog_ptr(out, bin_p, bin_l);
   dhoro c: songkhya = cl_jog(out, "] = {|@words|\n    var command = '");
   dhoro d: songkhya = cl_jog_ptr(out, bin_p, bin_l);
@@ -5339,7 +6490,7 @@ kaj cl_comp_elvish(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlan
   ferot 0;
 }
 kaj cl_comp_powershell(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano nijlekha) -> songkhya {
-  dhoro a: songkhya = cl_jog(out, "Register-ArgumentCompleter -CommandName '");
+  dhoro a: songkhya = cl_jog(out, "\nRegister-ArgumentCompleter -Native -CommandName '");
   dhoro b: songkhya = cl_jog_ptr(out, bin_p, bin_l);
   dhoro c: songkhya = cl_jog(out, "' -ScriptBlock {\n    param($wordToComplete, $commandAst, $cursorPosition)\n    $completions = @(\n");
   dhoro bodlano i: songkhya = 0;
@@ -5415,4 +6566,542 @@ kaj clap_generate_to_file(shell: songkhya, cmd: &Command, bin: &lekha, path: &le
   dhoro w: songkhya = cl_write_file(cl_lekha_ptr(path), path.doirgho(), cl_nij_ptr(&tmp), nijlekha_doirgho(&tmp));
   dhoro fr: songkhya = nijlekha_mukto(&bodlano tmp);
   ferot w;
+}
+
+// ============================================================
+// Step 3 public API
+// ============================================================
+// ---- Styles (clap builder::styling::Styles) ----
+// Each slot holds an ANSI SGR code string ("1", "1;31", "38;5;208",
+// ...). Styles::new() starts from clap defaults; setting a slot to
+// "" disables that slot. Command.styles(&styles) attaches it;
+// colour still only renders when color choice allows it.
+kaj cl_styles_buf() -> songkhya {
+  dhoro buf: songkhya = cl_buf_notun(16);
+  dhoro z: songkhya = cl_wset(buf, 14, 1);
+  ferot buf;
+}
+bastobayon Styles {
+  kaj notun() -> Styles { ferot Styles { st: cl_styles_buf() }; }
+  kaj new() -> Styles { ferot Styles { st: cl_styles_buf() }; }
+  kaj header(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 0, 1, code); ferot Styles { st: ami.st };
+  }
+  kaj usage(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 2, 3, code); ferot Styles { st: ami.st };
+  }
+  kaj literal(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 4, 5, code); ferot Styles { st: ami.st };
+  }
+  kaj placeholder(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 6, 7, code); ferot Styles { st: ami.st };
+  }
+  kaj error(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 8, 9, code); ferot Styles { st: ami.st };
+  }
+  kaj valid(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 10, 11, code); ferot Styles { st: ami.st };
+  }
+  kaj invalid(&bodlano ami, code: &lekha) -> Styles {
+    dhoro z: songkhya = cl_set_lekha(ami.st, 12, 13, code); ferot Styles { st: ami.st };
+  }
+  kaj shironam(&bodlano ami, code: &lekha) -> Styles { ferot ami.header(code); }
+  kaj bhul_rong(&bodlano ami, code: &lekha) -> Styles { ferot ami.error(code); }
+}
+kaj styles_notun() -> Styles { ferot Styles::notun(); }
+
+// ---- Arg builder: Step 3 ----
+bastobayon Arg {
+  kaj last(&bodlano ami, v: bul) -> Arg {
+    jodi v { dhoro z: songkhya = cl_wset(ami.st, 69, 1); }
+    nahole { dhoro z: songkhya = cl_wset(ami.st, 69, 0); }
+    ferot Arg { st: ami.st };
+  }
+  kaj shesh(&bodlano ami, v: bul) -> Arg { ferot ami.last(v); }
+  kaj trailing_var_arg(&bodlano ami, v: bul) -> Arg {
+    jodi v {
+      dhoro z: songkhya = cl_wset(ami.st, 70, 1);
+      dhoro z2: songkhya = cl_wset(ami.st, 33, 1);
+      dhoro z3: songkhya = cl_wset(ami.st, 30, 1);
+      dhoro z4: songkhya = cl_wset(ami.st, 31, 0 - 2);
+    } nahole { dhoro z: songkhya = cl_wset(ami.st, 70, 0); }
+    ferot Arg { st: ami.st };
+  }
+  // default_value_if("mode=fast", "x"): condition is "id=value"
+  // (or bare "id" = present with any value). Packed into two
+  // &lekha because self + 3 fat params exceeds Pirbaba's
+  // 6-argument-word cap (CL14); upstream takes (id, value, default).
+  kaj default_value_if(&bodlano ami, cond: &lekha, value: &lekha) -> Arg {
+    dhoro bodlano eq: songkhya = 0 - 1;
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < cond.doirgho() {
+      jodi cl_b(cl_lekha_ptr(cond), i) == 61 { eq = i; i = cond.doirgho(); }
+      nahole { i = i + 1; }
+    }
+    dhoro bodlano id_l: songkhya = cond.doirgho();
+    dhoro bodlano val_p: songkhya = cl_lekha_ptr("");
+    dhoro bodlano val_l: songkhya = 0;
+    jodi eq >= 0 {
+      id_l = eq;
+      val_p = cl_lekha_ptr(cond) + eq + 1;
+      val_l = cond.doirgho() - eq - 1;
+    }
+    dhoro a: songkhya = cl_arr_push(ami.st, 71, 72, 73, cl_dup(cl_lekha_ptr(cond), id_l));
+    dhoro b: songkhya = cl_arr_push(ami.st, 71, 72, 73, id_l);
+    dhoro c: songkhya = cl_arr_push(ami.st, 71, 72, 73, cl_dup(val_p, val_l));
+    dhoro d: songkhya = cl_arr_push(ami.st, 71, 72, 73, val_l);
+    dhoro e: songkhya = cl_arr_push(ami.st, 71, 72, 73, cl_dup_lekha(value));
+    dhoro f: songkhya = cl_arr_push(ami.st, 71, 72, 73, value.doirgho());
+    ferot Arg { st: ami.st };
+  }
+  // default_value_ifs: repeated rules; first matching rule wins
+  kaj default_value_ifs(&bodlano ami, cond: &lekha, value: &lekha) -> Arg {
+    ferot ami.default_value_if(cond, value);
+  }
+  kaj is_last(&ami) -> bul { jodi cl_w(ami.st, 69) == 1 { ferot sotto; } ferot mittha; }
+  kaj is_trailing_var_arg(&ami) -> bul { jodi cl_w(ami.st, 70) == 1 { ferot sotto; } ferot mittha; }
+}
+
+// ---- Command builder: Step 3 ----
+bastobayon Command {
+  // mut_arg: upstream takes a closure; Pirbaba handles are shared,
+  // so mut_arg(id) hands back the registered Arg to keep chaining
+  // (mutations apply to the command's arg). Unknown id -> empty Arg
+  // with st 0; check with contains via get_arguments_count first.
+  kaj mut_arg(&bodlano ami, id: &lekha) -> Arg {
+    dhoro jarg: songkhya = cl_find_arg_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot Arg { st: jarg };
+  }
+  kaj jukti_bodlao(&bodlano ami, id: &lekha) -> Arg { ferot ami.mut_arg(id); }
+  kaj no_binary_name(&bodlano ami, v: bul) -> Command {
+    jodi v { dhoro z: songkhya = cl_wset(ami.st, 59, 1); }
+    nahole { dhoro z: songkhya = cl_wset(ami.st, 59, 0); }
+    ferot Command { st: ami.st };
+  }
+  kaj ignore_errors(&bodlano ami, v: bul) -> Command {
+    jodi v { dhoro z: songkhya = cl_wset(ami.st, 60, 1); }
+    nahole { dhoro z: songkhya = cl_wset(ami.st, 60, 0); }
+    ferot Command { st: ami.st };
+  }
+  kaj allow_external_subcommands(&bodlano ami, v: bul) -> Command {
+    jodi v { dhoro z: songkhya = cl_wset(ami.st, 61, 1); }
+    nahole { dhoro z: songkhya = cl_wset(ami.st, 61, 0); }
+    ferot Command { st: ami.st };
+  }
+  kaj multicall(&bodlano ami, v: bul) -> Command {
+    jodi v { dhoro z: songkhya = cl_wset(ami.st, 62, 1); }
+    nahole { dhoro z: songkhya = cl_wset(ami.st, 62, 0); }
+    ferot Command { st: ami.st };
+  }
+  kaj styles(&bodlano ami, s: &Styles) -> Command {
+    dhoro z: songkhya = cl_wset(ami.st, 63, s.st);
+    ferot Command { st: ami.st };
+  }
+  kaj rong_dhoron(&bodlano ami, s: &Styles) -> Command { ferot ami.styles(s); }
+  kaj debug_asserts(&bodlano ami, v: bul) -> Command {
+    jodi v { dhoro z: songkhya = cl_wset(ami.st, 64, 0); }
+    nahole { dhoro z: songkhya = cl_wset(ami.st, 64, 1); }
+    ferot Command { st: ami.st };
+  }
+  // get_matches_from: exiting form of try_get_matches_from
+  kaj get_matches_from(&bodlano ami, argv: &vektor<nijlekha>) -> ArgMatches {
+    dhoro r: folafol<ArgMatches, ClapError> = ami.try_get_matches_from(argv);
+    milao r {
+      thik(m) => { ferot m; }
+      bhul(e) => {
+        dhoro x: songkhya = e.exit();
+        ferot ArgMatches { st: 0 };
+      }
+    }
+  }
+  kaj mil_nao_hote(&bodlano ami, argv: &vektor<nijlekha>) -> ArgMatches {
+    ferot ami.get_matches_from(argv);
+  }
+}
+
+// ---- ArgMatches: remove / try_get (Step 3 C) ----
+kaj cl_matches_remove_id(m: songkhya, id_p: songkhya, id_l: songkhya) -> songkhya {
+  dhoro bodlano removed: songkhya = 0;
+  dhoro bodlano w: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(m, 2) {
+    dhoro e: songkhya = cl_w(cl_w(m, 1), i);
+    jodi cl_ptr_eq(cl_w(e, 0), cl_w(e, 1), id_p, id_l) {
+      removed = removed + 1;
+    } nahole {
+      dhoro z: songkhya = cl_wset(cl_w(m, 1), w, e);
+      w = w + 1;
+    }
+    i = i + 1;
+  }
+  dhoro z2: songkhya = cl_wset(m, 2, w);
+  ferot removed;
+}
+kaj cl_id_known_matches(m: songkhya, id_p: songkhya, id_l: songkhya) -> bul {
+  dhoro cmd: songkhya = cl_w(m, 0);
+  jodi cmd == 0 { ferot mittha; }
+  ferot cl_id_known(cmd, id_p, id_l);
+}
+bastobayon ArgMatches {
+  // remove_one: copy last value to out, remove all entries for id.
+  // Returns sotto when something was present (upstream Option).
+  kaj remove_one(&bodlano ami, id: &lekha, out: &bodlano nijlekha) -> bul {
+    dhoro got: bul = ami.get_one(id, out);
+    jodi got == mittha { ferot mittha; }
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot sotto;
+  }
+  kaj remove_one_string(&bodlano ami, id: &lekha, out: &bodlano String) -> bul {
+    dhoro got: bul = ami.get_one_string(id, out);
+    jodi got == mittha { ferot mittha; }
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot sotto;
+  }
+  // remove_many: copy all values to out vec, remove entries,
+  // return count removed
+  kaj remove_many(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    dhoro n: songkhya = ami.get_many(id, out);
+    jodi n == 0 { ferot 0; }
+    dhoro r: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot n;
+  }
+  // try_get_one: 1 present (copied), 0 absent, -1 unknown id
+  // (upstream Result<Option<T>, MatchesError>; Pirbaba form is a
+  // tri-state code because Option<String> payloads do not exist, CL3)
+  kaj try_get_one(&ami, id: &lekha, out: &bodlano nijlekha) -> songkhya {
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.get_one(id, out) { ferot 1; }
+    ferot 0;
+  }
+  kaj try_get_one_string(&ami, id: &lekha, out: &bodlano String) -> songkhya {
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.get_one_string(id, out) { ferot 1; }
+    ferot 0;
+  }
+  // try_get_many: count copied, or -1 unknown id
+  kaj try_get_many(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    ferot ami.get_many(id, out);
+  }
+  // get_occurrences: flattened values + per-occurrence counts are
+  // get_occurrences_count / get_occurrence_count / get_occurrence_at
+  // (Step 2); this returns total values across occurrences.
+  kaj get_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.get_many(id, out);
+  }
+}
+
+// ---- dynamic completions (Step 3 C, clap_complete dynamic) ----
+// Protocol: an app calls clap_complete_env(&cmd, "bin") first in
+// main; when it returns sotto the process should exit 0.
+//   COMPLETE=bash|zsh|fish  -> prints the registration script
+//     (same trigger variable as upstream clap_complete dynamic).
+//   _PIRBABA_CLAP_COMPLETE=1 bin <words...> <current>
+//     -> prints candidates, one per line, for <current>.
+// Upstream's callback variables differ (_CLAP_COMPLETE_INDEX etc.);
+// ours is documented in README/docs/PARITY.md, not byte-compatible.
+kaj cl_cand_push(out: &bodlano vektor<nijlekha>, p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano s: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano s);
+  dhoro c: songkhya = cl_jog_ptr(&bodlano s, p, len);
+  dhoro r: songkhya = vektor_dhokao_dhar(out, &s);
+  dhoro r2: songkhya = nijlekha_shuru(&bodlano s);
+  ferot 1;
+}
+kaj cl_cand_push_lekha(out: &bodlano vektor<nijlekha>, s: &lekha) -> songkhya {
+  ferot cl_cand_push(out, cl_lekha_ptr(s), s.doirgho());
+}
+kaj cl_prefix_of(p: songkhya, len: songkhya, cur_p: songkhya, cur_l: songkhya) -> bul {
+  jodi cur_l > len { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cur_l {
+    jodi cl_b(p, i) != cl_b(cur_p, i) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj clap_complete_candidates(cmd: &Command, words: &vektor<nijlekha>, out: &bodlano vektor<nijlekha>) -> songkhya {
+  // words: command-line words after the binary name; the last word
+  // is the current (possibly empty) prefix being completed.
+  dhoro toks: songkhya = cl_tokens_from_vec(words);
+  dhoro n: songkhya = cl_token_n(toks);
+  dhoro bodlano cur_p: songkhya = cl_lekha_ptr("");
+  dhoro bodlano cur_l: songkhya = 0;
+  jodi n > 0 {
+    cur_p = cl_token_p(toks, n - 1);
+    cur_l = cl_token_l(toks, n - 1);
+  }
+  dhoro bodlano ctx: songkhya = cmd.st;
+  dhoro bodlano prev_arg: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + 1 < n {
+    dhoro p: songkhya = cl_token_p(toks, i);
+    dhoro len: songkhya = cl_token_l(toks, i);
+    jodi prev_arg != 0 {
+      prev_arg = 0;
+      i = i + 1;
+      choluk;
+    }
+    jodi len > 2 {
+      jodi cl_b(p, 0) == 45 {
+        jodi cl_b(p, 1) == 45 {
+          dhoro bodlano eq: songkhya = 0 - 1;
+          dhoro bodlano k: songkhya = 2;
+          jotokkhon k < len {
+            jodi cl_b(p, k) == 61 { eq = k; k = len; }
+            nahole { k = k + 1; }
+          }
+          dhoro bodlano name_l: songkhya = len - 2;
+          jodi eq >= 0 { name_l = eq - 2; }
+          dhoro jarg: songkhya = cl_find_long(ctx, p + 2, name_l);
+          jodi jarg != 0 {
+            jodi cl_arg_takes_value(jarg) {
+              jodi eq < 0 { prev_arg = jarg; }
+            }
+          }
+          i = i + 1;
+          choluk;
+        }
+      }
+    }
+    jodi len >= 2 {
+      jodi cl_b(p, 0) == 45 {
+        jodi cl_b(p, 1) != 45 {
+          dhoro jarg: songkhya = cl_find_short(ctx, cl_b(p, len - 1));
+          jodi jarg != 0 {
+            jodi cl_arg_takes_value(jarg) {
+              jodi len == 2 { prev_arg = jarg; }
+            }
+          }
+          i = i + 1;
+          choluk;
+        }
+      }
+    }
+    dhoro sub: songkhya = cl_find_sub(ctx, p, len);
+    jodi sub > 0 { ctx = sub; }
+    i = i + 1;
+  }
+  dhoro bodlano count: songkhya = 0;
+  // completing an option value
+  jodi prev_arg != 0 {
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < cl_w(prev_arg, 15) {
+      dhoro vp: songkhya = cl_w(cl_w(prev_arg, 14), j);
+      dhoro vl: songkhya = cl_w(cl_w(prev_arg, 14), j + 1);
+      jodi cl_prefix_of(vp, vl, cur_p, cur_l) {
+        dhoro z: songkhya = cl_cand_push(out, vp, vl);
+        count = count + 1;
+      }
+      j = j + 2;
+    }
+    ferot count;
+  }
+  // completing a flag
+  jodi cur_l >= 1 {
+    jodi cl_b(cur_p, 0) == 45 {
+      dhoro bodlano ai: songkhya = 0;
+      jotokkhon ai < cl_w(ctx, 9) {
+        dhoro jarg: songkhya = cl_w(cl_w(ctx, 8), ai);
+        jodi cl_w(jarg, 18) == 0 {
+          jodi cl_arg_is_positional(jarg) == mittha {
+            jodi cl_w(jarg, 3) > 0 {
+              dhoro bodlano cand: nijlekha = nijlekha_notun();
+              dhoro cs: songkhya = nijlekha_shuru(&bodlano cand);
+              dhoro c1: songkhya = cl_jog(&bodlano cand, "--");
+              dhoro c2: songkhya = cl_jog_ptr(&bodlano cand, cl_w(jarg, 2), cl_w(jarg, 3));
+              jodi cl_prefix_of(cl_nij_ptr(&cand), nijlekha_doirgho(&cand), cur_p, cur_l) {
+                dhoro z: songkhya = cl_cand_push(out, cl_nij_ptr(&cand), nijlekha_doirgho(&cand));
+                count = count + 1;
+              }
+              dhoro fr: songkhya = nijlekha_mukto(&bodlano cand);
+            }
+            dhoro bodlano j: songkhya = 0;
+            jotokkhon j < cl_w(jarg, 48) {
+              dhoro bodlano cand: nijlekha = nijlekha_notun();
+              dhoro cs: songkhya = nijlekha_shuru(&bodlano cand);
+              dhoro c1: songkhya = cl_jog(&bodlano cand, "--");
+              dhoro c2: songkhya = cl_jog_ptr(&bodlano cand, cl_w(cl_w(jarg, 47), j), cl_w(cl_w(jarg, 47), j + 1));
+              jodi cl_prefix_of(cl_nij_ptr(&cand), nijlekha_doirgho(&cand), cur_p, cur_l) {
+                dhoro z: songkhya = cl_cand_push(out, cl_nij_ptr(&cand), nijlekha_doirgho(&cand));
+                count = count + 1;
+              }
+              dhoro fr: songkhya = nijlekha_mukto(&bodlano cand);
+              j = j + 3;
+            }
+            jodi cl_w(jarg, 4) != 0 {
+              jodi cur_l == 1 {
+                dhoro one: songkhya = boraddo(4);
+                dhoro b0: songkhya = cl_bset(one, 0, 45);
+                dhoro b1: songkhya = cl_bset(one, 1, cl_w(jarg, 4));
+                dhoro b2: songkhya = cl_bset(one, 2, 0);
+                dhoro z: songkhya = cl_cand_push(out, one, 2);
+                count = count + 1;
+              }
+            }
+          }
+        }
+        ai = ai + 1;
+      }
+      jodi cl_w(ctx, 18) == 0 {
+        jodi cl_prefix_of(cl_lekha_ptr("--help"), 6, cur_p, cur_l) {
+          dhoro z: songkhya = cl_cand_push_lekha(out, "--help");
+          count = count + 1;
+        }
+      }
+      jodi cl_w(ctx, 3) > 0 {
+        jodi cl_w(ctx, 19) == 0 {
+          jodi cl_prefix_of(cl_lekha_ptr("--version"), 9, cur_p, cur_l) {
+            dhoro z: songkhya = cl_cand_push_lekha(out, "--version");
+            count = count + 1;
+          }
+        }
+      }
+      ferot count;
+    }
+  }
+  // completing a subcommand name (or positional possible values)
+  dhoro bodlano si: songkhya = 0;
+  jotokkhon si < cl_w(ctx, 12) {
+    dhoro sub: songkhya = cl_w(cl_w(ctx, 11), si);
+    jodi cl_w(sub, 47) == 0 {
+      jodi cl_prefix_of(cl_w(sub, 0), cl_w(sub, 1), cur_p, cur_l) {
+        dhoro z: songkhya = cl_cand_push(out, cl_w(sub, 0), cl_w(sub, 1));
+        count = count + 1;
+      }
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < cl_w(sub, 50) {
+        jodi cl_prefix_of(cl_w(cl_w(sub, 49), j), cl_w(cl_w(sub, 49), j + 1), cur_p, cur_l) {
+          dhoro z: songkhya = cl_cand_push(out, cl_w(cl_w(sub, 49), j), cl_w(cl_w(sub, 49), j + 1));
+          count = count + 1;
+        }
+        j = j + 3;
+      }
+    }
+    si = si + 1;
+  }
+  jodi cl_w(ctx, 12) > 0 {
+    jodi cl_w(ctx, 38) == 0 {
+      jodi cl_prefix_of(cl_lekha_ptr("help"), 4, cur_p, cur_l) {
+        dhoro z: songkhya = cl_cand_push_lekha(out, "help");
+        count = count + 1;
+      }
+    }
+  }
+  jodi count == 0 {
+    // positional possible values
+    dhoro parg: songkhya = cl_find_positional(ctx, 0);
+    jodi parg != 0 {
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < cl_w(parg, 15) {
+        dhoro vp: songkhya = cl_w(cl_w(parg, 14), j);
+        dhoro vl: songkhya = cl_w(cl_w(parg, 14), j + 1);
+        jodi cl_prefix_of(vp, vl, cur_p, cur_l) {
+          dhoro z: songkhya = cl_cand_push(out, vp, vl);
+          count = count + 1;
+        }
+        j = j + 2;
+      }
+    }
+  }
+  ferot count;
+}
+kaj cl_complete_registration(shell_p: songkhya, shell_l: songkhya, bin: &lekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano fnnam: nijlekha = nijlekha_notun();
+  dhoro fs: songkhya = nijlekha_shuru(&bodlano fnnam);
+  dhoro f0: songkhya = cl_jog(&bodlano fnnam, "_");
+  dhoro f1: songkhya = cl_shell_fn_name(cl_lekha_ptr(bin), bin.doirgho(), &bodlano fnnam);
+  jodi cl_ptr_eq_lekha(shell_p, shell_l, "bash") {
+    dhoro a: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
+    dhoro b: songkhya = cl_jog(out, "_complete() {\n    local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    local words=(\"${COMP_WORDS[@]:1:COMP_CWORD-1}\" \"$cur\")\n    mapfile -t COMPREPLY < <(_PIRBABA_CLAP_COMPLETE=1 ");
+    dhoro c: songkhya = cl_jog(out, bin);
+    dhoro d: songkhya = cl_jog(out, " \"${words[@]}\")\n}\ncomplete -F ");
+    dhoro e: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
+    dhoro f: songkhya = cl_jog(out, "_complete ");
+    dhoro g: songkhya = cl_jog(out, bin);
+    dhoro h: songkhya = cl_jog(out, "\n");
+  } nahole jodi cl_ptr_eq_lekha(shell_p, shell_l, "zsh") {
+    dhoro a: songkhya = cl_jog(out, "#compdef ");
+    dhoro b: songkhya = cl_jog(out, bin);
+    dhoro c: songkhya = cl_jog(out, "\n");
+    dhoro d: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
+    dhoro e: songkhya = cl_jog(out, "_complete() {\n    local -a completions\n    completions=(${(f)\"$(_PIRBABA_CLAP_COMPLETE=1 ");
+    dhoro f: songkhya = cl_jog(out, bin);
+    dhoro g: songkhya = cl_jog(out, " ${words[2,-1]})\"})\n    compadd -a completions\n}\ncompdef ");
+    dhoro h: songkhya = cl_jog_ptr(out, cl_nij_ptr(&fnnam), nijlekha_doirgho(&fnnam));
+    dhoro k: songkhya = cl_jog(out, "_complete ");
+    dhoro l: songkhya = cl_jog(out, bin);
+    dhoro m2: songkhya = cl_jog(out, "\n");
+  } nahole jodi cl_ptr_eq_lekha(shell_p, shell_l, "fish") {
+    dhoro a: songkhya = cl_jog(out, "complete -c ");
+    dhoro b: songkhya = cl_jog(out, bin);
+    dhoro c: songkhya = cl_jog(out, " -f -a '(env _PIRBABA_CLAP_COMPLETE=1 ");
+    dhoro d: songkhya = cl_jog(out, bin);
+    dhoro e: songkhya = cl_jog(out, " (commandline -cop) (commandline -t))'\n");
+  } nahole {
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano fnnam);
+    ferot 0 - 1;
+  }
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano fnnam);
+  ferot 0;
+}
+kaj clap_complete_env(cmd: &Command, bin: &lekha) -> bul {
+  dhoro bodlano val: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano val);
+  jodi cl_env_nao(cl_lekha_ptr("_PIRBABA_CLAP_COMPLETE"), 22, &bodlano val) {
+    // callback: argv[1..] are the words, last is current prefix
+    dhoro bodlano words: vektor<nijlekha> = vektor_notun::<nijlekha>();
+    dhoro w0: songkhya = vektor_shuru(&bodlano words);
+    dhoro bodlano i: songkhya = 1;
+    jotokkhon i < juktisomuho_gona() {
+      dhoro bodlano w: nijlekha = nijlekha_notun();
+      dhoro ws: songkhya = nijlekha_shuru(&bodlano w);
+      jodi jukti_nokol(i, &bodlano w) {
+        dhoro p: songkhya = vektor_dhokao_dhar(&bodlano words, &w);
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano w);
+      i = i + 1;
+    }
+    dhoro bodlano out: vektor<nijlekha> = vektor_notun::<nijlekha>();
+    dhoro o0: songkhya = vektor_shuru(&bodlano out);
+    dhoro n: songkhya = clap_complete_candidates(cmd, &words, &bodlano out);
+    dhoro bodlano cand: nijlekha = nijlekha_notun();
+    dhoro cs: songkhya = nijlekha_shuru(&bodlano cand);
+    dhoro bodlano k: songkhya = 0;
+    jotokkhon vektor_nao_dhar(&out, k, &bodlano cand) {
+      dhoro pr: songkhya = nijlekha_chhapao(&cand);
+      dhoro nl: songkhya = chhapao_line("");
+      dhoro r: songkhya = nijlekha_shuru(&bodlano cand);
+      k = k + 1;
+    }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano val);
+    ferot sotto;
+  }
+  dhoro z: songkhya = nijlekha_khali(&bodlano val);
+  jodi cl_env_nao(cl_lekha_ptr("COMPLETE"), 8, &bodlano val) {
+    dhoro bodlano out: nijlekha = nijlekha_notun();
+    dhoro o0: songkhya = nijlekha_shuru(&bodlano out);
+    dhoro r: songkhya = cl_complete_registration(cl_nij_ptr(&val), nijlekha_doirgho(&val), bin, &bodlano out);
+    jodi r == 0 {
+      dhoro pr: songkhya = nijlekha_chhapao(&out);
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano out);
+      dhoro fr2: songkhya = nijlekha_mukto(&bodlano val);
+      ferot sotto;
+    }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano out);
+  }
+  dhoro fr3: songkhya = nijlekha_mukto(&bodlano val);
+  ferot mittha;
+}
+bastobayon Command {
+  kaj complete_env(&bodlano ami, bin: &lekha) -> bul {
+    dhoro bodlano c: Command = Command { st: ami.st };
+    ferot clap_complete_env(&c, bin);
+  }
 }

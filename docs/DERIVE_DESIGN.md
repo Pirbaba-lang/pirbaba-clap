@@ -1,6 +1,6 @@
 # Derive design — pirbaba-clap
 
-Status: Step 2 design + working codegen prototype.
+Status: Step 3 — Pirbaba codegen tool + typed-struct form.
 Upstream reference: clap 4.6.10 `clap_derive`
 (`#[derive(Parser)]`, `#[derive(Args)]`, `#[derive(Subcommand)]`,
 `#[derive(ValueEnum)]`). No upstream source was copied; this is a
@@ -43,10 +43,20 @@ emits ordinary Pirbaba builder code plus typed getter helpers.
 The generated code is checked in, readable, and compiled by the
 normal package build — no compiler change needed.
 
-Shipped in Step 2:
+Shipped in Step 2 as a Python prototype; **Step 3 ported it to
+Pirbaba** (`tools/derive/`, a `.prr` program using pirbaba-clap
+for its own CLI, built and drift-checked in CI; Python removed):
 
-- `tools/pirbaba-clap-derive.py` — schema (TOML-subset) →
-  `.prr` builder code.
+- `tools/derive/main.prr` — schema (TOML-subset, validated:
+  unknown keys/sections/types/actions are errors with line
+  numbers) → `.prr` builder code + typed getters + typed
+  struct form (`<Name>Args`, `*_args_new`, `*_from_matches`,
+  `*_try_parse_from(argv, &mut out)`, `*_try_parse(&mut out)`,
+  `*_parse()`). Wider schema: subcommands, groups,
+  conflicts/requires, env, aliases, possible values,
+  count/append/flag/set_false, defaults incl.
+  `default_value_if`, help/about/version, typed
+  string/i64/u64/f64/bool/bool_value/count.
 - `examples/derive/schema.toml` — command name/version/about,
   typed args (`string`, `i64` with `min`/`max`, `bool` flag),
   required/default/help, and a subcommand with a positional.
@@ -60,15 +70,15 @@ Shipped in Step 2:
   including the ranged-i64 error path.
 
 Limits, honestly: the schema is a second source of truth beside
-the program; the generator is Python, not Pirbaba (a Pirbaba port
-is future work, and would itself dogfood the library); schema
-coverage is a subset (no groups/conflicts/env/aliases yet); the
-generated getters are functions, not a typed struct like clap's
-`Parser` derive produces, because Pirbaba has no way to generate
-a struct type from a schema the consumer also names — actually
-it could emit a struct, but field access ergonomics and the
-three owned-string types make the getter-function form the
-pragmatic Step 2 shape.
+the program. The generated struct is `nijlekha`-canonical (no
+`String` twin, CL1/CL12; `_string` getters remain), subcommand
+fields are flattened (`add_present`, `add_file`) because
+borrowing an owned field of a nested struct is rejected (CL23),
+`try_parse` fills `&mut out` because `folafol<StructWithOwned
+Fields, E>` is rejected (CL22), and the struct is capped at
+8 fields by the compiler (CL26) — the tool errors clearly past
+that instead of emitting uncompilable code. Chunked structs
+with accessors are a Step 4 candidate.
 
 ### 3. Declarative DSL compiled by a build step
 

@@ -1,0 +1,8 @@
+[package]
+name = "pirbaba-clap-derive"
+version = "0.3.0"
+entry = "main.prr"
+output = "pirbaba-clap-derive"
+
+[dependencies]
+clap = { path = "../.." }

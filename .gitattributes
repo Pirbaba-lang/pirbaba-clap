@@ -1,0 +1,6 @@
+# Pirbaba source: Linguist does not know Pirbaba yet, so the
+# language name cannot show on GitHub until upstream Linguist
+# adds it; mark .prr as detectable text, not vendored/generated.
+*.prr linguist-detectable=true
+*.prr linguist-generated=false
+examples/derive/generated.prr linguist-generated=true

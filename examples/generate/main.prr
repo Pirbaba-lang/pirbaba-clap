@@ -34,6 +34,7 @@ fn build_cmd() -> Command {
 }
 fn main() -> i64 {
   let mut cmd: Command = build_cmd();
+  if cmd.complete_env("demo") { return 0; }
   let mut m: ArgMatches = cmd.get_matches();
   let mut shell: String = string_new();
   let s0: i64 = string_init(&mut shell);
