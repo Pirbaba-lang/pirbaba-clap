@@ -404,15 +404,8 @@ kaj cl_display_name(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
 }
 kaj cl_value_name(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
   jodi cl_w(jarg, 8) > 0 { ferot cl_jog_ptr(out, cl_w(jarg, 7), cl_w(jarg, 8)); }
-  // default: id uppercased, '-' -> '_'
-  dhoro bodlano i: songkhya = 0;
-  jotokkhon i < cl_w(jarg, 1) {
-    dhoro bodlano c: songkhya = cl_b(cl_w(jarg, 0), i);
-    jodi c == 45 { c = 95; }
-    dhoro ok: bul = bait_jog(out, cl_upor_bait(c));
-    i = i + 1;
-  }
-  ferot cl_w(jarg, 1);
+  // clap builder default: arg id verbatim
+  ferot cl_jog_ptr(out, cl_w(jarg, 0), cl_w(jarg, 1));
 }
 kaj cl_arg_invocation(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
   // e.g. --name <NAME>  /  -n, --name <NAME> handled in help; here
@@ -446,7 +439,6 @@ kaj cl_usage(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
     }
     i = i + 1;
   }
-  jodi cl_w(cmd, 18) == 0 { has_opt = 1; }
   jodi has_opt == 1 { dhoro c: songkhya = cl_jog(out, " [OPTIONS]"); }
   // required options spelled out
   i = 0;
@@ -500,6 +492,11 @@ kaj cl_pad(out: &bodlano nijlekha, cur: songkhya, target: songkhya) -> songkhya 
   ferot i;
 }
 kaj cl_help_suffix(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi cl_w(jarg, 11) > 0 {
+    dhoro a: songkhya = cl_jog(out, " [default: ");
+    dhoro b: songkhya = cl_jog_ptr(out, cl_w(jarg, 10), cl_w(jarg, 11));
+    dhoro c: songkhya = cl_jog(out, "]");
+  }
   jodi cl_w(jarg, 15) > 0 {
     dhoro a: songkhya = cl_jog(out, " [possible values: ");
     dhoro bodlano i: songkhya = 0;
@@ -509,11 +506,6 @@ kaj cl_help_suffix(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
       i = i + 2;
     }
     dhoro d: songkhya = cl_jog(out, "]");
-  }
-  jodi cl_w(jarg, 11) > 0 {
-    dhoro a: songkhya = cl_jog(out, " [default: ");
-    dhoro b: songkhya = cl_jog_ptr(out, cl_w(jarg, 10), cl_w(jarg, 11));
-    dhoro c: songkhya = cl_jog(out, "]");
   }
   ferot 0;
 }
