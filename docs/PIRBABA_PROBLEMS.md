@@ -197,3 +197,163 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
 - Agents: 3 triage (is a 0.11.1/0.12 release with R23 planned?)
   + version-string discipline (dev builds should not report the
   released version number).
+
+## CL12 — No method overload by parameter type (breaks 1:1:1 out-params)
+
+- Repro (shape): two methods on one impl differing only by
+  out-param type —
+  ```pirbaba
+  kaj get_one(&ami, id: &lekha, out: &bodlano nijlekha) -> bul { ... }
+  kaj get_one(&ami, id: &lekha, out: &bodlano String) -> bul { ... }
+  ```
+- Expected: overload resolution by parameter type, so English
+  `String`, Banglish `nijlekha` and Bangla `নিজলেখা` callers all
+  use the same clap method name.
+- Actual: trait/impl/method error on released 0.11.0. The three
+  owned-string types are distinct structs (CL1), so one name
+  cannot serve all three languages.
+- Severity: medium-high for the 1:1:1 law (every library with
+  string out-params hits it).
+- Workaround: Banglish keeps the plain name
+  (`get_one(id, &bodlano nijlekha)`), English gets a suffix
+  (`get_one_string(id, &bodlano String)`), Bangla gets a Bangla
+  method name (`একটা_নাও(id, &বদলানো নিজলেখা)`).
+- Agents: 10–20 (overload resolution or a unified string type)
+  after 3-agent triage.
+
+## CL13 — `fn(&str) -> bool` cannot be a method parameter
+
+- Repro (shape):
+  ```pirbaba
+  kaj value_parser_custom(&bodlano ami, f: fn(&lekha) -> bul) -> Arg { ... }
+  ```
+- Expected: a custom-validator function pointer taking a string
+  slice, like clap's `value_parser` closure.
+- Actual: closure/async-form error on released 0.11.0.
+  `fn(songkhya, songkhya) -> songkhya` (raw ptr, len) as a method
+  parameter does compile and can be stored/called via
+  `fn_code`/`fn_env` + `call_ptr3`.
+- Severity: medium (custom validators are a headline clap
+  feature; raw ptr/len is unsafe-feeling API for consumers).
+- Workaround: `value_parser_custom(fn(ptr, len) -> i64)`,
+  nonzero = valid; `value_parser_custom_msg` adds the message.
+- Agents: 10 (fn-type parameters with slice/struct params).
+
+## CL14 — Six-argument-word call cap forces context-buffer packing
+
+- Repro (shape): a helper with 7+ scalar parameters, or fewer
+  when fat types (`&lekha`, `&nijlekha`) count as 2 words each.
+- Expected: ordinary multi-parameter helpers, or a diagnostic
+  suggesting a struct/context parameter.
+- Actual: compile error at the cap on released 0.11.0; the
+  parser's value-consumption helper had to be repacked to take a
+  context buffer.
+- Severity: low-medium (internal code shape, not consumer API).
+- Workaround: pack parameters into a word buffer / struct handle.
+- Agents: 3 triage (is the cap ABI-fundamental or raisable?).
+
+## CL15 — No `\x1b` / `\e` / `\u{...}` escapes; unknown escapes silently drop the backslash
+
+- Repro: `"\x1b[1m"`, `"\e[1m"`, `"\u{1b}[1m"` in a string
+  literal.
+- Expected: ESC byte in the string, or a compile error naming
+  the unsupported escape.
+- Actual: on released 0.11.0 the backslash is silently dropped,
+  producing literal `x1b[1m` / `e[1m` / `u{1b}[1m` — wrong output
+  with no diagnostic.
+- Severity: medium (silent corruption; ANSI colour is the
+  obvious victim, any escape user is exposed).
+- Workaround: emit byte 27 via `bait_jog(out, 27)`.
+- Agents: 3–10 (escape support + error on unknown escapes).
+
+## CL16 — No public ptr/len env lookup; library relies on std-internal `env_i_get`
+
+- Repro (shape): look up an environment variable whose name is
+  a ptr/len pair from a builder buffer, respecting the env
+  overlay (`poribesh_bosao` / `env_set`).
+- Expected: a public std function taking ptr/len or a slice.
+- Actual: public API is `&lekha`-shaped; the ptr/len form
+  `env_i_get` is std-internal but reachable because std is
+  spliced into the program. Depending on an undocumented
+  internal is fragile.
+- Severity: low-medium.
+- Workaround: call `env_i_get` directly; note the dependency.
+- Agents: 3 (std API addition, 1:1:1).
+
+## CL17 — Reserved builtin names block natural API aliases
+
+- Repro: a method named `jukti_gona` (Banglish for an
+  argument-count getter) — reserved for argc. Same family as
+  CL11 (`arg`/`jukti` on the release).
+- Expected: contextual names — builtin names usable as method
+  names where unambiguous.
+- Actual: reserved-word error on released 0.11.0.
+- Severity: low (one alias dropped), but it is the same root
+  cause as CL11.
+- Workaround: no `jukti_gona` alias; `get_arguments_count` only.
+- Agents: covered by CL11's contextual-names fix.
+
+## CL18 — `fn_code(f)` / `fn_env(f)` move behaviour differs by position
+
+- Repro (shape):
+  ```pirbaba
+  dhoro a: songkhya = store(fn_code(f), fn_env(f));  // fails: f moved
+  dhoro code: songkhya = fn_code(f);
+  dhoro env: songkhya = fn_env(f);                   // works
+  ```
+- Expected: same behaviour in both positions, or a diagnostic
+  explaining the move.
+- Actual: direct call arguments move `f` on first use; local
+  extraction works.
+- Severity: low.
+- Workaround: extract to locals first (done in
+  `value_parser_custom`).
+- Agents: 3 triage.
+
+## CL19 — No wrapping arithmetic and no u64 type: u64 values trap
+
+- Repro: accumulate a u64 decimal (`18446744073709551615`) in a
+  signed word with `n = n * 10 + digit`.
+- Expected: wrapping arithmetic, a u64 type, or checked ops
+  returning a value — something a `value_parser!(u64)` equivalent
+  can be built on.
+- Actual: Pirbaba arithmetic traps on signed overflow
+  (exit 101, silent), so the naive accumulation crashes the
+  program instead of producing the u64 bit pattern. There is no
+  u64 type to hold the result either; `get_one_u64` must return
+  the signed-word bit pattern.
+- Severity: medium (any u64/hash/bit-pattern work hits it; the
+  trap is silent — no message, exit 101 only).
+- Workaround: accumulate in 32-bit hi/lo halves and reassemble
+  the bit pattern; unsigned compare via sign-bit flip.
+- Agents: 10–20 (wrapping ops and/or unsigned types) after
+  3-agent triage; at minimum a trap message naming overflow.
+
+## CL20 — No derive/attribute/reflection surface for libraries
+
+- Repro: attempt a clap-derive equivalent —
+  annotate a struct, generate a parser.
+- Expected: attributes a library/compiler can read, an
+  expansion step, or field reflection (see
+  [DERIVE_DESIGN.md](DERIVE_DESIGN.md) for the exact asks).
+- Actual: on released 0.11.0 a derive keyword exists but there
+  is no usable user-facing derive/attribute macro system and no
+  library-visible reflection.
+- Severity: medium for clap parity (derive is clap's most-used
+  API); it is a compiler feature, not a library bug.
+- Workaround: schema→builder codegen prototype
+  (`tools/pirbaba-clap-derive.py`, `examples/derive/`).
+- Agents: design gate first (30+ if scoped); schema fields map
+  1:1 onto future derive attributes.
+
+## CL21 — Mutable globals are English-only (`static mut`)
+
+- Repro: a Banglish mutable global for library mode state
+  (colour mode, long-help mode).
+- Expected: 1:1:1 spelling for mutable statics.
+- Actual: `static mut` (i64/bool only, unsafe access) works;
+  the Banglish form does not on released 0.11.0.
+- Severity: low.
+- Workaround: English `static mut` + Banglish wrapper functions
+  with inner `onirapod` blocks.
+- Agents: 3 (keyword table / parser parity).

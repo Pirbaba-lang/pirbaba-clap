@@ -1,0 +1,33 @@
+ব্যবহার std;
+ব্যবহার clap;
+// সম্পূর্ণ বাংলা ডেমো: examples/demo-এর একই প্রোগ্রাম বাংলায়।
+কাজ মূল() -> সংখ্যা {
+  ধরো বদলানো cmd: Command = আদেশ_নতুন("demo")
+    .version("0.1.0")
+    .about("Simple program to greet a person");
+  ধরো বদলানো name: Arg = cmd.arg_new("name")
+    .short("n").long("name").value_name("NAME")
+    .help("Name of the person to greet").required(সত্য);
+  ধরো বদলানো count: Arg = cmd.arg_new("count")
+    .short("c").long("count").value_name("COUNT")
+    .help("Number of times to greet").default_value("1");
+  ধরো বদলানো debug: Arg = cmd.arg_new("debug")
+    .short("d").long("debug").action_set_true()
+    .help("Turn debugging information on");
+  ধরো বদলানো m: ArgMatches = cmd.get_matches();
+  ধরো বদলানো who: নিজলেখা = নিজলেখা_নতুন();
+  ধরো s0: সংখ্যা = নিজলেখা_শুরু(&বদলানো who);
+  ধরো got: বুল = m.একটা_নাও("name", &বদলানো who);
+  ধরো times: সংখ্যা = m.get_one_i64("count", ১);
+  যদি m.get_flag("debug") {
+    ধরো d: সংখ্যা = ভুল_ছাপাও_লাইন("debug: on");
+  }
+  ধরো বদলানো i: সংখ্যা = ০;
+  যতক্ষণ i < times {
+    ধরো a: সংখ্যা = ছাপাও("Hello ");
+    ধরো b: সংখ্যা = নিজলেখা_ছাপাও(&who);
+    ধরো c: সংখ্যা = ছাপাও_লাইন("!");
+    i = i + ১;
+  }
+  ফেরত ০;
+}

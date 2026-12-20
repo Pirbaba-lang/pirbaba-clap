@@ -1,0 +1,22 @@
+byabohar std;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano cmd: Command = build_greet_command();
+  dhoro bodlano m: ArgMatches = cmd.get_matches();
+  dhoro bodlano who: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano who);
+  dhoro got: bul = greet_name(&m, &bodlano who);
+  dhoro times: songkhya = greet_count(&m);
+  jodi greet_debug(&m) {
+    dhoro d: songkhya = bhul_chhapao_line("debug: on");
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < times {
+    dhoro a: songkhya = chhapao("Hello ");
+    dhoro b: songkhya = nijlekha_chhapao(&who);
+    dhoro c: songkhya = chhapao_line("!");
+    i = i + 1;
+  }
+  ferot 0;
+}

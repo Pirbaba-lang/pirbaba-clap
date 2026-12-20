@@ -8,6 +8,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install zsh/fish/groff for completion + man checks
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh fish groff-base
       - name: Install latest released Pirbaba
         run: |
           curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
@@ -17,7 +19,7 @@ jobs:
           PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
           echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
           "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
-      - name: Build demo + subcommand + cases, run tests
+      - name: Build examples + cases, run tests
         run: |
           PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
           PIRBABA="$PIRBABA_BIN" PIRBABA_HOME="$PIRBABA_DEST" sh scripts/run_tests.sh

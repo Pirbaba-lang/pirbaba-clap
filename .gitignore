@@ -8,3 +8,7 @@ tests/cases/clap-cases
 *.ppm
 .pirbaba-prebuilt-objs
 .pirbaba-cache
+examples/demo_en/demo-en
+examples/demo_bn/demo-bn
+examples/generate/generate-demo
+examples/derive/derive-demo

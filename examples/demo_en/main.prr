@@ -1,0 +1,38 @@
+use std;
+use clap;
+// Full-English demo: same program as examples/demo (Banglish),
+// written entirely in English Pirbaba. String out-params use the
+// _string-suffixed variants (Pirbaba has no method overloads and
+// String / nijlekha are distinct structs — see docs/PARITY.md).
+fn main() -> i64 {
+  let mut cmd: Command = Command::new("demo")
+    .version("0.1.0")
+    .author("Pirbaba contributors")
+    .about("Simple program to greet a person");
+  let mut name: Arg = cmd.arg_new("name")
+    .short("n").long("name").value_name("NAME")
+    .help("Name of the person to greet").required(true);
+  let mut count: Arg = cmd.arg_new("count")
+    .short("c").long("count").value_name("COUNT")
+    .help("Number of times to greet").default_value("1")
+    .value_parser_ranged_i64(1, 10);
+  let mut debug: Arg = cmd.arg_new("debug")
+    .short("d").long("debug").action_set_true()
+    .help("Turn debugging information on");
+  let mut m: ArgMatches = cmd.get_matches();
+  let mut who: String = string_new();
+  let s0: i64 = string_init(&mut who);
+  let got: bool = m.get_one_string("name", &mut who);
+  let times: i64 = m.get_one_i64("count", 1);
+  if m.get_flag("debug") {
+    let d: i64 = eprintln("debug: on");
+  }
+  let mut i: i64 = 0;
+  while i < times {
+    let a: i64 = print("Hello ");
+    let b: i64 = print_string(&who);
+    let c: i64 = println("!");
+    i = i + 1;
+  }
+  return 0;
+}

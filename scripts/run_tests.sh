@@ -1,5 +1,5 @@
 #!/bin/sh
-# pirbaba-clap Step 1 tests: build demo + subcommand + in-binary
+# pirbaba-clap Steps 1+2 tests: build demos + in-binary
 # cases, then assert stdout / stderr / exit codes.
 # Usage: PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
 #        sh scripts/run_tests.sh
@@ -18,7 +18,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/subcommand tests/cases; do
+for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive tests/cases; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -45,6 +45,10 @@ check() {
 
 DEMO=examples/demo/demo
 SUB=examples/subcommand/subcommand-demo
+DEMO_EN=examples/demo_en/demo-en
+DEMO_BN=examples/demo_bn/demo-bn
+GEN=examples/generate/generate-demo
+DERIVE=examples/derive/derive-demo
 
 check "in-binary cases"        0 "PASS " - tests/cases/clap-cases
 check "demo greet"             0 "Hello World!" - "$DEMO" -n World
@@ -74,6 +78,57 @@ check "sub unknown + tip"      2 - "a similar subcommand exists: 'status'" "$SUB
 check "sub add missing file"   2 - "the following required arguments were not provided:" "$SUB" add
 check "sub count combined"     0 "clean" - "$SUB" -vv status
 check "sub version"            0 "gitish 0.1.0" - "$SUB" --version
+
+# --- Step 2 shell assertions ---
+check "demo_en greet"          0 "Hello World!" - "$DEMO_EN" -n World -c 2
+check "demo_en help"           0 "Usage: demo [OPTIONS] --name <NAME>" - "$DEMO_EN" --help
+check "demo_en ranged error"   2 - "42 is not in 1..=10" "$DEMO_EN" -n World -c 42
+check "demo_bn greet"          0 "Hello Rahim!" - "$DEMO_BN" -n Rahim
+check "generate bash"          0 "complete -F _demo demo" - "$GEN" --generate bash
+check "generate bash values"   0 "compgen -W \"red green blue" - "$GEN" --generate bash
+check "generate zsh"           0 "#compdef demo" - "$GEN" --generate zsh
+check "generate zsh sub"       0 "'add:Add a file'" - "$GEN" --generate zsh
+check "generate fish"          0 "__fish_use_subcommand" - "$GEN" --generate fish
+check "generate elvish"        0 "edit:completion:arg-completer[demo]" - "$GEN" --generate elvish
+check "generate powershell"    0 "Register-ArgumentCompleter -CommandName 'demo'" - "$GEN" --generate powershell
+check "generate man TH"        0 ".TH demo 1" - "$GEN" --generate man
+check "generate man sub ref"   0 'demo\-add(1)' - "$GEN" --generate man
+check "generate bad shell"     2 - "[possible values: bash, zsh, fish, elvish, powershell, man]" "$GEN" --generate tcsh
+check "derive greet"           0 "Hello World!" - "$DERIVE" -n World -c 2
+check "derive help"            0 "Usage: greet [OPTIONS] --name <NAME> [COMMAND]" - "$DERIVE" --help
+check "derive ranged error"    2 - "42 is not in 1..=10" "$DERIVE" -n World -c 42
+
+# derive generator output is byte-identical to the checked-in file
+if python3 tools/pirbaba-clap-derive.py examples/derive/schema.toml "$TMP/generated.prr" >/dev/null \
+   && cmp -s "$TMP/generated.prr" examples/derive/generated.prr; then
+  pass=$((pass+1)); echo "ok derive codegen drift"
+else fail=$((fail+1)); echo "FAIL derive codegen drift"; fi
+
+# shell syntax checks where the shell exists (honest skip otherwise)
+"$GEN" --generate bash > "$TMP/demo.bash"
+if bash -n "$TMP/demo.bash"; then pass=$((pass+1)); echo "ok bash -n completion"
+else fail=$((fail+1)); echo "FAIL bash -n completion"; fi
+"$GEN" --generate zsh > "$TMP/_demo"
+if command -v zsh >/dev/null 2>&1; then
+  if zsh -n "$TMP/_demo"; then pass=$((pass+1)); echo "ok zsh -n completion"
+  else fail=$((fail+1)); echo "FAIL zsh -n completion"; fi
+else echo "skip zsh -n (zsh not installed)"; fi
+"$GEN" --generate fish > "$TMP/demo.fish"
+if command -v fish >/dev/null 2>&1; then
+  if fish --no-execute "$TMP/demo.fish"; then pass=$((pass+1)); echo "ok fish --no-execute completion"
+  else fail=$((fail+1)); echo "FAIL fish --no-execute completion"; fi
+else echo "skip fish --no-execute (fish not installed)"; fi
+
+# man page roff validation where groff exists
+"$GEN" --generate man > "$TMP/demo.1"
+if command -v groff >/dev/null 2>&1; then
+  # --error-exit is not in older groff; warnings go to stderr, so
+  # require both exit 0 and an empty warning stream.
+  if groff -man -Tascii -ww "$TMP/demo.1" >/dev/null 2>"$TMP/groff.err" && [ ! -s "$TMP/groff.err" ]; then
+    pass=$((pass+1)); echo "ok groff man page"
+  else fail=$((fail+1)); echo "FAIL groff man page"; cat "$TMP/groff.err"; fi
+else echo "skip groff man check (groff not installed)"; fi
+
 
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]

@@ -1,0 +1,74 @@
+use std;
+use clap;
+// Completions + man page generation demo (clap_complete /
+// clap_mangen equivalents): --generate bash|zsh|fish|elvish|
+// powershell|man prints the generated file to stdout.
+fn build_cmd() -> Command {
+  let mut cmd: Command = Command::new("demo")
+    .version("1.0")
+    .author("Pirbaba contributors")
+    .about("Simple program to greet a person")
+    .long_about("Simple program to greet a person, with shell completions and a man page.");
+  let mut name: Arg = cmd.arg_new("name")
+    .short("n").long("name").value_name("NAME")
+    .help("Name of the person to greet");
+  let mut color: Arg = cmd.arg_new("color")
+    .long("color").value_name("COLOR").help("Greeting colour")
+    .possible_value("red").possible_value("green").possible_value("blue")
+    .default_value("red");
+  let mut debug: Arg = cmd.arg_new("debug")
+    .short("d").long("debug").action_set_true()
+    .help("Turn debugging information on");
+  let mut generate: Arg = cmd.arg_new("generate")
+    .long("generate").value_name("SHELL")
+    .help("Generate shell completions or a man page and exit")
+    .possible_value("bash").possible_value("zsh").possible_value("fish")
+    .possible_value("elvish").possible_value("powershell")
+    .possible_value("man");
+  let mut add: Command = cmd.subcommand_new("add").about("Add a file");
+  let mut force: Arg = add.arg_new("force")
+    .long("force").action_set_true().help("Force the add");
+  let mut file: Arg = add.arg_new("file").help("File to add");
+  let mut status: Command = cmd.subcommand_new("status").about("Show status");
+  return cmd;
+}
+fn main() -> i64 {
+  let mut cmd: Command = build_cmd();
+  let mut m: ArgMatches = cmd.get_matches();
+  let mut shell: String = string_new();
+  let s0: i64 = string_init(&mut shell);
+  if m.get_one_string("generate", &mut shell) {
+    let mut out: String = string_new();
+    let s1: i64 = string_init(&mut out);
+    if string_eq_str(&shell, "man") {
+      let mut man: Man = Man::new(&cmd);
+      let n: i64 = man.render_string(&mut out);
+      let p: i64 = print_string(&out);
+      return 0;
+    }
+    let mut shell_name: String = string_new();
+    let s2: i64 = string_init(&mut shell_name);
+    let got: bool = m.get_one_string("generate", &mut shell_name);
+    // shell id from name via the library helper on a str view:
+    // (names are short; compare directly)
+    let mut id: i64 = 0 - 1;
+    if string_eq_str(&shell_name, "bash") { id = CLAP_SHELL_BASH; }
+    if string_eq_str(&shell_name, "zsh") { id = CLAP_SHELL_ZSH; }
+    if string_eq_str(&shell_name, "fish") { id = CLAP_SHELL_FISH; }
+    if string_eq_str(&shell_name, "elvish") { id = CLAP_SHELL_ELVISH; }
+    if string_eq_str(&shell_name, "powershell") { id = CLAP_SHELL_POWERSHELL; }
+    let n: i64 = clap_generate_string(id, &cmd, "demo", &mut out);
+    let p: i64 = print_string(&out);
+    return 0;
+  }
+  let mut who: String = string_new();
+  let s3: i64 = string_init(&mut who);
+  if m.get_one_string("name", &mut who) {
+    let a: i64 = print("Hello ");
+    let b: i64 = print_string(&who);
+    let c: i64 = println("!");
+    return 0;
+  }
+  let h: i64 = cmd.print_help();
+  return 0;
+}

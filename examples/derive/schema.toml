@@ -1,0 +1,42 @@
+# Derive-prototype schema: the declarative source of truth.
+# tools/pirbaba-clap-derive.py turns this into builder code.
+name = "greet"
+version = "1.0"
+about = "Greet a person"
+
+[[arg]]
+id = "name"
+short = "n"
+long = "name"
+value_name = "NAME"
+help = "Name of the person to greet"
+required = true
+type = "string"
+
+[[arg]]
+id = "count"
+short = "c"
+long = "count"
+value_name = "COUNT"
+help = "Number of times to greet"
+default = "1"
+type = "i64"
+min = 1
+max = 10
+
+[[arg]]
+id = "debug"
+short = "d"
+long = "debug"
+help = "Turn debugging information on"
+type = "bool"
+
+[[subcommand]]
+name = "add"
+about = "Add a file"
+
+[[subcommand.arg]]
+id = "file"
+help = "File to add"
+required = true
+type = "string"

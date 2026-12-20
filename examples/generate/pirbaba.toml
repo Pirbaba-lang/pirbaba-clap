@@ -1,0 +1,8 @@
+[package]
+name = "generate"
+version = "0.1.0"
+entry = "main.prr"
+output = "generate-demo"
+
+[dependencies]
+clap = { path = "../.." }

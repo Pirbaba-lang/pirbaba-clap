@@ -1,0 +1,8 @@
+[package]
+name = "demo-en"
+version = "0.1.0"
+entry = "main.prr"
+output = "demo-en"
+
+[dependencies]
+clap = { path = "../.." }
