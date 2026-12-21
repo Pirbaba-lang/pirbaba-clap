@@ -441,3 +441,46 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
 - Severity: low (helpers return values instead).
 - Workaround: return-value helpers.
 - Agents: 3 triage; may share root cause with CL23 place rules.
+
+## CL28 — Macro system: no repetition, no literal-token arguments
+
+- Repro (released 0.11.0, both measured Step 4):
+  `macro_rules! sum { ($($x:expr),*) => { 0 } }` with
+  `sum!(1,2,3)` — "macro error: unknown macro, wrong argument
+  count, bad definition or expansion too deep". And a clap-style
+  literal-token call `arg!(--name)` expands to `--name` in
+  expression position — "unknown name" at the call site.
+- Expected: repetition fragments (`$($x),*`) and/or token-tree
+  arguments, so a library can offer clap's
+  `arg!(-n --name <NAME> "help")` spelling; at minimum a
+  diagnostic naming which macro feature is unsupported instead
+  of the generic macro error.
+- Actual: textual macros work for fixed-arity expression
+  arguments (multi-arm, exported across `use`, Banglish
+  `makro` all measured working Step 4), and pirbaba-clap ships
+  `command!`/`arg!` in that form; variadic/repetition and
+  literal-token forms are not expressible.
+- Severity: low-medium (blocks exact clap macro spelling and
+  any variadic builder macro; fixed-arity workaround exists).
+- Workaround: fixed-arity arms up to the needed count, string
+  expressions instead of literal flag tokens.
+- Agents: 5–10 (macro repetition/token-tree grammar + expansion),
+  after 3-agent triage of the macro expander.
+
+## CL29 — `prokar` is a reserved word; natural Banglish names collide
+
+- Repro (released 0.11.0, measured Step 4):
+  `impl S { fn prokar(&self) -> i64 { return 1; } }` —
+  "reserved word: 'prokar' is a keyword/builtin and cannot be
+  used as a name; rename it" (trilingual diagnostic, good).
+- Expected: contextual keywords (same family as CL11 `arg`/
+  `jukti`), or a published reserved-word list library authors
+  can check before naming a public API.
+- Actual: `prokar` (প্রকার, "type/kind" — the natural Banglish
+  name for a ValueEnum variant method) cannot be a method name;
+  renamed to `dhoron` in pirbaba-clap. Same class as CL11.
+- Severity: low (rename works; cost is API naming churn and
+  1:1:1 asymmetry when the natural word is taken).
+- Workaround: synonym names (`dhoron`, `maner_prokar`).
+- Agents: shared with CL11 (contextual names); 1–3 for a
+  published reserved list.

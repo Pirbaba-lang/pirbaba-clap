@@ -1,6 +1,7 @@
 # Derive design — pirbaba-clap
 
-Status: Step 3 — Pirbaba codegen tool + typed-struct form.
+Status: Step 4 — Pirbaba codegen tool + typed-struct form
+with chunked structs past the 8-field cap.
 Upstream reference: clap 4.6.10 `clap_derive`
 (`#[derive(Parser)]`, `#[derive(Args)]`, `#[derive(Subcommand)]`,
 `#[derive(ValueEnum)]`). No upstream source was copied; this is a
@@ -69,16 +70,31 @@ for its own CLI, built and drift-checked in CI; Python removed):
   checked-in file (drift check), then builds and runs the demo,
   including the ranged-i64 error path.
 
+Step 4 B shipped chunked structs: when flattened fields plus
+`subcommand` exceed the compiler's 8-field struct cap (CL26),
+fields are cut into sibling chunks of 8
+(`<Name>ArgsChunk<K>`, root fields `chunk<K>` + `subcommand`,
+at most 7 chunks = 56 flattened fields; beyond that the tool
+errors clearly). Every schema, flat or chunked, gets
+flattening accessors `<prefix>_args_<field>` getters and
+`<prefix>_args_set_<field>` setters (deep-copying strings and
+append vectors, CL25), so crossing the 8-field boundary does
+not change caller code; `examples/derive/main.prr` consumes
+the accessors. Reserved/colliding field names (`chunk0..6`,
+`subcommand`, `*_present`, generated helper names) are schema
+errors. CI covers drift, a 14-field chunked schema
+build+run, a subcommand straddling a chunk boundary, and the
+57-field/reserved-name error paths.
+
 Limits, honestly: the schema is a second source of truth beside
 the program. The generated struct is `nijlekha`-canonical (no
 `String` twin, CL1/CL12; `_string` getters remain), subcommand
 fields are flattened (`add_present`, `add_file`) because
 borrowing an owned field of a nested struct is rejected (CL23),
 `try_parse` fills `&mut out` because `folafol<StructWithOwned
-Fields, E>` is rejected (CL22), and the struct is capped at
-8 fields by the compiler (CL26) — the tool errors clearly past
-that instead of emitting uncompilable code. Chunked structs
-with accessors are a Step 4 candidate.
+Fields, E>` is rejected (CL22), and chunking is a workaround
+for CL26, not a fix — if a Pirbaba release lifts the cap, the
+direct form can return behind the same accessors.
 
 ### 3. Declarative DSL compiled by a build step
 

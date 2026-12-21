@@ -84,11 +84,11 @@ check "demo_en greet"          0 "Hello World!" - "$DEMO_EN" -n World -c 2
 check "demo_en help"           0 "Usage: demo [OPTIONS] --name <NAME>" - "$DEMO_EN" --help
 check "demo_en ranged error"   2 - "42 is not in 1..=10" "$DEMO_EN" -n World -c 42
 check "demo_bn greet"          0 "Hello Rahim!" - "$DEMO_BN" -n Rahim
-check "generate bash"          0 "complete -o nosort -o bashdefault -o default -F _demo demo" - "$GEN" --generate bash
+check "generate bash"          0 "complete -F _demo -o nosort -o bashdefault -o default demo" - "$GEN" --generate bash
 check "generate bash values"   0 "compgen -W \"red green blue" - "$GEN" --generate bash
 check "generate zsh"           0 "#compdef demo" - "$GEN" --generate zsh
 check "generate zsh sub"       0 "'add:Add a file'" - "$GEN" --generate zsh
-check "generate fish"          0 "__fish_use_subcommand" - "$GEN" --generate fish
+check "generate fish"          0 "__fish_demo_needs_command" - "$GEN" --generate fish
 check "generate elvish"        0 "edit:completion:arg-completer[demo]" - "$GEN" --generate elvish
 check "generate powershell"    0 "Register-ArgumentCompleter -Native -CommandName 'demo'" - "$GEN" --generate powershell
 check "generate man TH"        0 ".TH demo 1" - "$GEN" --generate man
@@ -191,6 +191,122 @@ PYEOF2
     check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
   else fail=$((fail+1)); echo "FAIL derive wide schema builds"; fi
 fi
+
+
+
+# --- Step 4 B: derive chunked structs (>8 fields) ---
+python3 - "$TMP" <<'PYEOF3'
+import sys
+d=sys.argv[1]
+lines=['name = "big"','version = "1.0"','about = "Big schema"']
+for i in range(1,11):
+    lines += ['[[arg]]',f'id = "f{i}"',f'long = "f{i}"','type = "string"',f'default = "v{i}"']
+lines += ['[[arg]]','id = "num"','long = "num"','type = "i64"','default = "7"',
+          '[[arg]]','id = "tag"','long = "tag"','action = "append"','type = "string"',
+          '[[subcommand]]','name = "run"','about = "Run it"',
+          '[[subcommand.arg]]','id = "file"','required = true','type = "string"']
+open(d+'/big.toml','w').write("\n".join(lines)+"\n")
+# 57 flattened fields: over the 56 chunked capacity
+lines=['name = "huge"']
+for i in range(1,58):
+    lines += ['[[arg]]',f'id = "f{i}"',f'long = "f{i}"','type = "i64"','default = "1"']
+open(d+'/huge.toml','w').write("\n".join(lines)+"\n")
+PYEOF3
+mkdir -p "$TMP/bigpkg"
+if "$DERIVE_TOOL" "$TMP/big.toml" -o "$TMP/bigpkg/generated.prr" >/dev/null 2>&1 \
+   && grep -q "BigArgsChunk0" "$TMP/bigpkg/generated.prr" \
+   && grep -q "BigArgsChunk1" "$TMP/bigpkg/generated.prr"; then
+  pass=$((pass+1)); echo "ok derive chunked schema generates (2 chunks)"
+else fail=$((fail+1)); echo "FAIL derive chunked schema generates"; fi
+cat > "$TMP/bigpkg/pirbaba.toml" <<EOF2
+[package]
+name = "bigpkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "bigpkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/bigpkg/main.prr" <<'EOF2'
+byabohar std;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: BigArgs = big_parse();
+  dhoro bodlano f10: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano f10);
+  dhoro g: bul = big_args_f10(&args, &bodlano f10);
+  dhoro a: songkhya = nijlekha_chhapao_line(&f10);
+  dhoro b: songkhya = songkhya_chhapao_line(big_args_num(&args));
+  dhoro bodlano tags: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro ts: songkhya = vektor_shuru(&bodlano tags);
+  dhoro n: songkhya = big_args_tag(&args, &bodlano tags);
+  dhoro c: songkhya = songkhya_chhapao_line(n);
+  jodi big_args_run_present(&args) {
+    dhoro bodlano file: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano file);
+    dhoro gf: bul = big_args_run_file(&args, &bodlano file);
+    dhoro d: songkhya = chhapao("run ");
+    dhoro e: songkhya = nijlekha_chhapao_line(&file);
+  }
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/bigpkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive chunked builds"
+  check "derive chunked accessors" 0 "hello" - "$TMP/bigpkg/bigpkg" --f10 hello --num 42 --tag a --tag b
+  check "derive chunked subcommand straddle" 0 "run data.txt" - "$TMP/bigpkg/bigpkg" run data.txt
+else fail=$((fail+1)); echo "FAIL derive chunked builds"; fi
+check "derive 57 fields errors" 1 - "exceeds 56-field chunked capacity" "$DERIVE_TOOL" "$TMP/huge.toml" -o "$TMP/huge.prr"
+printf 'name = "x"\n[[arg]]\nid = "chunk0"\nlong = "chunk0"\n' > "$TMP/reserved.toml"
+check "derive reserved chunk0 errors" 1 - "reserved" "$DERIVE_TOOL" "$TMP/reserved.toml" -o "$TMP/reserved.prr"
+
+# --- Step 4 shell assertions: OsString / InvalidUtf8 ---
+BADUTF8=$(printf '\377\376a')
+check "invalid utf8 string arg" 2 - "error: invalid UTF-8 was detected in one or more arguments" "$DEMO_EN" --name "$BADUTF8"
+mkdir -p "$TMP/ospkg"
+cat > "$TMP/ospkg/pirbaba.toml" <<EOF2
+[package]
+name = "ospkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "ospkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/ospkg/main.prr" <<'EOF2'
+use std;
+use clap;
+fn main() -> i64 {
+  let mut cmd: Command = command!("osdemo", "1.0");
+  let mut a1: Arg = cmd.arg_new("name").long("name").value_parser_os_string();
+  let mut a2: Arg = cmd.arg_new("vals").long("vals").action_append().value_parser_path_buf();
+  let mut m: ArgMatches = cmd.get_matches();
+  let mut os: OsString = OsString::new();
+  let g: bool = m.get_one_os("name", &mut os);
+  let a: i64 = print("len=");
+  let b: i64 = println_i64(os.len());
+  let mut i: i64 = 0;
+  while i < os.len() {
+    let c: i64 = print("byte=");
+    let d: i64 = println_i64(os.byte_at(i));
+    i = i + 1;
+  }
+  if os.is_valid_utf8() { let e: i64 = println("valid"); } else { let e: i64 = println("invalid"); }
+  let mut os2: OsString = OsString::new();
+  if m.get_many_os_at("vals", 1, &mut os2) {
+    let f: i64 = print("vals1len=");
+    let h: i64 = println_i64(os2.len());
+  }
+  return 0;
+}
+EOF2
+if (cd "$TMP/ospkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok os_string pkg builds (macro command!)"
+  check "os_string invalid bytes preserved" 0 "byte=255" - "$TMP/ospkg/ospkg" --name "$BADUTF8" --vals ok --vals "$BADUTF8"
+  check "os_string invalid flagged" 0 "invalid" - "$TMP/ospkg/ospkg" --name "$BADUTF8"
+  check "os_string many_os_at" 0 "vals1len=3" - "$TMP/ospkg/ospkg" --name x --vals ok --vals "$BADUTF8"
+else fail=$((fail+1)); echo "FAIL os_string pkg builds"; fi
 
 # shell syntax checks where the shell exists (honest skip otherwise)
 "$GEN" --generate bash > "$TMP/demo.bash"

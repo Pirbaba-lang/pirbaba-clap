@@ -161,3 +161,113 @@ kaj greet_parse() -> GreetArgs {
   dhoro f: bul = greet_from_matches(&m, &bodlano out);
   ferot out;
 }
+
+// Typed struct accessors: greet_args_<field> getters and
+// greet_args_set_<field> setters for every flattened field.
+// String/append accessors deep-copy (never shallow) and append
+// accessors replace the destination vector's contents; optional
+// string getters return the present flag, setters set it.
+
+kaj greet_args_name(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &args.name, 0, nijlekha_doirgho(&args.name));
+  ferot sotto;
+}
+
+kaj greet_args_set_name(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano args.name);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano args.name, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_count(args: &GreetArgs) -> songkhya {
+  ferot args.count;
+}
+
+kaj greet_args_set_count(args: &bodlano GreetArgs, v: songkhya) -> bul {
+  args.count = v;
+  ferot sotto;
+}
+
+kaj greet_args_debug(args: &GreetArgs) -> bul {
+  ferot args.debug;
+}
+
+kaj greet_args_set_debug(args: &bodlano GreetArgs, v: bul) -> bul {
+  args.debug = v;
+  ferot sotto;
+}
+
+kaj greet_args_quiet(args: &GreetArgs) -> bul {
+  ferot args.quiet;
+}
+
+kaj greet_args_set_quiet(args: &bodlano GreetArgs, v: bul) -> bul {
+  args.quiet = v;
+  ferot sotto;
+}
+
+kaj greet_args_tag(args: &GreetArgs, out: &bodlano vektor<nijlekha>) -> songkhya {
+  dhoro z: songkhya = vektor_shuru(out);
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano item: nijlekha = nijlekha_notun();
+  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
+  jotokkhon vektor_nao_dhar(&args.tag, i, &bodlano item) {
+    dhoro bodlano elem: nijlekha = nijlekha_notun();
+    dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);
+    dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));
+    dhoro p: songkhya = vektor_dhokao_dhar(out, &elem);
+    dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);
+    dhoro i0: songkhya = nijlekha_shuru(&bodlano item);
+    i = i + 1;
+  }
+  ferot vektor_doirgho(out);
+}
+
+kaj greet_args_set_tag(args: &bodlano GreetArgs, v: &vektor<nijlekha>) -> songkhya {
+  dhoro z: songkhya = vektor_shuru(&bodlano args.tag);
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano item: nijlekha = nijlekha_notun();
+  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
+  jotokkhon vektor_nao_dhar(v, i, &bodlano item) {
+    dhoro bodlano elem: nijlekha = nijlekha_notun();
+    dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);
+    dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));
+    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano args.tag, &elem);
+    dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);
+    dhoro i0: songkhya = nijlekha_shuru(&bodlano item);
+    i = i + 1;
+  }
+  ferot vektor_doirgho(&args.tag);
+}
+
+kaj greet_args_add_present(args: &GreetArgs) -> bul {
+  ferot args.add_present;
+}
+kaj greet_args_set_add_present(args: &bodlano GreetArgs, v: bul) -> bul {
+  args.add_present = v;
+  ferot sotto;
+}
+
+kaj greet_args_add_file(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &args.add_file, 0, nijlekha_doirgho(&args.add_file));
+  ferot sotto;
+}
+
+kaj greet_args_set_add_file(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano args.add_file);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano args.add_file, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_subcommand(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &args.subcommand, 0, nijlekha_doirgho(&args.subcommand));
+  ferot nijlekha_doirgho(out) > 0;
+}
+kaj greet_args_set_subcommand(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano args.subcommand);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano args.subcommand, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}

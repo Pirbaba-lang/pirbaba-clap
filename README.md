@@ -7,10 +7,10 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 3 (package 0.3.0) — exactness pass, derive
-growth (Pirbaba codegen tool + typed-struct form), remaining
-builder surface, Unicode display width, release hygiene, on
-top of Steps 1+2.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
+**Status: Step 4 (package 0.4.0) — completion/man
+byte-exactness on measured trees, derive chunked structs,
+exactness residue, OsString/ValueEnum/macros, sequence-width
+decision, release hygiene, on top of Steps 1+2+3.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
 DONE / PARTIAL / MISSING matrix and
 [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for the derive
 story.
@@ -113,7 +113,7 @@ then `pirbaba fetch && pirbaba build`. Examples:
 (`--generate bash|zsh|fish|elvish|powershell|man`), and
 [examples/derive](examples/derive/main.prr) (schema codegen).
 
-## What works (Steps 1+2+3, tested)
+## What works (Steps 1+2+3+4, tested)
 
 - **Builder core**: `Command`/`Arg`/`ArgMatches`, long/short
   flags, `--opt=value`, attached/combined shorts, positionals,
@@ -187,21 +187,33 @@ then `pirbaba fetch && pirbaba build`. Examples:
 - **Exactness**: exclusive/conflict wording and ordering,
   defaults never trigger/satisfy validation (env does), Jaro
   suggestions, ambiguous inference as unknown + similar tip,
-  bool/boolish/Rust parse-error wording, smart usage in
-  conflict/missing-required errors, completion structure and
-  escaping closer to clap_complete. Not byte-identical.
-Measured exactness (Step 3 harness, /tmp only, not committed):
-same command tree as examples/generate rendered by real clap
-4.6.10 (clap_builder/clap_complete/clap_mangen path deps) vs
-pirbaba-clap. Diff lines (diff `<`+`>` count): short help
-17 vs 17 lines, diff 4 (wrap point + trailing blank); long
-help 33 vs 17, diff 36 (upstream next-line long format not
-replicated); unknown-arg error identical (diff 0);
-missing-value error identical (diff 0); man 72 vs 70, diff 4;
-bash completion 164 vs 38, diff 188; zsh 132 vs 24, diff 148;
-fish 48 vs 9, diff 57; elvish 57 vs 16, diff 63; powershell
-69 vs 13, diff 74. Completions are structurally closer but
-far from byte-identical.
+  bool/boolish/Rust parse-error wording, smart usage
+  (conflict/missing-required/unknown-long), long-help
+  next-line format, deferred value-validation ordering
+  (unknown beats invalid value; invalid beats help/missing
+  value/conflict), args-conflicts-with-subcommands wording.
+- **Possible values / ValueEnum**: per-value
+  help/hide/alias/visible-alias + `ignore_case` with
+  canonical stored values; `ValueEnum` builder equivalent
+  with `get_value_enum` / `get_value_enum_index`.
+- **OsString**: `value_parser_os_string()` /
+  `value_parser_path_buf()`, `get_one_os` / `get_many_os_at`;
+  non-UTF8 argv bytes are preserved, and String-typed args
+  reject them with clap's `InvalidUtf8` error.
+- **Macros**: `command!("demo", "1.0", "About")` and
+  `arg!("name", "name", "The name")` textual macros.
+  Upstream's literal `arg!(-n --name <NAME>)` spelling is not
+  expressible in Pirbaba macros yet (CL28).
+Measured exactness (Step 4 harness, scratch only, not
+committed): real clap 4.6.10 vs pirbaba-clap on four command
+trees (generate demo, demo_en, gitish, nested+alias+help
+contexts), 13 outputs each (short/long help, four errors,
+version, man, bash/zsh/fish/elvish/powershell). Diff lines
+before Step 4: grand **2084** (bash 652, zsh 549, powershell
+307, elvish 271, fish 180, long help 88, short help 16,
+man 15, missing-required 6, rest 0). After Step 4: **grand
+0 — byte-identical on every measured tree/output pair**
+(not a universal snapshot-parity claim beyond those trees).
 - **Unicode width**: per-char display width modelled on
   unicode-width (wide/emoji=2, combining/ZWJ=0, Bangla spacing
   vowel signs=1) for help alignment/wrapping; বাংলা=3,
@@ -213,14 +225,18 @@ far from byte-identical.
 
 ## Limits (honest)
 
-Not byte-identical to clap: completion scripts and man pages
-are our rendering of the same information (nested/alias
-completion contexts and man synopsis details still differ);
-width is an approximation of unicode-width, not the full
-table, with no grapheme/sequence width. Missing: native
-derive (CL20), OsString values, macros, ValueEnum, `*_mut`
-entry variants. `.arg()` is still blocked — latest Pirbaba
-release is 0.11.0 (CL11), so `add_arg`/`arg_new` stay.
+Byte-identical to clap_complete/clap_mangen only on the
+measured harness trees above; man synopsis with
+override_usage/required groups/headings and per-section man
+rendering still differ beyond them. Width is per-char
+(clap parity), an approximation of unicode-width, not the
+full table; sequence/grapheme width was measured in Step 4
+and deliberately not modelled (see docs/PARITY.md table).
+Missing: native derive (CL20), `*_mut` entry variants,
+`default_value_os`, `value_parser!`. `.arg()` is still
+blocked — latest Pirbaba release is 0.11.0 (CL11), so
+`add_arg`/`arg_new` stay; re-pin checklist in
+[docs/REPIN_0_12.md](docs/REPIN_0_12.md).
 `possible_value` is a Pirbaba spelling — upstream clap 4.6
 spells it `value_parser(PossibleValuesParser::new([...]))`.
 Full matrix: [docs/PARITY.md](docs/PARITY.md).

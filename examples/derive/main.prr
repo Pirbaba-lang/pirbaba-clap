@@ -1,33 +1,44 @@
 byabohar std;
 byabohar clap;
 byabohar generated;
-// Typed struct form generated from schema.toml (Step 3 B).
+// Typed struct form generated from schema.toml (Step 3 B),
+// consumed through the generated accessors (Step 4 B): the
+// same greet_args_<field> getters work flat or chunked.
 kaj mul() -> songkhya {
   dhoro bodlano args: GreetArgs = greet_parse();
-  jodi args.add_present {
+  jodi greet_args_add_present(&args) {
+    dhoro bodlano file: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano file);
+    dhoro got: bul = greet_args_add_file(&args, &bodlano file);
     dhoro a: songkhya = chhapao("add ");
-    dhoro b: songkhya = nijlekha_chhapao(&args.add_file);
+    dhoro b: songkhya = nijlekha_chhapao(&file);
     dhoro d: songkhya = chhapao_line("");
     ferot 0;
   }
-  jodi args.debug {
+  jodi greet_args_debug(&args) {
     dhoro d: songkhya = bhul_chhapao_line("debug: on");
   }
+  dhoro bodlano name: nijlekha = nijlekha_notun();
+  dhoro ns: songkhya = nijlekha_shuru(&bodlano name);
+  dhoro got_name: bul = greet_args_name(&args, &bodlano name);
   dhoro bodlano i: songkhya = 0;
-  jotokkhon i < args.count {
+  jotokkhon i < greet_args_count(&args) {
     dhoro a: songkhya = chhapao("Hello ");
-    dhoro b: songkhya = nijlekha_chhapao(&args.name);
+    dhoro b: songkhya = nijlekha_chhapao(&name);
     dhoro e: songkhya = chhapao_line("!");
     i = i + 1;
   }
-  dhoro bodlano tag: nijlekha = nijlekha_notun();
-  dhoro ts: songkhya = nijlekha_shuru(&bodlano tag);
+  dhoro bodlano tag: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro tag_s: songkhya = vektor_shuru(&bodlano tag);
+  dhoro n_tag: songkhya = greet_args_tag(&args, &bodlano tag);
+  dhoro bodlano item: nijlekha = nijlekha_notun();
+  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
   dhoro bodlano ti: songkhya = 0;
-  jotokkhon vektor_nao_dhar(&args.tag, ti, &bodlano tag) {
+  jotokkhon vektor_nao_dhar(&tag, ti, &bodlano item) {
     dhoro a: songkhya = chhapao("tag: ");
-    dhoro b: songkhya = nijlekha_chhapao(&tag);
+    dhoro b: songkhya = nijlekha_chhapao(&item);
     dhoro c: songkhya = chhapao_line("");
-    dhoro r: songkhya = nijlekha_shuru(&bodlano tag);
+    dhoro r: songkhya = nijlekha_shuru(&bodlano item);
     ti = ti + 1;
   }
   ferot 0;

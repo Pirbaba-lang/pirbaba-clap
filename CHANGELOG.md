@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.4.0 — Step 4 (2026-12-21)
+
+All six Step 4 directions, on released Pirbaba 0.11.0
+(0.12 not released at ship — re-pin checklist in
+`docs/REPIN_0_12.md`; `.arg()` still blocked by CL11):
+
+- **A Completion/man byte-exactness**: completion generators
+  rewritten to upstream clap_complete templates (nested
+  subcommands, visible aliases, help-subcommand contexts and
+  leaves, possible-value help/hide/visible aliases, full
+  value-hint table measured against a clap_complete probe);
+  man possible-values block, long-help summary wording,
+  synopsis trailing-space rule. Diff harness (real clap
+  4.6.10 vs pirbaba-clap, four trees gen/demo/gitish/nested,
+  13 outputs each): grand diff **2084 → 0**, byte-identical
+  on every measured tree/output pair (bash 652→0, zsh 549→0,
+  powershell 307→0, elvish 271→0, fish 180→0, long help
+  88→0, short help 16→0, man 15→0, missing-required 6→0).
+  Not a universal snapshot-parity claim beyond measured trees.
+- **B Derive chunked structs**: generated struct past the
+  8-field cap (CL26) via sibling chunks of 8
+  (`<Name>ArgsChunk<K>`, root `chunk<K>` + `subcommand`, up to
+  56 flattened fields; 57+ is a clear error), flattening
+  accessors `<prefix>_args_<field>` /
+  `<prefix>_args_set_<field>` for every schema (flat or
+  chunked, so crossing 8 fields does not break callers),
+  reserved/collision field-name validation. CI tests: drift,
+  14-field chunked schema build+run, subcommand straddling a
+  chunk boundary, 57-field and reserved-name errors.
+- **C Exactness residue**: long-help next-line format,
+  possible-value help/hide in short/long help, man,
+  completions and error lists; default value_name is the arg
+  id verbatim; count `...` left column; visible alias help
+  forms; deferred value-validation ordering (unknown argument
+  beats invalid value; invalid value beats help/version/
+  missing-value/conflict/missing-required; env invalid beats
+  conflict, CLI overrides env; defaults never trigger);
+  args-conflicts-with-subcommands upstream wording/two-line
+  usage; unknown-long smart usage.
+- **D OsString/macros/ValueEnum**: `value_parser_os_string()`
+  / `value_parser_path_buf()`, `get_one_os` /
+  `get_many_os_at`, `OsString` byte API; non-UTF8 argv bytes
+  preserved (shell-tested), String args reject invalid UTF-8
+  with upstream `InvalidUtf8` error. `ValueEnum` builder
+  equivalent (variants/help/hide/aliases/ignore_case,
+  canonical stored value, `get_value_enum[_index]`).
+  Textual macros `command!("name","ver","about")` /
+  `arg!("id","long","help")`; upstream literal-token
+  `arg!(-n --name)` not expressible (CL28).
+  `render_long_version`/`print_long_version`/`print_version`.
+- **E Sequence-aware width**: measured per-char (ours = clap)
+  vs wcwidth sequence width on Bangla conjuncts and ZWJ
+  emoji; decided document-only, per-char parity stays
+  (table in `docs/PARITY.md`).
+- **F Release hygiene**: package 0.4.0, README/PARITY/
+  DERIVE_DESIGN current, fresh-directory consume check.
+- New Pirbaba problems: CL28 (macro repetition/literal-token
+  arguments), CL29 (`prokar` reserved word).
+
 ## 0.3.0 — Step 3 (2026-12-21)
 
 All five Step 3 directions:
