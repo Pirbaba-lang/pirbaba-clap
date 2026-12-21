@@ -18,7 +18,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive tests/cases tools/derive; do
+for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env tests/cases tools/derive; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -48,9 +48,13 @@ SUB=examples/subcommand/subcommand-demo
 DEMO_EN=examples/demo_en/demo-en
 DEMO_BN=examples/demo_bn/demo-bn
 GEN=examples/generate/generate-demo
+OSENV=examples/os_env/os-env-demo
 DERIVE=examples/derive/derive-demo
 
 check "in-binary cases"        0 "PASS " - tests/cases/clap-cases
+# Step 5 C: env invalid UTF-8 (OsString keeps bytes, String errors)
+check "env os invalid utf8"    0 "path-len 5" - env "OS_PATH=$(printf '\377\376abc')" "$OSENV"
+check "env string invalid utf8" 2 - "invalid UTF-8 was detected" env "OS_NAME=$(printf '\377\376')" "$OSENV"
 check "demo greet"             0 "Hello World!" - "$DEMO" -n World
 check "demo count"             0 "Hello World!" - "$DEMO" --name World --count 2
 check "demo eq form"           0 "Hello Eq!" - "$DEMO" --name=Eq
@@ -97,6 +101,11 @@ check "generate bad shell"     2 - "[possible values: bash, zsh, fish, elvish, p
 check "derive greet"           0 "Hello World!" - "$DERIVE" -n World -c 2
 check "derive help"            0 "Usage: greet [OPTIONS] --name <NAME> [COMMAND]" - "$DERIVE" --help
 check "derive ranged error"    2 - "42 is not in 1..=10" "$DERIVE" -n World -c 42
+check "derive value_enum default" 0 "mode: normal" - "$DERIVE" -n World
+check "derive value_enum ignore_case" 0 "mode: loud" - "$DERIVE" -n World --mode LOUD
+check "derive value_enum invalid" 2 - "possible values: normal, loud" "$DERIVE" -n World --mode bogus
+check "derive os default"      0 "output: greet.txt" - "$DERIVE" -n World
+check "derive string twin"     0 "en name: World" - "$DERIVE" -n World
 
 # derive generator (Pirbaba tool) output is byte-identical
 DERIVE_TOOL=tools/derive/pirbaba-clap-derive
@@ -105,11 +114,17 @@ if "$DERIVE_TOOL" examples/derive/schema.toml -o "$TMP/generated.prr" >/dev/null
   pass=$((pass+1)); echo "ok derive codegen drift (pirbaba tool)"
 else fail=$((fail+1)); echo "FAIL derive codegen drift"; fi
 
-# --- Step 3 shell assertions ---
-check "dynamic COMPLETE=bash"  0 "_PIRBABA_CLAP_COMPLETE=1" - env COMPLETE=bash "$GEN"
-check "dynamic sub candidates" 0 "status" - env _PIRBABA_CLAP_COMPLETE=1 "$GEN" st
-check "dynamic flag candidates" 0 "--color" - env _PIRBABA_CLAP_COMPLETE=1 "$GEN" --co
-check "dynamic value candidates" 0 "red" - env _PIRBABA_CLAP_COMPLETE=1 "$GEN" --color r
+# --- Step 5 A dynamic completion (upstream unstable-dynamic) ---
+check "dynamic COMPLETE=bash registration" 0 "_clap_complete_demo" - env COMPLETE=bash "$GEN"
+check "dynamic COMPLETE=fish registration" 0 "complete --keep-order --exclusive --command demo" - env COMPLETE=fish "$GEN"
+check "dynamic fish sub candidates" 0 "status" - env COMPLETE=fish "$GEN" -- demo st
+check "dynamic fish flag candidates" 0 "--color" - env COMPLETE=fish "$GEN" -- demo --co
+check "dynamic fish value candidates" 0 "red" - env COMPLETE=fish "$GEN" -- demo --color r
+check "dynamic bash callback" 0 "status" - env COMPLETE=bash _CLAP_COMPLETE_INDEX=1 "$GEN" -- demo ""
+check "dynamic unknown shell" 2 - "error: unknown shell \`tcsh\`" env COMPLETE=tcsh "$GEN"
+check "dynamic COMPLETE=0 runs app" 0 "Hello World!" - env COMPLETE=0 "$GEN" --name World
+check "dynamic default completer absolute" 0 "COMPLETE=fish $PWD/$GEN --" - env COMPLETE=fish "$PWD/$GEN"
+check "dynamic old protocol retired" 2 - "unrecognized subcommand" env _PIRBABA_CLAP_COMPLETE=1 "$GEN" st
 check "derive tool help"       0 "Usage: pirbaba-clap-derive" - "$DERIVE_TOOL" --help
 printf 'name = "x"\n[[arg]]\nid = "a"\nbogus_key = "y"\n' > "$TMP/bad1.toml"
 check "derive unknown key"     1 - "unknown" "$DERIVE_TOOL" "$TMP/bad1.toml"
@@ -117,6 +132,16 @@ printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "nope"\n' > "$TMP/bad2.toml"
 check "derive unknown type"    1 - "unknown arg type" "$DERIVE_TOOL" "$TMP/bad2.toml"
 printf '[[arg]]\nid = "a"\n' > "$TMP/bad3.toml"
 check "derive missing name"    1 - "root name is required" "$DERIVE_TOOL" "$TMP/bad3.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "value_enum"\n' > "$TMP/bad4.toml"
+check "derive enum no variants" 1 - "requires variants" "$DERIVE_TOOL" "$TMP/bad4.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ndefault = "d"\ndefault_os = "e"\n' > "$TMP/bad5.toml"
+check "derive default+os"      1 - "both set" "$DERIVE_TOOL" "$TMP/bad5.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "i64"\nmin = 5\nmax = 2\n' > "$TMP/bad6.toml"
+check "derive min>max"         1 - "min is greater than max" "$DERIVE_TOOL" "$TMP/bad6.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\n[[arg]]\nid = "a"\n' > "$TMP/bad7.toml"
+check "derive dup id"          1 - "duplicate generated field" "$DERIVE_TOOL" "$TMP/bad7.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "string"\nignore_case = true\n' > "$TMP/bad8.toml"
+check "derive ignore_case orphan" 1 - "ignore_case requires" "$DERIVE_TOOL" "$TMP/bad8.toml"
 # wider schema: count/possible/bool_value/f64/set_false/env/alias
 cat > "$TMP/wide.toml" <<'EOF2'
 name = "wide"

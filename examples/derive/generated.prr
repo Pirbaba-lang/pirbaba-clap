@@ -39,6 +39,23 @@ kaj build_greet_command() -> Command {
   a4 = a4.long("tag");
   a4 = a4.value_name("TAG");
   a4 = a4.help("Tag to attach (repeatable)");
+  dhoro bodlano a5: Arg = cmd.arg_new("mode");
+  a5 = a5.long("mode");
+  a5 = a5.value_name("MODE");
+  a5 = a5.help("Greeting mode");
+  a5 = a5.default_value("normal");
+  dhoro bodlano a5_ve: ValueEnum = ValueEnum::notun("mode");
+  a5_ve = a5_ve.variant("normal");
+  a5_ve = a5_ve.variant("loud");
+  a5_ve = a5_ve.ignore_case(sotto);
+  a5 = a5.value_enum(&a5_ve);
+  dhoro bodlano a6: Arg = cmd.arg_new("out_file");
+  a6 = a6.long("output");
+  a6 = a6.value_name("FILE");
+  a6 = a6.help("Output file (OS string)");
+  dhoro bodlano a6_os: OsString = OsString::from_lekha("greet.txt");
+  a6 = a6.default_value_os(&a6_os);
+  a6 = a6.value_parser_os_string();
   dhoro bodlano g0: ArgGroup = cmd.group_new("output");
   g0 = g0.add_arg("debug");
   g0 = g0.add_arg("quiet");
@@ -75,6 +92,20 @@ kaj greet_tag(m: &ArgMatches, out: &bodlano vektor<nijlekha>) -> songkhya {
   ferot m.get_many("tag", out);
 }
 
+kaj greet_mode(m: &ArgMatches, out: &bodlano nijlekha) -> bul {
+  ferot m.get_one("mode", out);
+}
+kaj greet_mode_string(m: &ArgMatches, out: &bodlano String) -> bul {
+  ferot m.get_one_string("mode", out);
+}
+
+kaj greet_out_file(m: &ArgMatches, out: &bodlano nijlekha) -> bul {
+  ferot m.get_one("out_file", out);
+}
+kaj greet_out_file_string(m: &ArgMatches, out: &bodlano String) -> bul {
+  ferot m.get_one_string("out_file", out);
+}
+
 kaj greet_add_file(m: &ArgMatches, out: &bodlano nijlekha) -> bul {
   ferot m.get_one("file", out);
 }
@@ -82,52 +113,102 @@ kaj greet_add_file_string(m: &ArgMatches, out: &bodlano String) -> bul {
   ferot m.get_one_string("file", out);
 }
 
-// Typed struct form (derive equivalent). Subcommand fields are
-// flattened as <sub>_<field> with <sub>_present: Pirbaba cannot
-// borrow nested struct fields (problems doc), so no nested struct.
-kathamo GreetArgs {
+// Typed struct form (derive equivalent), chunked: flattened
+// fields (root args, then <sub>_present + <sub>_<field>) exceed
+// Pirbaba's 8-field struct cap, so they are cut into sibling
+// chunks of 8; the root holds chunk<K> fields + subcommand.
+// Use the greet_args_<field> accessors below instead of
+// touching chunk fields directly.
+kathamo GreetArgsChunk0 {
   name: nijlekha,
   count: songkhya,
   debug: bul,
   quiet: bul,
   tag: vektor<nijlekha>,
+  mode: nijlekha,
+  out_file: nijlekha,
   add_present: bul,
+}
+kathamo GreetArgsChunk1 {
   add_file: nijlekha,
+}
+kathamo GreetArgs {
+  chunk0: GreetArgsChunk0,
+  chunk1: GreetArgsChunk1,
   subcommand: nijlekha
 }
 
-kaj greet_args_new() -> GreetArgs {
+kaj greet_chunk0_new() -> GreetArgsChunk0 {
   dhoro bodlano f_name: nijlekha = nijlekha_notun();
   dhoro f_name_s: songkhya = nijlekha_shuru(&bodlano f_name);
   dhoro bodlano f_tag: vektor<nijlekha> = vektor_notun::<nijlekha>();
   dhoro f_tag_s: songkhya = vektor_shuru(&bodlano f_tag);
-  dhoro bodlano f_add_file: nijlekha = nijlekha_notun();
-  dhoro f_add_file_s: songkhya = nijlekha_shuru(&bodlano f_add_file);
-  dhoro bodlano subcommand: nijlekha = nijlekha_notun();
-  dhoro subcommand_s: songkhya = nijlekha_shuru(&bodlano subcommand);
-  ferot GreetArgs {
+  dhoro bodlano f_mode: nijlekha = nijlekha_notun();
+  dhoro f_mode_s: songkhya = nijlekha_shuru(&bodlano f_mode);
+  dhoro f_mode_d: bul = lekha_jog(&bodlano f_mode, "normal");
+  dhoro bodlano f_out_file: nijlekha = nijlekha_notun();
+  dhoro f_out_file_s: songkhya = nijlekha_shuru(&bodlano f_out_file);
+  dhoro f_out_file_d: bul = lekha_jog(&bodlano f_out_file, "greet.txt");
+  ferot GreetArgsChunk0 {
     name: f_name,
     count: 1,
     debug: mittha,
     quiet: mittha,
     tag: f_tag,
+    mode: f_mode,
+    out_file: f_out_file,
     add_present: mittha,
+  };
+}
+
+kaj greet_chunk1_new() -> GreetArgsChunk1 {
+  dhoro bodlano f_add_file: nijlekha = nijlekha_notun();
+  dhoro f_add_file_s: songkhya = nijlekha_shuru(&bodlano f_add_file);
+  ferot GreetArgsChunk1 {
     add_file: f_add_file,
+  };
+}
+
+kaj greet_args_new() -> GreetArgs {
+  dhoro bodlano c0: GreetArgsChunk0 = greet_chunk0_new();
+  dhoro bodlano c1: GreetArgsChunk1 = greet_chunk1_new();
+  dhoro bodlano subcommand: nijlekha = nijlekha_notun();
+  dhoro subcommand_s: songkhya = nijlekha_shuru(&bodlano subcommand);
+  ferot GreetArgs {
+    chunk0: c0,
+    chunk1: c1,
     subcommand: subcommand
   };
 }
 
-kaj greet_from_matches(m: &ArgMatches, out: &bodlano GreetArgs) -> bul {
+kaj greet_chunk0_fill_root(m: &ArgMatches, out: &bodlano GreetArgsChunk0) -> bul {
   dhoro got_name: bul = m.get_one("name", &bodlano out.name);
   out.count = m.get_one_i64("count", 1);
   out.debug = m.get_flag("debug");
   out.quiet = m.get_flag("quiet");
   dhoro n_tag: songkhya = m.get_many("tag", &bodlano out.tag);
+  dhoro got_mode: bul = m.get_one("mode", &bodlano out.mode);
+  dhoro got_out_file: bul = m.get_one("out_file", &bodlano out.out_file);
+  ferot sotto;
+}
+
+kaj greet_chunk0_fill_sub_add(m: &ArgMatches, out: &bodlano GreetArgsChunk0) -> bul {
+  out.add_present = sotto;
+  ferot sotto;
+}
+
+kaj greet_chunk1_fill_sub_add(m: &ArgMatches, out: &bodlano GreetArgsChunk1) -> bul {
+  dhoro got_add_file: bul = m.get_one("file", &bodlano out.add_file);
+  ferot sotto;
+}
+
+kaj greet_from_matches(m: &ArgMatches, out: &bodlano GreetArgs) -> bul {
+  dhoro f0: bul = greet_chunk0_fill_root(m, &bodlano out.chunk0);
   dhoro has_sub: bul = m.subcommand_name(&bodlano out.subcommand);
   jodi lekha_mil(&out.subcommand, "add") {
-    out.add_present = sotto;
     dhoro bodlano sm: ArgMatches = m.subcommand_matches();
-  dhoro got_add_file: bul = sm.get_one("file", &bodlano out.add_file);
+    dhoro s0: bul = greet_chunk0_fill_sub_add(&sm, &bodlano out.chunk0);
+    dhoro s1: bul = greet_chunk1_fill_sub_add(&sm, &bodlano out.chunk1);
   }
   ferot sotto;
 }
@@ -168,51 +249,83 @@ kaj greet_parse() -> GreetArgs {
 // accessors replace the destination vector's contents; optional
 // string getters return the present flag, setters set it.
 
-kaj greet_args_name(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+kaj greet_chunk0_get_name(c: &GreetArgsChunk0, out: &bodlano nijlekha) -> bul {
   dhoro z: songkhya = nijlekha_khali(out);
-  dhoro r: bul = nijlekha_jora_porishor(out, &args.name, 0, nijlekha_doirgho(&args.name));
+  dhoro r: bul = nijlekha_jora_porishor(out, &c.name, 0, nijlekha_doirgho(&c.name));
   ferot sotto;
 }
 
+kaj greet_chunk0_set_name(c: &bodlano GreetArgsChunk0, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano c.name);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.name, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_name(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_chunk0_get_name(&args.chunk0, out);
+}
+
 kaj greet_args_set_name(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
-  dhoro z: songkhya = nijlekha_khali(&bodlano args.name);
-  dhoro r: bul = nijlekha_jora_porishor(&bodlano args.name, v, 0, nijlekha_doirgho(v));
+  ferot greet_chunk0_set_name(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk0_get_count(c: &GreetArgsChunk0) -> songkhya {
+  ferot c.count;
+}
+
+kaj greet_chunk0_set_count(c: &bodlano GreetArgsChunk0, v: songkhya) -> bul {
+  c.count = v;
   ferot sotto;
 }
 
 kaj greet_args_count(args: &GreetArgs) -> songkhya {
-  ferot args.count;
+  ferot greet_chunk0_get_count(&args.chunk0);
 }
 
 kaj greet_args_set_count(args: &bodlano GreetArgs, v: songkhya) -> bul {
-  args.count = v;
+  ferot greet_chunk0_set_count(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk0_get_debug(c: &GreetArgsChunk0) -> bul {
+  ferot c.debug;
+}
+
+kaj greet_chunk0_set_debug(c: &bodlano GreetArgsChunk0, v: bul) -> bul {
+  c.debug = v;
   ferot sotto;
 }
 
 kaj greet_args_debug(args: &GreetArgs) -> bul {
-  ferot args.debug;
+  ferot greet_chunk0_get_debug(&args.chunk0);
 }
 
 kaj greet_args_set_debug(args: &bodlano GreetArgs, v: bul) -> bul {
-  args.debug = v;
+  ferot greet_chunk0_set_debug(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk0_get_quiet(c: &GreetArgsChunk0) -> bul {
+  ferot c.quiet;
+}
+
+kaj greet_chunk0_set_quiet(c: &bodlano GreetArgsChunk0, v: bul) -> bul {
+  c.quiet = v;
   ferot sotto;
 }
 
 kaj greet_args_quiet(args: &GreetArgs) -> bul {
-  ferot args.quiet;
+  ferot greet_chunk0_get_quiet(&args.chunk0);
 }
 
 kaj greet_args_set_quiet(args: &bodlano GreetArgs, v: bul) -> bul {
-  args.quiet = v;
-  ferot sotto;
+  ferot greet_chunk0_set_quiet(&bodlano args.chunk0, v);
 }
 
-kaj greet_args_tag(args: &GreetArgs, out: &bodlano vektor<nijlekha>) -> songkhya {
+kaj greet_chunk0_get_tag(c: &GreetArgsChunk0, out: &bodlano vektor<nijlekha>) -> songkhya {
   dhoro z: songkhya = vektor_shuru(out);
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano item: nijlekha = nijlekha_notun();
   dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
-  jotokkhon vektor_nao_dhar(&args.tag, i, &bodlano item) {
+  jotokkhon vektor_nao_dhar(&c.tag, i, &bodlano item) {
     dhoro bodlano elem: nijlekha = nijlekha_notun();
     dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);
     dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));
@@ -224,8 +337,8 @@ kaj greet_args_tag(args: &GreetArgs, out: &bodlano vektor<nijlekha>) -> songkhya
   ferot vektor_doirgho(out);
 }
 
-kaj greet_args_set_tag(args: &bodlano GreetArgs, v: &vektor<nijlekha>) -> songkhya {
-  dhoro z: songkhya = vektor_shuru(&bodlano args.tag);
+kaj greet_chunk0_set_tag(c: &bodlano GreetArgsChunk0, v: &vektor<nijlekha>) -> songkhya {
+  dhoro z: songkhya = vektor_shuru(&bodlano c.tag);
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano item: nijlekha = nijlekha_notun();
   dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
@@ -233,32 +346,95 @@ kaj greet_args_set_tag(args: &bodlano GreetArgs, v: &vektor<nijlekha>) -> songkh
     dhoro bodlano elem: nijlekha = nijlekha_notun();
     dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);
     dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));
-    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano args.tag, &elem);
+    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano c.tag, &elem);
     dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);
     dhoro i0: songkhya = nijlekha_shuru(&bodlano item);
     i = i + 1;
   }
-  ferot vektor_doirgho(&args.tag);
+  ferot vektor_doirgho(&c.tag);
+}
+
+kaj greet_args_tag(args: &GreetArgs, out: &bodlano vektor<nijlekha>) -> songkhya {
+  ferot greet_chunk0_get_tag(&args.chunk0, out);
+}
+
+kaj greet_args_set_tag(args: &bodlano GreetArgs, v: &vektor<nijlekha>) -> songkhya {
+  ferot greet_chunk0_set_tag(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk0_get_mode(c: &GreetArgsChunk0, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &c.mode, 0, nijlekha_doirgho(&c.mode));
+  ferot sotto;
+}
+
+kaj greet_chunk0_set_mode(c: &bodlano GreetArgsChunk0, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano c.mode);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.mode, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_mode(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_chunk0_get_mode(&args.chunk0, out);
+}
+
+kaj greet_args_set_mode(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  ferot greet_chunk0_set_mode(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk0_get_out_file(c: &GreetArgsChunk0, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &c.out_file, 0, nijlekha_doirgho(&c.out_file));
+  ferot sotto;
+}
+
+kaj greet_chunk0_set_out_file(c: &bodlano GreetArgsChunk0, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano c.out_file);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.out_file, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_out_file(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_chunk0_get_out_file(&args.chunk0, out);
+}
+
+kaj greet_args_set_out_file(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  ferot greet_chunk0_set_out_file(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk0_get_add_present(c: &GreetArgsChunk0) -> bul {
+  ferot c.add_present;
+}
+kaj greet_chunk0_set_add_present(c: &bodlano GreetArgsChunk0, v: bul) -> bul {
+  c.add_present = v;
+  ferot sotto;
 }
 
 kaj greet_args_add_present(args: &GreetArgs) -> bul {
-  ferot args.add_present;
+  ferot greet_chunk0_get_add_present(&args.chunk0);
 }
 kaj greet_args_set_add_present(args: &bodlano GreetArgs, v: bul) -> bul {
-  args.add_present = v;
+  ferot greet_chunk0_set_add_present(&bodlano args.chunk0, v);
+}
+
+kaj greet_chunk1_get_add_file(c: &GreetArgsChunk1, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &c.add_file, 0, nijlekha_doirgho(&c.add_file));
+  ferot sotto;
+}
+
+kaj greet_chunk1_set_add_file(c: &bodlano GreetArgsChunk1, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano c.add_file);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.add_file, v, 0, nijlekha_doirgho(v));
   ferot sotto;
 }
 
 kaj greet_args_add_file(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
-  dhoro z: songkhya = nijlekha_khali(out);
-  dhoro r: bul = nijlekha_jora_porishor(out, &args.add_file, 0, nijlekha_doirgho(&args.add_file));
-  ferot sotto;
+  ferot greet_chunk1_get_add_file(&args.chunk1, out);
 }
 
 kaj greet_args_set_add_file(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
-  dhoro z: songkhya = nijlekha_khali(&bodlano args.add_file);
-  dhoro r: bul = nijlekha_jora_porishor(&bodlano args.add_file, v, 0, nijlekha_doirgho(v));
-  ferot sotto;
+  ferot greet_chunk1_set_add_file(&bodlano args.chunk1, v);
 }
 
 kaj greet_args_subcommand(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
@@ -270,4 +446,186 @@ kaj greet_args_set_subcommand(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
   dhoro z: songkhya = nijlekha_khali(&bodlano args.subcommand);
   dhoro r: bul = nijlekha_jora_porishor(&bodlano args.subcommand, v, 0, nijlekha_doirgho(v));
   ferot sotto;
+}
+
+// String twin of the typed struct (Step 5 B): String where
+// the main struct has nijlekha, subcommand: String. Append
+// fields stay vektor<nijlekha> (vektor<String> storage is
+// shallow on released Pirbaba, problems doc CL25).
+kathamo GreetArgsEnChunk0 {
+  name: String,
+  count: songkhya,
+  debug: bul,
+  quiet: bul,
+  tag: vektor<nijlekha>,
+  mode: String,
+  out_file: String,
+  add_present: bul,
+}
+kathamo GreetArgsEnChunk1 {
+  add_file: String,
+}
+kathamo GreetArgsEn {
+  chunk0: GreetArgsEnChunk0,
+  chunk1: GreetArgsEnChunk1,
+  subcommand: String
+}
+
+kaj greet_args_en_chunk0_new() -> GreetArgsEnChunk0 {
+  dhoro bodlano f_name: String = string_new();
+  dhoro bodlano f_tag: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro f_tag_s: songkhya = vektor_shuru(&bodlano f_tag);
+  dhoro bodlano f_mode: String = string_new();
+  dhoro f_mode_d: bul = string_push_str(&bodlano f_mode, "normal");
+  dhoro bodlano f_out_file: String = string_new();
+  dhoro f_out_file_d: bul = string_push_str(&bodlano f_out_file, "greet.txt");
+  ferot GreetArgsEnChunk0 {
+    name: f_name,
+    count: 1,
+    debug: mittha,
+    quiet: mittha,
+    tag: f_tag,
+    mode: f_mode,
+    out_file: f_out_file,
+    add_present: mittha,
+  };
+}
+
+kaj greet_args_en_chunk1_new() -> GreetArgsEnChunk1 {
+  dhoro bodlano f_add_file: String = string_new();
+  ferot GreetArgsEnChunk1 {
+    add_file: f_add_file,
+  };
+}
+
+kaj greet_args_en_new() -> GreetArgsEn {
+  dhoro bodlano c0: GreetArgsEnChunk0 = greet_args_en_chunk0_new();
+  dhoro bodlano c1: GreetArgsEnChunk1 = greet_args_en_chunk1_new();
+  dhoro bodlano subcommand: String = string_new();
+  ferot GreetArgsEn {
+    chunk0: c0,
+    chunk1: c1,
+    subcommand: subcommand
+  };
+}
+
+kaj greet_args_nij_to_string(src: &nijlekha, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(src) {
+    dhoro ok: bul = string_push_byte(out, nijlekha_bait_e(src, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_chunk0_fill(args: &GreetArgs, out: &bodlano GreetArgsEnChunk0) -> bul {
+  dhoro bodlano tmp_name: nijlekha = nijlekha_notun();
+  dhoro tmp_name_s: songkhya = nijlekha_shuru(&bodlano tmp_name);
+  dhoro got_name: bul = greet_args_name(args, &bodlano tmp_name);
+  dhoro cv_name: bul = greet_args_nij_to_string(&tmp_name, &bodlano out.name);
+  out.count = greet_args_count(args);
+  out.debug = greet_args_debug(args);
+  out.quiet = greet_args_quiet(args);
+  dhoro n_tag: songkhya = greet_args_tag(args, &bodlano out.tag);
+  dhoro bodlano tmp_mode: nijlekha = nijlekha_notun();
+  dhoro tmp_mode_s: songkhya = nijlekha_shuru(&bodlano tmp_mode);
+  dhoro got_mode: bul = greet_args_mode(args, &bodlano tmp_mode);
+  dhoro cv_mode: bul = greet_args_nij_to_string(&tmp_mode, &bodlano out.mode);
+  dhoro bodlano tmp_out_file: nijlekha = nijlekha_notun();
+  dhoro tmp_out_file_s: songkhya = nijlekha_shuru(&bodlano tmp_out_file);
+  dhoro got_out_file: bul = greet_args_out_file(args, &bodlano tmp_out_file);
+  dhoro cv_out_file: bul = greet_args_nij_to_string(&tmp_out_file, &bodlano out.out_file);
+  out.add_present = greet_args_add_present(args);
+  ferot sotto;
+}
+
+kaj greet_args_en_chunk1_fill(args: &GreetArgs, out: &bodlano GreetArgsEnChunk1) -> bul {
+  dhoro bodlano tmp_add_file: nijlekha = nijlekha_notun();
+  dhoro tmp_add_file_s: songkhya = nijlekha_shuru(&bodlano tmp_add_file);
+  dhoro got_add_file: bul = greet_args_add_file(args, &bodlano tmp_add_file);
+  dhoro cv_add_file: bul = greet_args_nij_to_string(&tmp_add_file, &bodlano out.add_file);
+  ferot sotto;
+}
+
+kaj greet_args_to_en(args: &GreetArgs, out: &bodlano GreetArgsEn) -> bul {
+  dhoro f0: bul = greet_args_en_chunk0_fill(args, &bodlano out.chunk0);
+  dhoro f1: bul = greet_args_en_chunk1_fill(args, &bodlano out.chunk1);
+  dhoro bodlano tmp_subcommand: nijlekha = nijlekha_notun();
+  dhoro tmp_subcommand_s: songkhya = nijlekha_shuru(&bodlano tmp_subcommand);
+  dhoro got_subcommand: bul = greet_args_subcommand(args, &bodlano tmp_subcommand);
+  dhoro cv_subcommand: bul = greet_args_nij_to_string(&tmp_subcommand, &bodlano out.subcommand);
+  ferot sotto;
+}
+
+kaj greet_args_en_chunk0_get_name(c: &GreetArgsEnChunk0, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&c.name) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&c.name, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_name(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  ferot greet_args_en_chunk0_get_name(&en.chunk0, out);
+}
+
+kaj greet_args_en_chunk0_get_mode(c: &GreetArgsEnChunk0, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&c.mode) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&c.mode, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_mode(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  ferot greet_args_en_chunk0_get_mode(&en.chunk0, out);
+}
+
+kaj greet_args_en_chunk0_get_out_file(c: &GreetArgsEnChunk0, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&c.out_file) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&c.out_file, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_out_file(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  ferot greet_args_en_chunk0_get_out_file(&en.chunk0, out);
+}
+
+kaj greet_args_en_chunk1_get_add_file(c: &GreetArgsEnChunk1, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&c.add_file) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&c.add_file, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_add_file(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  ferot greet_args_en_chunk1_get_add_file(&en.chunk1, out);
+}
+
+kaj greet_args_en_subcommand(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&en.subcommand) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&en.subcommand, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+// Subcommand name helpers (Step 5 B).
+kaj greet_sub_add() -> &lekha { ferot "add"; }
+kaj greet_subcommand_of(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_args_subcommand(args, out);
 }

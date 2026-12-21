@@ -1,0 +1,22 @@
+byabohar std;
+byabohar clap;
+// Step 5 C: env values with invalid UTF-8. OsString arg keeps
+// the raw bytes; String arg errors InvalidUtf8 (upstream parity).
+kaj mul() -> songkhya {
+  dhoro bodlano cmd: Command = Command::notun("osenv").version("0.1.0");
+  dhoro bodlano a1: Arg = cmd.arg_new("path").long("path").env("OS_PATH").value_parser_os_string();
+  dhoro bodlano a2: Arg = cmd.arg_new("name").long("name").env("OS_NAME");
+  dhoro bodlano m: ArgMatches = cmd.get_matches();
+  dhoro bodlano os: OsString = OsString::new();
+  jodi m.get_one_os("path", &bodlano os) {
+    dhoro a: songkhya = chhapao("path-len ");
+    dhoro b: songkhya = songkhya_chhapao_line(os.len());
+  }
+  dhoro bodlano who: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano who);
+  jodi m.get_one("name", &bodlano who) {
+    dhoro c: songkhya = chhapao("name ");
+    dhoro d: songkhya = nijlekha_chhapao_line(&who);
+  }
+  ferot 0;
+}

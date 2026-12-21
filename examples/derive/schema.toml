@@ -51,6 +51,24 @@ help = "Tag to attach (repeatable)"
 action = "append"
 type = "string"
 
+[[arg]]
+id = "mode"
+long = "mode"
+value_name = "MODE"
+help = "Greeting mode"
+type = "value_enum"
+variants = ["normal", "loud"]
+ignore_case = true
+default = "normal"
+
+[[arg]]
+id = "out_file"
+long = "output"
+value_name = "FILE"
+help = "Output file (OS string)"
+type = "os_string"
+default_os = "greet.txt"
+
 
 
 [[group]]

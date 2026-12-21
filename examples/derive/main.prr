@@ -41,5 +41,26 @@ kaj mul() -> songkhya {
     dhoro r: songkhya = nijlekha_shuru(&bodlano item);
     ti = ti + 1;
   }
+  // Step 5 B: value_enum + os_string fields via accessors,
+  // then the String twin (greet_args_to_en + en getter).
+  dhoro bodlano mode: nijlekha = nijlekha_notun();
+  dhoro mode_s: songkhya = nijlekha_shuru(&bodlano mode);
+  dhoro got_mode: bul = greet_args_mode(&args, &bodlano mode);
+  dhoro ma: songkhya = chhapao("mode: ");
+  dhoro mb: songkhya = nijlekha_chhapao(&mode);
+  dhoro mc: songkhya = chhapao_line("");
+  dhoro bodlano out_file: nijlekha = nijlekha_notun();
+  dhoro out_s: songkhya = nijlekha_shuru(&bodlano out_file);
+  dhoro got_out: bul = greet_args_out_file(&args, &bodlano out_file);
+  dhoro oa: songkhya = chhapao("output: ");
+  dhoro ob: songkhya = nijlekha_chhapao(&out_file);
+  dhoro oc: songkhya = chhapao_line("");
+  dhoro bodlano en: GreetArgsEn = greet_args_en_new();
+  dhoro cv: bul = greet_args_to_en(&args, &bodlano en);
+  dhoro bodlano en_name: String = string_new();
+  dhoro got_en: bul = greet_args_en_name(&en, &bodlano en_name);
+  dhoro ea: songkhya = chhapao("en name: ");
+  dhoro eb: songkhya = print_string(&en_name);
+  dhoro ec: songkhya = chhapao_line("");
   ferot 0;
 }

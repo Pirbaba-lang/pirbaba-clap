@@ -584,3 +584,29 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
 - Severity: low (spelling cost only).
 - Workaround: explicit macro arguments.
 - Agents: 3–5 (macro env/manifest surface), shared with CL28.
+
+## CL36 — Total impl-method cap (~512 incl. std) with misleading syntax error
+
+- Repro (released 0.11.0, measured Step 5): a program whose
+  spliced modules declare more than ~512 impl methods in
+  total (std included) fails with `syntax error` pointing at
+  an unrelated `}` (in pirbaba-clap: `lib.prr:9281:4`, a line
+  that is not even a brace in the source; expanded-source
+  line mapping is off). Minimal shape: `byabohar std;` plus
+  one struct with 430 one-line methods fails, 400 passes.
+  pirbaba-clap 0.4.0 (398 lib methods) had headroom for only
+  ~13 more methods; +14 dummy methods on any type (or split
+  across types) breaks the build, +30 dummy free functions
+  is fine. This is presumably the same fixed table family
+  as the prebuilt `.prlib` caps (512-entry table; publish
+  --prebuilt segfaults above 256 KiB, see Step 5 F).
+- Expected: no fixed total-method cap, or at minimum a
+  diagnostic naming the cap and the count.
+- Severity: high for library growth (every large library
+  hits it; symptom points nowhere near the cause).
+- Workaround: ship secondary API as free functions instead
+  of methods (applied Step 5: `clap_value_family`,
+  `clap_is_sequence_width`, `clap_arg_default_value_os_add`,
+  man section renderers, …). Net method growth Step 5: +12.
+- Agents: 5–10 (compiler table sizing + diagnostics),
+  shared triage with the prebuilt-publish caps.

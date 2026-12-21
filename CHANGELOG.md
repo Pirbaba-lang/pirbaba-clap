@@ -1,5 +1,89 @@
 # Changelog
 
+## 0.5.0 — Step 5 (2026-12-21)
+
+All six Step 5 directions, on released Pirbaba 0.11.0
+(0.12 not released at ship — latest release still v0.11.0,
+2026-12-20; re-pin checklist in `docs/REPIN_0_12.md`;
+`.arg()` still blocked by CL11):
+
+- **A Exactness beyond measured trees**: committed diff
+  harness (`tools/diff-harness/`, real clap 4.6.10 vs
+  pirbaba-clap) expanded to five trees (demo, headings,
+  groups, override, styled) x 15 outputs (help, long help,
+  man, version, error, five AOT shells fresh-generate and
+  after-help): **75/75 byte-identical, grand diff 0**
+  (expanded-set before: demo alone 66, all five trees 130
+  after first fixes). Fresh-generate help-subtree form now
+  matches upstream state dependence (per-command built flag:
+  generate before any help/parse renders the expanded help
+  context with mirrored subtrees; after help/parse the leaf
+  form). Man: synopsis with `override_usage` (multi-line,
+  bold-bin rule), required groups (`<member|member>`, nested
+  unroll), help headings as OPTIONS sections, per-section
+  render API (`clap_man_render_*_section` free functions,
+  preamble each call), `.TH` quoting, `get_filename` ignores
+  title, recursive `man_generate_to` omits help page.
+  Headings/styles/colour in completions measured: AOT shells
+  invariant (diff 0); styled help now upstream-exact
+  (header/usage bold+underline as separate escapes, literal
+  flag segments, invalid yellow, `error:` whole styled).
+  Help section columns sized per section; headed positionals
+  render under their heading; usage spells required groups
+  and `subcommand_value_name`; `subcommand_help_heading`
+  free function. Dynamic completions: upstream
+  unstable-dynamic protocol (`COMPLETE` registration for
+  bash/zsh/fish/elvish/powershell + `--` callback with
+  `_CLAP_COMPLETE_INDEX`/`_CLAP_IFS`, candidate engine with
+  union sets/hidden rule/dedup/tag sort/delimiter re-prefix/
+  value-hint path completion), **287/287 harness cases
+  byte-exact** vs real clap (stdout+stderr+exit). Custom
+  completer functions/static candidate lists not implemented
+  (no builder storage yet).
+- **B Derive depth**: schema `default_os`/`defaults_os`,
+  `type = "value_enum"` with `variants` + `ignore_case`,
+  `type = "os_string"`/`"path_buf"`, String-twin generated
+  struct (`<Name>ArgsEn`, `<prefix>_args_en_new`,
+  `<prefix>_args_to_en`, en getters), wider schema
+  validation (value_enum without/empty variants,
+  default+default_os both set, min>max, duplicate field,
+  ignore_case orphan — all exit 1 with clear messages),
+  subcommand constants. Native derive still blocked (CL20
+  not in a released compiler), not faked.
+- **C OsString residue**: `Arg.default_value_os(&OsString)`,
+  `default_values_os`, `clap_arg_default_value_os_add`,
+  `clap_arg_is_default_os`; env invalid-UTF8 tested
+  (`examples/os_env`: OsString arg preserves `\377\376abc`,
+  String arg exits 2 InvalidUtf8); typed try-getters
+  `try_get_one_i64/u64/f64/bool/os` returning
+  1 present / 0 absent / -1 unknown / -2 downcast mismatch
+  with upstream `Could not downcast to X, need to downcast
+  to Y` message (`clap_matches_error_downcast`,
+  `clap_value_family`).
+- **D Macro residue**: `ValueParser` handle +
+  `Arg.value_parser(&vp)` + `value_parser!("i64")` /
+  `value_parser!("ranged_i64", 1, 10)` macro (string-name
+  form; upstream type-token form not expressible, CL28).
+  Literal-token `arg!` and zero-arg `command!()` verified
+  still blocked on released 0.11.0 (CL28/CL30 macro `let`
+  segfault exit 139 re-proved, CL35 no env macro), not faked.
+- **E Sequence-aware width opt-in**: `sequence_width(true)`
+  / `clap_str_width_seq` / `lekhar_prostho_krom`; default
+  stays per-char clap parity (proved unchanged in tests).
+  Sequence mode: ক্ষ=2 স্ত্র=2 শিক্ষা=4 বাংলা=4 (per-char 3),
+  ZWJ family/flag=2, regional flag=2, skin-tone=2,
+  keycap=2.
+- **F Release hygiene**: package 0.5.0, README/PARITY/
+  DERIVE_DESIGN current, fresh-directory consume check,
+  registry publish (see README/PARITY).
+- New Pirbaba problems: CL36 (total impl-method cap ~512
+  incl. std, misleading syntax error; secondary API is free
+  functions because of it).
+- Breaking: dynamic-completion protocol replaced with
+  upstream `COMPLETE` protocol (details in README);
+  old `_PIRBABA_CLAP_COMPLETE` registration scripts must be
+  re-sourced.
+
 ## 0.4.0 — Step 4 (2026-12-21)
 
 All six Step 4 directions, on released Pirbaba 0.11.0

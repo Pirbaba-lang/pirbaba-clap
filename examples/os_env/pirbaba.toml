@@ -1,0 +1,8 @@
+[package]
+name = "os-env-demo"
+version = "0.1.0"
+entry = "main.prr"
+output = "os-env-demo"
+
+[dependencies]
+clap = { path = "../.." }

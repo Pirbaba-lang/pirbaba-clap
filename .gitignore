@@ -13,3 +13,7 @@ examples/demo_bn/demo-bn
 examples/generate/generate-demo
 examples/derive/derive-demo
 tools/derive/pirbaba-clap-derive
+tools/diff-harness/target/
+tools/diff-harness/pirbaba/clap-diff-pr
+tools/diff-harness/Cargo.lock
+examples/os_env/os-env-demo

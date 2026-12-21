@@ -86,9 +86,26 @@ errors. CI covers drift, a 14-field chunked schema
 build+run, a subcommand straddling a chunk boundary, and the
 57-field/reserved-name error paths.
 
+Step 5 B shipped derive depth: schema `default_os` /
+`defaults_os` (emitted via `default_value_os` /
+`clap_arg_default_value_os_add`), `type = "value_enum"` with
+`variants = [...]` + `ignore_case` (canonical variant name in
+the struct field), `type = "os_string"` / `"path_buf"`
+(byte-string fields), a String-twin generated struct
+(`<Name>ArgsEn` with English `String` fields,
+`<prefix>_args_en_new()`, `<prefix>_args_to_en(&args, &mut en)`,
+en getters; append fields stay `vektor<nijlekha>` where
+`vektor<String>` would hit the CL25 shallow-copy hazard),
+subcommand name constants/free functions, and wider schema
+validation (value_enum without/empty variants, default +
+default_os both set, min > max, duplicate field, ignore_case
+without variants — exit 1, clear messages, CI-tested).
+Native derive remains blocked: CL20 is not in a released
+compiler (latest v0.11.0 at Step 5 ship), so it is not faked.
+
 Limits, honestly: the schema is a second source of truth beside
-the program. The generated struct is `nijlekha`-canonical (no
-`String` twin, CL1/CL12; `_string` getters remain), subcommand
+the program. The generated struct is `nijlekha`-canonical with
+a `String` twin (CL1/CL12; `_string` getters remain), subcommand
 fields are flattened (`add_present`, `add_file`) because
 borrowing an owned field of a nested struct is rejected (CL23),
 `try_parse` fills `&mut out` because `folafol<StructWithOwned

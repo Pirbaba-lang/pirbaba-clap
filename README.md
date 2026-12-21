@@ -7,10 +7,11 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 4 (package 0.4.0) — completion/man
-byte-exactness on measured trees, derive chunked structs,
-exactness residue, OsString/ValueEnum/macros, sequence-width
-decision, release hygiene, on top of Steps 1+2+3.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
+**Status: Step 5 (package 0.5.0) — exactness beyond measured
+trees (committed harness 75/75 byte-identical), upstream
+dynamic-completion protocol, derive depth, OsString residue,
+value_parser! macro, sequence-width opt-in, registry publish,
+on top of Steps 1+2+3+4.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
 DONE / PARTIAL / MISSING matrix and
 [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for the derive
 story.
@@ -113,7 +114,7 @@ then `pirbaba fetch && pirbaba build`. Examples:
 (`--generate bash|zsh|fish|elvish|powershell|man`), and
 [examples/derive](examples/derive/main.prr) (schema codegen).
 
-## What works (Steps 1+2+3+4, tested)
+## What works (Steps 1+2+3+4+5, tested)
 
 - **Builder core**: `Command`/`Arg`/`ArgMatches`, long/short
   flags, `--opt=value`, attached/combined shorts, positionals,
@@ -180,8 +181,8 @@ then `pirbaba fetch && pirbaba build`. Examples:
   `allow_external_subcommands`, `remove_one/remove_many`,
   `try_get_one/try_get_many` (tri-state), `get_occurrences`,
   debug asserts (panic-style error, exit 101), full `Styles`
-  (ANSI SGR code strings), dynamic completions
-  (`COMPLETE=bash ./demo`, callback `_PIRBABA_CLAP_COMPLETE=1`),
+  (ANSI SGR code strings), dynamic completions (Step 5:
+  upstream `COMPLETE` protocol, below),
   `get_matches_from`, `no_binary_name`, `ignore_errors`,
   `args_conflicts_with_subcommands`, `multicall`.
 - **Exactness**: exclusive/conflict wording and ordering,
@@ -197,23 +198,61 @@ then `pirbaba fetch && pirbaba build`. Examples:
   canonical stored values; `ValueEnum` builder equivalent
   with `get_value_enum` / `get_value_enum_index`.
 - **OsString**: `value_parser_os_string()` /
-  `value_parser_path_buf()`, `get_one_os` / `get_many_os_at`;
-  non-UTF8 argv bytes are preserved, and String-typed args
-  reject them with clap's `InvalidUtf8` error.
-- **Macros**: `command!("demo", "1.0", "About")` and
-  `arg!("name", "name", "The name")` textual macros.
-  Upstream's literal `arg!(-n --name <NAME>)` spelling is not
-  expressible in Pirbaba macros yet (CL28).
-Measured exactness (Step 4 harness, scratch only, not
-committed): real clap 4.6.10 vs pirbaba-clap on four command
-trees (generate demo, demo_en, gitish, nested+alias+help
-contexts), 13 outputs each (short/long help, four errors,
-version, man, bash/zsh/fish/elvish/powershell). Diff lines
-before Step 4: grand **2084** (bash 652, zsh 549, powershell
-307, elvish 271, fish 180, long help 88, short help 16,
-man 15, missing-required 6, rest 0). After Step 4: **grand
-0 — byte-identical on every measured tree/output pair**
-(not a universal snapshot-parity claim beyond those trees).
+  `value_parser_path_buf()`, `get_one_os` / `get_many_os_at`,
+  `default_value_os(&os)` / `default_values_os` /
+  `clap_arg_default_value_os_add`; non-UTF8 argv and env
+  bytes are preserved for OsString args, and String-typed
+  args reject them with clap's `InvalidUtf8` error
+  (`examples/os_env`). Typed try-getters
+  `try_get_one_i64/u64/f64/bool/os` return 1 present /
+  0 absent / -1 unknown / -2 downcast mismatch (upstream
+  `Could not downcast to X, need to downcast to Y` via
+  `clap_matches_error_downcast`).
+- **Macros**: `command!("demo", "1.0", "About")`,
+  `arg!("name", "name", "The name")` and
+  `value_parser!("i64")` / `value_parser!("ranged_i64", 1, 10)`
+  (bind to a `ValueParser` variable, then
+  `.value_parser(&vp)`) textual macros. Upstream's literal
+  `arg!(-n --name <NAME>)`, type-token `value_parser!(u64)`
+  and zero-arg `command!()` spellings are not expressible in
+  Pirbaba macros yet (CL28/CL30/CL35, re-proved on 0.11.0).
+- **Dynamic completions** (Step 5, upstream protocol):
+  call `clap_complete_env(&cmd, "demo")` first in `main`
+  (returns true when completion was handled — exit 0).
+  `COMPLETE=bash ./demo` prints the registration script
+  (bash/zsh/fish/elvish/powershell); shells call back with
+  `COMPLETE=<shell> ./demo -- <words...>` and
+  `_CLAP_COMPLETE_INDEX`/`_CLAP_IFS`, exactly like
+  clap_complete's unstable-dynamic. Candidates include
+  subcommands, options, possible values (help/hide),
+  delimiter re-prefix and value-hint path completion.
+  Breaking change from Step 3's `_PIRBABA_CLAP_COMPLETE`
+  protocol: re-source registration scripts.
+- **Man sections**: `clap_man_render_title/name_section/
+  synopsis_section/description_section/options_section/
+  subcommands_section/extra_section/version_section/
+  authors_section(&man, &mut out)` free functions (each
+  emits the roff preamble, like upstream per-section calls);
+  synopsis handles `override_usage`, required groups and
+  help headings.
+- **Sequence width opt-in**: `.sequence_width(true)` /
+  `clap_str_width_seq(s)` for terminal-truth widths
+  (Bangla conjuncts, ZWJ emoji); default stays per-char
+  clap parity.
+- **Derive depth** (Step 5): schema `default_os`/
+  `defaults_os`, `type = "value_enum"` + `variants` +
+  `ignore_case`, `os_string`/`path_buf` types, String-twin
+  generated struct (`GreetArgsEn`, `greet_args_to_en`),
+  wider schema validation errors.
+Measured exactness: Step 4 harness (four trees, 13 outputs)
+went grand diff **2084 → 0**. Step 5 committed the harness
+(`tools/diff-harness/`) and expanded it to five trees
+(demo/headings/groups/override/styled) x 15 outputs (help,
+long help, man, version, error, five AOT shells in both
+fresh-generate and after-help forms): **75/75 byte-identical,
+grand diff 0**, plus **287 dynamic registration/callback/
+entry cases, all byte-exact** (stdout+stderr+exit) vs real clap. Not a universal
+snapshot-parity claim beyond measured trees/features.
 - **Unicode width**: per-char display width modelled on
   unicode-width (wide/emoji=2, combining/ZWJ=0, Bangla spacing
   vowel signs=1) for help alignment/wrapping; বাংলা=3,
@@ -226,14 +265,13 @@ man 15, missing-required 6, rest 0). After Step 4: **grand
 ## Limits (honest)
 
 Byte-identical to clap_complete/clap_mangen only on the
-measured harness trees above; man synopsis with
-override_usage/required groups/headings and per-section man
-rendering still differ beyond them. Width is per-char
+measured harness trees above. Width default is per-char
 (clap parity), an approximation of unicode-width, not the
-full table; sequence/grapheme width was measured in Step 4
-and deliberately not modelled (see docs/PARITY.md table).
+full table; sequence width is opt-in (Step 5).
 Missing: native derive (CL20), `*_mut` entry variants,
-`default_value_os`, `value_parser!`. `.arg()` is still
+custom dynamic completer API. Secondary API is free
+functions, not methods, because released Pirbaba caps total
+impl methods at ~512 including std (CL36). `.arg()` is still
 blocked — latest Pirbaba release is 0.11.0 (CL11), so
 `add_arg`/`arg_new` stay; re-pin checklist in
 [docs/REPIN_0_12.md](docs/REPIN_0_12.md).
