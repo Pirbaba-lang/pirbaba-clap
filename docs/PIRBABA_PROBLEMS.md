@@ -610,3 +610,22 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   man section renderers, …). Net method growth Step 5: +12.
 - Agents: 5–10 (compiler table sizing + diagnostics),
   shared triage with the prebuilt-publish caps.
+
+## CL37 — No public cwd / ptr-len filesystem + env-remove in std
+
+- Repro (shape, Step 5 dynamic completions): upstream dynamic
+  completion needs getcwd (completer absolutisation), directory
+  listing and stat on dynamically built paths, and removing the
+  trigger variable from the environment. Released 0.11.0 std
+  has no cwd function at all; `dir_kholo` takes `&lekha` only
+  (unusable for dynamic paths, CL24); no public ptr/len
+  dir-listing/stat/env-remove. Same family as CL16/CL24.
+- Expected: public 1:1:1 std surface for cwd, dir listing,
+  stat and env removal accepting dynamic strings.
+- Severity: medium (every tool/library touching dynamic paths
+  or env hits it).
+- Workaround: std internals `fs_i_dir_open/next/close`,
+  `fs_i_stat`, `env_i_remove`, raw `systemcall(79)` getcwd —
+  mirroring existing `env_i_get`/`cl_exit` patterns. Fragile:
+  internals are not a stable API.
+- Agents: 3–5 (std surface), shared with CL16/CL24.
