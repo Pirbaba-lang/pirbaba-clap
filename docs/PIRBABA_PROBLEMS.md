@@ -838,3 +838,43 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   error). Library mitigation today: documented depth
   guidance (~500 in threads). Version: released
   Pirbaba 0.12.0. Agents: 2-3.
+
+## CL45 — boraddo zeroed-memory contract broken (Step 12 remainder)
+
+- Observed (Pirbaba 0.12.0, perf profiling): memory from
+  the bump allocator (`boraddo`) is not reliably zeroed
+  despite the std contract comment. Pristine library,
+  large tree (1000 opts/300 subs), bash completion
+  generation x20 in one process: output shrank 4,528 B
+  within 20 iterations (garbage words read as counts).
+  With ~150 KB extra allocations/iteration a fresh Arg
+  buffer carried garbage `aliases_n` (word 48 =
+  6.5x10^18) and trapped. Library now zeroes buffers
+  explicitly in `cl_buf_notun` (cost ~0.2 ms/it large
+  build), restoring byte-identical output.
+- Expected: allocator honours the documented zero
+  contract, or the contract is removed from std docs so
+  consumers zero defensively. Any consumer trusting
+  zeroed allocs is silently corrupt today.
+- Severity: high (silent corruption). Version: released
+  Pirbaba 0.12.0. Agents: 2-4.
+
+## CL46 — allocator gettid syscall per allocation (Step 12 remainder)
+
+- Observed: strace of large-tree parse = 6,909 `gettid`
+  calls / 3 iterations (~2,300/iteration) from
+  `alloc_lock`. Caching the tid (or a lock-free fast
+  path for the owning thread) would cut parse/build
+  constants across all Pirbaba programs.
+- Severity: medium (performance). Version: released
+  Pirbaba 0.12.0. Agents: 1-2.
+
+## CL47 — signed-overflow trap has no diagnostic / no wrapping spelling (Step 12 remainder)
+
+- Observed: hash code had to mask under 2^57 because
+  signed overflow traps exit 101 with no diagnostic
+  naming the operation. A wrapping-arithmetic spelling
+  (or at least a located trap message) would help
+  hash/lexer code. Related CL19 (no wrapping arithmetic).
+- Severity: low-medium. Version: released Pirbaba
+  0.12.0. Agents: 1-2.

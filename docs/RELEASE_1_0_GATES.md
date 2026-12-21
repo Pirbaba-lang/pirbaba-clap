@@ -1,8 +1,10 @@
 # Release 1.0 gates — pirbaba-clap
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
-evidence pack, Step 12 partial burn-down (2026-12-21),
-package 0.12.0 is the API-freeze candidate.
+evidence pack, Step 12 + Step 12 remainder burn-down
+(2026-12-21), package 0.13.0 is the API-freeze
+candidate (clap package 0.13.0; Pirbaba compiler
+0.12.0).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
@@ -369,10 +371,13 @@ open; (3) CL40 prebuilt / CL30 segfault / CL20/CL28/
 CL35 remain compiler-side. Step 10 closed the measured
 fuzz residue (3000/3000 on three seed sets) and the
 library-owned documentation/coverage/floor items; it
-does not move the verdict. Step 12 closed the
-external/dump fuzz families and locale bleed; the
-widened-fuzz and perf bars remain unmet with three
-fix slices flag-blocked. The path is sequenced:
-0.12.0 freeze candidate, flag go-ahead for the
-remaining slices and/or Pirbaba 0.13 re-pin
-re-verifying CL20-CL44, user checks, then the ruling.
+does not move the verdict. Step 12 + remainder closed
+every measured fuzz family (4200/4200 same harness,
+4200/4200 expansion, 8400/8400 fresh double-size) and
+the large-tree quadratic (large parse 0.51x real clap
+rebuild-per-iteration); the widened-fuzz >=98% bar is
+met on measured trees/seeds. Remaining library items:
+f64 getter ULP rounding, help/bash/error constant
+ratios ~3-4.6x. The path is sequenced: 0.13.0 freeze
+candidate, Pirbaba 0.13 compiler re-pin re-verifying
+CL20-CL47, user checks, then the ruling.

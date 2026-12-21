@@ -10,8 +10,10 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.12.0 (requires Pirbaba >= 0.12), signed in the
-hosted registry (see Step 10 movement). 1.0 verdict
+Package 0.13.0 (requires Pirbaba >= 0.12; note 0.13.0 is
+the clap package version, the Pirbaba compiler is still
+0.12.0), signed in the hosted registry (see Step 12
+remainder movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -573,15 +575,47 @@ RELEASE_1_0_GATES.md; verdict NOT_READY.
 verify + consumer smoke, zero Python, API-docs green
 (names=465), in-binary 419/419, robustness 369/369.
 
+## Step 12 remainder movement (2026-12-21, package 0.13.0)
+
+User go-ahead in plain words naming the flag-blocked
+slices. Package 0.13.0 on **Pirbaba compiler 0.12.0**
+(compiler 0.13 unreleased at ship time, checked start
+and before push).
+
+**A fuzz**: all 362 remaining divergences fixed
+library-side, upstream-verified: multicall argv0 file
+stem + transform model + empty-argv0 fallback (125),
+styled propagation/slots/placeholder (86), groups
+`[OPTIONS]`/group-conflict/ordering (68), envdefault
+`[default: a b]` (44), validators f64 literals (20),
+inferalias help pool/inference (19). Same harness/seeds
+**4200/4200 exact**, expansion seed 4200/4200, fresh
+seed double-size **8400/8400**. Measured trees/seeds
+only — not universal parity. Known residue outside the
+harness: typed f64 getter rounding a few ULP off for
+some long decimals (raw value stored verbatim).
+
+**B performance**: hash presence/lookup indexes + hash
+debug-assert + early exits + explicit zeroing (CL45).
+Large parse 122ms -> 16.7ms (**0.51x real clap**,
+rebuild-per-iteration; clap finalize is quadratic on
+this shape), large error 16.3x -> 4.6x, medium parse
+3.4x -> 2.2x, help/bash flat. Next targets if pursued:
+completion collect/render, builder-method cost.
+
+**C release**: 0.13.0 signed + live, in-binary 430/430,
+shell pass=162 local, robustness 369/369, API-docs
+names=465, zero Python. New compiler problems CL45
+(boraddo zero contract), CL46 (allocator gettid),
+CL47 (overflow trap diagnostic) in PIRBABA_PROBLEMS.md.
+
 ## Proposed Step 13 gates (user chooses)
 
-1. **Flag-blocked fuzz/perf slices** above — needs the
-   user's plain-words go-ahead naming that work.
-2. **Pirbaba 0.13 re-pin** when it lands: verify
+1. **Pirbaba 0.13 re-pin** when it lands: verify
    CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41/CL42/CL43/
    CL44 by repro, implement unblocks, prebuilt retry.
-3. **1.0 ruling**: Pirbaba-shaped freeze vs
+2. **1.0 ruling**: Pirbaba-shaped freeze vs
    upstream-complete (RELEASE_1_0_GATES.md fork),
    fuzz/perf bars, prebuilt required or not.
-4. **Close-out**: freeze at 0.12.0 until 0.13 / 1.0
-   ruling.
+3. **Close-out**: freeze at 0.13.0 until 0.13 compiler /
+   1.0 ruling.

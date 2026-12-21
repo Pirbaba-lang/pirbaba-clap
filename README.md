@@ -7,7 +7,7 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 12 (package 0.12.0, API-freeze candidate,
+**Status: Step 12 remainder (package 0.13.0, API-freeze candidate,
 signed in the hosted registry; requires Pirbaba >= 0.12)
 — external-subcommand matches/global propagation and
 dump ordering fixed to upstream semantics, locale is
@@ -147,7 +147,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.12.0
+pirbaba add clap@0.13.0
 pirbaba fetch && pirbaba build
 ```
 

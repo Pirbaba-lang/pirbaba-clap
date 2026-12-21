@@ -625,6 +625,124 @@ kaj mul() -> songkhya {
     }
   }
   {
+    // Step 12 remainder: Rust f64 FromStr literals are
+    // case-insensitive inf / infinity / nan with optional
+    // sign; typed getter bits match Rust (incl. -NaN and -0
+    // sign), and huge exponents saturate instead of failing.
+    dhoro bodlano cmd: Command = Command::notun("t");
+    dhoro bodlano a1: Arg = cmd.arg_new("f").long("f").value_parser_f64();
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--f=nan");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(v != v, "f64 nan parses", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(doshomik64_bit(v) == 9221120237041090560, "f64 nan bits", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 nan parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "t");
+    dhoro q1: songkhya = push(&bodlano argv2, "--f=-NaN");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 0 - 2251799813685248, "f64 -nan bits", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 -nan parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro s0: songkhya = push(&bodlano argv3, "t");
+    dhoro s1: songkhya = push(&bodlano argv3, "--f");
+    dhoro s2: songkhya = push(&bodlano argv3, "Infinity");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 9218868437227405312, "f64 infinity bits", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 infinity parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv4: vektor<nijlekha> = argv_notun();
+    dhoro t0: songkhya = push(&bodlano argv4, "t");
+    dhoro t1: songkhya = push(&bodlano argv4, "--f=-infinity");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv4);
+    milao r4 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 0 - 4503599627370496, "f64 -infinity bits", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 -infinity parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv5: vektor<nijlekha> = argv_notun();
+    dhoro u0: songkhya = push(&bodlano argv5, "t");
+    dhoro u1: songkhya = push(&bodlano argv5, "--f=1e10001");
+    dhoro r5: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv5);
+    milao r5 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 9218868437227405312, "f64 huge exponent inf", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 huge exponent parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv6: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv6, "t");
+    dhoro w1: songkhya = push(&bodlano argv6, "--f=-0");
+    dhoro r6: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv6);
+    milao r6 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 1.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) + 9223372036854775807 == 0 - 1, "f64 -0 sign bit", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 -0 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv7: vektor<nijlekha> = argv_notun();
+    dhoro x0: songkhya = push(&bodlano argv7, "t");
+    dhoro x1: songkhya = push(&bodlano argv7, "--f=nanx");
+    dhoro r7: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv7);
+    milao r7 {
+      thik(m) => { dhoro z: songkhya = check(mittha, "f64 nanx should fail", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z: songkhya = check(sotto, "f64 nanx rejected", &bodlano pass, &bodlano total); }
+    }
+  }
+  {
+    // Step 12 remainder: allow_negative_numbers captures only
+    // the upstream negative-number shape; '-.5' and '-5x' are
+    // unexpected arguments, '-5' / '-5.5' are values.
+    dhoro bodlano cmd: Command = Command::notun("t");
+    dhoro bodlano a1: Arg = cmd.arg_new("num").long("num").allow_negative_numbers(sotto).value_parser_i64();
+    dhoro bodlano a2: Arg = cmd.arg_new("input").allow_negative_numbers(sotto);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--num");
+    dhoro p2: songkhya = push(&bodlano argv, "-5");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro z: songkhya = check(m.get_one_i64("num", 0) == 0 - 5, "allow_negative -5 value", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "allow_negative -5 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "t");
+    dhoro q1: songkhya = push(&bodlano argv2, "--num");
+    dhoro q2: songkhya = push(&bodlano argv2, "-.5");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => { dhoro z: songkhya = check(mittha, "allow_negative -.5 should fail", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z: songkhya = check(sotto, "allow_negative -.5 rejected", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro s0: songkhya = push(&bodlano argv3, "t");
+    dhoro s1: songkhya = push(&bodlano argv3, "-5x");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m) => { dhoro z: songkhya = check(mittha, "allow_negative -5x should fail", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z: songkhya = check(sotto, "allow_negative -5x rejected", &bodlano pass, &bodlano total); }
+    }
+  }
+  {
     dhoro bodlano cmd: Command = Command::notun("t");
     dhoro bodlano a1: Arg = cmd.arg_new("items").long("items").action_append().default_value_add("a").default_value_add("b");
     dhoro bodlano argv: vektor<nijlekha> = argv_notun();

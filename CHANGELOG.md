@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.13.0 — Step 12 remainder (2026-12-21)
+
+The three flag-blocked Step 12 slices, run on the user's
+plain-words go-ahead naming exactly this work
+(required-group usage, group-conflict, help suggestion,
+multicall argv0, styled possible-value, f64 literal,
+allow-hyphen, large-tree performance). **0.13.0 is the
+clap package version; the Pirbaba compiler is still
+0.12.0** (checked at start and before push; nothing built
+on unreleased main). Requires Pirbaba >= 0.12. Signed in
+the hosted registry with the project Ed25519 key. 1.0
+verdict still NOT_READY (docs/RELEASE_1_0_GATES.md).
+
+Breaking (named, pre-1.0 minor; exactness fixes toward
+upstream clap 4.6.10 — output bytes change toward
+upstream):
+- Multicall: applet name is the argv0 path file stem
+  (any extension stripped, `ls.foo`/`ls.`/`./ls/.` -> `ls`,
+  `ls.tar.gz` -> `ls.tar`); stem parses as first root
+  token under an empty bin name; no-stem argv0 (`""`, `/`,
+  `.`, `..`) drops argv0 and the next token becomes the
+  bin name; multicall root has no --help/--version flag
+  or suggestion candidates; used Append positional spells
+  `<PATH>...` in smart usage.
+- Usage: `[OPTIONS]` only for a visible option neither
+  required nor covered by a required group; too-many-
+  values smart usage spells a resolved arg's non-required
+  group as `<--name <NAME>>`.
+- Group conflicts: group->group conflicts now error
+  (subject = declaring-group member, before missing-
+  required); conflict list ordering follows upstream.
+- Suggestions: `help` is a suggestion candidate (except
+  multicall root; empty-argv0 fallback root keeps it);
+  remove-the-`--` tip names the typed token (alias /
+  inferred prefix / `help`); `infer_subcommands` infers
+  the help subcommand and treats excess bare tokens as
+  unrecognized subcommands.
+- Help: multiple defaults join with space
+  (`[default: a b]`, was `[default: a, b]`); `help help`
+  page styles `bin help` as one literal span and the
+  `Arguments:` header.
+- Styles: parent Styles propagate to subcommands;
+  unexpected-value arg is literal-styled; double-dash tip
+  slots (subcommand valid, `--` invalid); conflict list
+  invalid-styled; values-required counts styled;
+  placeholder segmentation in usage/help.
+- f64: Rust literal semantics — case-insensitive
+  `inf`/`infinity`/`nan` with sign, correct NaN sign bits,
+  exponent saturation (`1e10001` -> inf), `-0` sign bit.
+  `allow_negative_numbers` captures only upstream's
+  negative-number shape (`-.5`, `-5x`, `-5e+3` no longer
+  captured as values).
+- Derive tool version now tracks the package (0.13.0).
+
+- **A Fuzz burn-down**: same harness/seeds 3838/4200 ->
+  **4200/4200 exact** (all 9 trees full); expansion seed
+  4200/4200; fresh seed at double size **8400/8400**.
+  The >=98% widened bar is met on measured trees/seeds
+  (100% measured; not a universal parity claim —
+  unmeasured shapes remain unmeasured, and typed f64
+  getter rounding is a few ULP off for some long
+  decimals, raw string stored verbatim).
+- **B Performance**: presence + command-lookup hash
+  indexes, hash debug-assert pass, early exits, explicit
+  buffer zeroing (CL45). Rebuild-per-iteration bench vs
+  real clap: large parse 122ms -> **16.7ms (0.51x, faster
+  than real clap whose finalize is quadratic here)**,
+  large error 16.3x -> 4.6x, medium parse 3.4x -> 2.2x;
+  help/bash ~flat (zeroing cost). Bench binary 778,240 B
+  vs Rust 1,105,136 B.
+- **C Release**: 0.13.0 signed registry publish + live
+  verify + consumer smoke, zero Python, API-docs green
+  (names=465). In-binary 419 -> **430/430** (+11 f64/
+  allow-negative, 0 changed), shell pass=162 local,
+  robustness 369/369.
+
 ## 0.12.0 — Step 12 (2026-12-21)
 
 Step 12 directions on **Pirbaba 0.12.0** (0.13 not
