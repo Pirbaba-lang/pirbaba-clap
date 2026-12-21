@@ -1,4 +1,12 @@
-use std;
+use alloc;
+use io;
+use vec;
+use string;
+use unicode;
+use file;
+use fs;
+use env;
+use process;
 use clap;
 // Full-English demo: same program as examples/demo (Banglish),
 // written entirely in English Pirbaba. String out-params use the

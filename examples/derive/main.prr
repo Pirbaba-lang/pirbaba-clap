@@ -1,4 +1,12 @@
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 byabohar generated;
 // Typed struct form generated from schema.toml (Step 3 B),
@@ -34,7 +42,7 @@ kaj mul() -> songkhya {
   dhoro bodlano item: nijlekha = nijlekha_notun();
   dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
   dhoro bodlano ti: songkhya = 0;
-  jotokkhon vektor_nao_dhar(&tag, ti, &bodlano item) {
+  jotokkhon clap_vec_str_copy(&tag, ti, &bodlano item) {
     dhoro a: songkhya = chhapao("tag: ");
     dhoro b: songkhya = nijlekha_chhapao(&item);
     dhoro c: songkhya = chhapao_line("");

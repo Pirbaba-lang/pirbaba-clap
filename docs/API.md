@@ -1,0 +1,681 @@
+# pirbaba-clap API reference (draft, Step 7)
+
+Complete public surface of `src/lib.prr` at package 0.7.0 (requires Pirbaba >= 0.12)
+(repo @ `b327e57`): **410 methods + 74 free functions + 4 macros
++ 83 constants**. Signatures are copied as written in source;
+semantics are one line each. Generated from source by awk
+extraction and hand-checked — if this file and `src/lib.prr`
+disagree, the source wins. Parity status per feature is in
+[PARITY.md](PARITY.md); this file only says what exists and
+what it does.
+
+## Conventions (read first)
+
+- **Handles, shared mutation.** `Command`, `Arg`, `ArgMatches`,
+  `ClapError`, `ArgGroup`, `Man`, `Styles`, `ValueEnum`,
+  `OsString`, `CompletionCandidate`, `ValueParser` are handle
+  structs (one word = address of a buffer). Builder methods
+  mutate the shared handle and return a copy of it, so chaining
+  works, but there is no move/consume semantics: the same
+  `Command` can be parsed repeatedly, and a handle obtained
+  from `arg_new`/`subcommand_new`/`mut_arg`/`get_argument_at`
+  mutates the registered original.
+- **Types in signatures** are Banglish as written: `songkhya`
+  = i64, `bul` = bool, `lekha` = string view (`&str`),
+  `nijlekha` = owned string (Banglish `String`), `bodlano` =
+  `mut`, `ami` = `self`, `vektor<T>` = `Vec<T>`,
+  `folafol<T, E>` = `Result<T, E>`, `doshomik64` = f64,
+  `akkhor` = char. English code uses the English spellings of
+  the same types (`i64`, `bool`, `String`, `Vec`, `Result`).
+- **Out-params instead of returns.** Owned strings come back
+  through `&bodlano nijlekha` out-params with a `bul` presence
+  return (no `Option<String>` payloads, CL3). English code
+  uses the `_string`-suffixed variants with `&mut String`
+  (32 of them; no overloads, CL12). Bangla code uses
+  Bangla-script names with `নিজলেখা`.
+- **Trilingual names.** Most entry points exist in English
+  (`Command::new`, `get_one_string`), Banglish
+  (`Command::notun`, `ekta_nao`) and, for core getters,
+  Bangla script (`আদেশ_নতুন`, `একটা_নাও`). Type names stay
+  clap's in all three (no type aliases, CL1). Alias rows below
+  say so explicitly.
+- **Registration: `.arg(&Arg)` restored in 0.7.0** (Pirbaba
+  0.12 unreserved the name, CL11 fixed), alongside
+  `cmd.arg_new("name").long("name")...` (create + register +
+  chain) and `cmd.add_arg(&arg)` / `cmd.jukti(&arg)`.
+  Same pattern for subcommands (`subcommand_new` /
+  `subcommand(&sub)`) and groups (`group_new` / `add_group`).
+- **Free functions are first-class.** The library is exactly
+  at released Pirbaba's ~512 total impl-method cap incl. std
+  (CL36; this file's 410 methods + std), so Step 5/6 surface
+  ships as `clap_*` free functions taking the handle first:
+  `clap_next_display_order(&mut cmd, n)`,
+  `clap_arg_short_alias(&mut arg, byte)`,
+  `clap_candidate_new("fast")`. They are not second-class;
+  there is simply no method slot for them.
+- **Return-value traps.** `Command::render_*` returns 0 (or a
+  template length) — measure the out string. `Man::render`
+  and `clap_generate` return bytes appended. `print_*`
+  returns bytes written. `clap_candidate_*` setters return a
+  `songkhya` slot value, **not** the candidate — no chaining.
+  `try_get_*` returns 1 present / 0 absent / -1 unknown id /
+  -2 downcast mismatch (typed forms). Dynamic-completion
+  `*_env_exit` forms return -1 not-completion / 0 handled /
+  2 upstream error.
+- **Constants instead of enums.** Actions, error kinds,
+  colour choice, shells, value hints, parser kinds, value
+  sources and style slots are `CLAP_*` `songkhya` constants
+  (listed at the end). u64 values travel as signed-word bit
+  patterns (no u64 type, CL19).
+
+## Command (116 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `Command::notun(name: &lekha) -> Command` | Banglish constructor: new command named `name`. |
+| `Command::new(name: &lekha) -> Command` | English constructor: new command named `name` (same as `notun`). |
+| `Command::version(&bodlano ami, v: &lekha) -> Command` | Builder: set version; mutates the shared handle and returns it for chaining. |
+| `Command::shongskoron(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `version`. |
+| `Command::about(&bodlano ami, v: &lekha) -> Command` | Builder: set about; mutates the shared handle and returns it for chaining. |
+| `Command::somporke(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `about`. |
+| `Command::author(&bodlano ami, v: &lekha) -> Command` | Builder: set author; mutates the shared handle and returns it for chaining. |
+| `Command::lekhok(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `author`. |
+| `Command::bin_name(&bodlano ami, v: &lekha) -> Command` | Builder: set bin name; mutates the shared handle and returns it for chaining. |
+| `Command::add_arg(&bodlano ami, a: &Arg) -> Command` | Register an existing Arg handle on the command; returns the command handle. |
+| `Command::arg(&bodlano ami, a: &Arg) -> Command` | Upstream `.arg()` spelling, restored in 0.7.0 (Pirbaba 0.12, CL11 fixed). |
+| `Command::jukti(&bodlano ami, a: &Arg) -> Command` | Banglish alias of `arg`. |
+| `Command::jukti_dao(&bodlano ami, a: &Arg) -> Command` | Banglish alias of `add_arg`. |
+| `Command::arg_new(&bodlano ami, id: &lekha) -> Arg` | Create an Arg with this id, register it on the command, and return its handle for chaining (the ergonomic replacement for upstream `.arg(Arg::new(..))`; see add_arg caveat). |
+| `Command::jukti_notun(&bodlano ami, id: &lekha) -> Arg` | Banglish alias of `arg_new`. |
+| `Command::subcommand(&bodlano ami, sub: &Command) -> Command` | Register an existing Command handle as a subcommand; returns the parent handle. |
+| `Command::upo_adesh(&bodlano ami, sub: &Command) -> Command` | Banglish alias of `subcommand`. |
+| `Command::subcommand_new(&bodlano ami, name: &lekha) -> Command` | Create + register a subcommand and return the *subcommand* handle for chaining its own args. |
+| `Command::upo_adesh_notun(&bodlano ami, name: &lekha) -> Command` | Banglish alias of `subcommand_new`. |
+| `Command::disable_help_flag(&bodlano ami, v: bul) -> Command` | Builder: set disable help flag; mutates the shared handle and returns it for chaining. |
+| `Command::disable_version_flag(&bodlano ami, v: bul) -> Command` | Builder: set disable version flag; mutates the shared handle and returns it for chaining. |
+| `Command::arg_required_else_help(&bodlano ami, v: bul) -> Command` | Builder: set arg required else help; mutates the shared handle and returns it for chaining. |
+| `Command::subcommand_required(&bodlano ami, v: bul) -> Command` | Builder: set subcommand required; mutates the shared handle and returns it for chaining. |
+| `Command::get_name(&ami, out: &bodlano nijlekha) -> bul` | Copy name into `out`; true if set/present. |
+| `Command::try_get_matches_from(&bodlano ami, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError>` | Parse `argv` (argv[0] = program name) without exiting; help/version and errors come back as bhul(ClapError) (DISPLAY_* exit 0, parse errors exit_code 2). |
+| `Command::chesta_mil_nao_hote(&bodlano ami, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError>` | Banglish alias of `try_get_matches_from`. |
+| `Command::try_get_matches(&bodlano ami) -> folafol<ArgMatches, ClapError>` | try_get_matches_from over the real process argv; never exits. |
+| `Command::get_matches(&bodlano ami) -> ArgMatches` | Parse real argv; on help/version prints to stdout and exits 0, on error prints to stderr and exits 2 (upstream Error::exit behaviour). |
+| `Command::mil_nao(&bodlano ami) -> ArgMatches` | Banglish alias of `get_matches`. |
+| `Command::render_help(&ami, out: &bodlano nijlekha) -> songkhya` | Render short help (-h form) into `out` (cleared first). Return value is not a reliable length (0 on the normal path) — measure `out` instead. |
+| `Command::sahajjo_banao(&ami, out: &bodlano nijlekha) -> songkhya` | Banglish alias of `render_help`. |
+| `Command::print_help(&ami) -> songkhya` | Print short help to stdout; returns bytes written. |
+| `Command::render_version(&ami, out: &bodlano nijlekha) -> songkhya` | Render `<name> <version>` + newline into `out` (cleared first); returns 0. |
+| `Command::render_usage(&ami, out: &bodlano nijlekha) -> songkhya` | Render just the usage line into `out` (cleared first); returns 0. |
+| `Command::long_about(&bodlano ami, v: &lekha) -> Command` | Builder: set long about; mutates the shared handle and returns it for chaining. |
+| `Command::lomba_somporke(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `long_about`. |
+| `Command::long_version(&bodlano ami, v: &lekha) -> Command` | Builder: set long version; mutates the shared handle and returns it for chaining. |
+| `Command::lomba_shongskoron(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `long_version`. |
+| `Command::before_help(&bodlano ami, v: &lekha) -> Command` | Builder: set before help; mutates the shared handle and returns it for chaining. |
+| `Command::after_help(&bodlano ami, v: &lekha) -> Command` | Builder: set after help; mutates the shared handle and returns it for chaining. |
+| `Command::before_long_help(&bodlano ami, v: &lekha) -> Command` | Builder: set before long help; mutates the shared handle and returns it for chaining. |
+| `Command::after_long_help(&bodlano ami, v: &lekha) -> Command` | Builder: set after long help; mutates the shared handle and returns it for chaining. |
+| `Command::sahajjo_age(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `before_help`. |
+| `Command::sahajjo_pore(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `after_help`. |
+| `Command::propagate_version(&bodlano ami, v: bul) -> Command` | Builder: set propagate version; mutates the shared handle and returns it for chaining. |
+| `Command::disable_help_subcommand(&bodlano ami, v: bul) -> Command` | Builder: set disable help subcommand; mutates the shared handle and returns it for chaining. |
+| `Command::infer_long_args(&bodlano ami, v: bul) -> Command` | Builder: set infer long args; mutates the shared handle and returns it for chaining. |
+| `Command::infer_subcommands(&bodlano ami, v: bul) -> Command` | Builder: set infer subcommands; mutates the shared handle and returns it for chaining. |
+| `Command::onuman_lomba(&bodlano ami, v: bul) -> Command` | Banglish alias of `infer_long_args`. |
+| `Command::onuman_upo(&bodlano ami, v: bul) -> Command` | Banglish alias of `infer_subcommands`. |
+| `Command::override_usage(&bodlano ami, v: &lekha) -> Command` | Builder: set override usage; mutates the shared handle and returns it for chaining. |
+| `Command::color(&bodlano ami, choice: songkhya) -> Command` | Set colour choice: CLAP_COLOR_AUTO / ALWAYS / NEVER (NO_COLOR/tty aware in auto). |
+| `Command::rong(&bodlano ami, choice: songkhya) -> Command` | Banglish alias of `color`. |
+| `Command::term_width(&bodlano ami, n: songkhya) -> Command` | Set explicit help wrap width (0 = no wrap; explicit width ignores max_term_width; propagates to subcommands). |
+| `Command::max_term_width(&bodlano ami, n: songkhya) -> Command` | Cap the detected/COLUMNS/default wrap width (does not cap an explicit term_width). |
+| `Command::next_help_heading(&bodlano ami, v: &lekha) -> Command` | Builder: set next help heading; mutates the shared handle and returns it for chaining. |
+| `Command::hide(&bodlano ami, v: bul) -> Command` | Builder: set hide; mutates the shared handle and returns it for chaining. |
+| `Command::lukao(&bodlano ami, v: bul) -> Command` | Banglish alias of `hide`. |
+| `Command::display_order(&bodlano ami, n: songkhya) -> Command` | Builder: set display order; mutates the shared handle and returns it for chaining. |
+| `Command::alias(&bodlano ami, v: &lekha) -> Command` | Add alias entry; builder, returns handle for chaining. |
+| `Command::onno_nam(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `alias`. |
+| `Command::visible_alias(&bodlano ami, v: &lekha) -> Command` | Add visible alias entry; builder, returns handle for chaining. |
+| `Command::dekha_onno_nam(&bodlano ami, v: &lekha) -> Command` | Banglish alias of `visible_alias`. |
+| `Command::help_template(&bodlano ami, v: &lekha) -> Command` | Builder: set help template; mutates the shared handle and returns it for chaining. |
+| `Command::args_conflicts_with_subcommands(&bodlano ami, v: bul) -> Command` | Builder: set args conflicts with subcommands; mutates the shared handle and returns it for chaining. |
+| `Command::subcommand_value_name(&bodlano ami, v: &lekha) -> Command` | Builder: set subcommand value name; mutates the shared handle and returns it for chaining. |
+| `Command::add_group(&bodlano ami, g: &ArgGroup) -> Command` | Register an existing ArgGroup handle; returns the command handle. |
+| `Command::dol_dao(&bodlano ami, g: &ArgGroup) -> Command` | Banglish alias of `add_group`. |
+| `Command::group_new(&bodlano ami, id: &lekha) -> ArgGroup` | Create + register an ArgGroup and return its handle for chaining. |
+| `Command::dol_notun(&bodlano ami, id: &lekha) -> ArgGroup` | Banglish alias of `group_new`. |
+| `Command::args(&bodlano ami, list: &vektor<Arg>) -> Command` | Bulk-register a vektor<Arg> (upstream `.args([...])` shape; PARITY notes bulk form untested). |
+| `Command::get_arguments_count(&ami) -> songkhya` | Introspection: number of arguments. |
+| `Command::get_argument_at(&ami, idx: songkhya) -> Arg` | Introspection: i-th registered Arg handle (shared; empty handle if out of range). |
+| `Command::get_subcommands_count(&ami) -> songkhya` | Introspection: number of subcommands. |
+| `Command::get_subcommand_at(&ami, idx: songkhya) -> Command` | Introspection: i-th registered subcommand handle (empty handle if out of range). |
+| `Command::get_groups_count(&ami) -> songkhya` | Introspection: number of groups. |
+| `Command::get_group_at(&ami, idx: songkhya) -> ArgGroup` | Introspection: i-th registered ArgGroup handle (empty handle if out of range). |
+| `Command::find_subcommand(&ami, name: &lekha) -> Command` | Look up a direct subcommand by name/alias; empty handle (st 0) if none. |
+| `Command::has_subcommands(&ami) -> bul` | Predicate: true iff it has subcommands. |
+| `Command::get_version(&ami, out: &bodlano nijlekha) -> bul` | Copy version into `out`; true if set/present. |
+| `Command::get_version_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_version`. |
+| `Command::get_about(&ami, out: &bodlano nijlekha) -> bul` | Copy about into `out`; true if set/present. |
+| `Command::get_about_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_about`. |
+| `Command::get_long_about(&ami, out: &bodlano nijlekha) -> bul` | Copy long about into `out`; true if set/present. |
+| `Command::get_long_about_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_long_about`. |
+| `Command::get_author(&ami, out: &bodlano nijlekha) -> bul` | Copy author into `out`; true if set/present. |
+| `Command::get_bin_name(&ami, out: &bodlano nijlekha) -> bul` | Copy the display/bin name (bin_name override or command name) into `out`; always true. |
+| `Command::get_bin_name_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_bin_name`. |
+| `Command::get_name_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_name`. |
+| `Command::নাম_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল` | Bangla alias of `get_name` (নিজলেখা out-param). |
+| `Command::get_display_name(&ami, out: &bodlano nijlekha) -> bul` | Alias of `get_bin_name` (upstream get_display_name is a distinct optional field; here it is the same value). |
+| `Command::get_aliases_count(&ami) -> songkhya` | Introspection: number of aliases. |
+| `Command::get_alias_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Introspection: copy alias at idx into `out`; true if in range. |
+| `Command::is_hide_set(&ami) -> bul` | Predicate: true iff hide set is set/true. |
+| `Command::render_long_help(&ami, out: &bodlano nijlekha) -> songkhya` | Render long help (--help form, long_about/long_help/next-line) into `out`. Return value not a reliable length. |
+| `Command::render_help_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render_help`. |
+| `Command::render_long_help_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render_long_help`. |
+| `Command::render_usage_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render_usage`. |
+| `Command::render_version_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render_version`. |
+| `Command::সাহায্য_বানাও(&আমি, out: &বদলানো নিজলেখা) -> সংখ্যা` | Bangla alias of `render_help` (নিজলেখা out-param). |
+| `Command::print_long_help(&ami) -> songkhya` | Print long help to stdout; returns bytes written. |
+| `Command::mut_arg(&bodlano ami, id: &lekha) -> Arg` | Return the already-registered Arg handle for `id` so chaining mutates it in place (upstream takes a closure); unknown id yields an empty Arg handle. |
+| `Command::jukti_bodlao(&bodlano ami, id: &lekha) -> Arg` | Banglish alias of `mut_arg`. |
+| `Command::no_binary_name(&bodlano ami, v: bul) -> Command` | Builder: set no binary name; mutates the shared handle and returns it for chaining. |
+| `Command::ignore_errors(&bodlano ami, v: bul) -> Command` | Builder: set ignore errors; mutates the shared handle and returns it for chaining. |
+| `Command::allow_external_subcommands(&bodlano ami, v: bul) -> Command` | Builder: set allow external subcommands; mutates the shared handle and returns it for chaining. |
+| `Command::multicall(&bodlano ami, v: bul) -> Command` | Builder: set multicall; mutates the shared handle and returns it for chaining. |
+| `Command::styles(&bodlano ami, s: &Styles) -> Command` | Attach a Styles handle (ANSI SGR slot codes) for help/error rendering. |
+| `Command::rong_dhoron(&bodlano ami, s: &Styles) -> Command` | Banglish alias of `styles`. |
+| `Command::debug_asserts(&bodlano ami, v: bul) -> Command` | Enable/disable builder-misuse debug asserts (panic-style error, exit 101, when on). |
+| `Command::get_matches_from(&bodlano ami, argv: &vektor<nijlekha>) -> ArgMatches` | Exiting form of try_get_matches_from over supplied argv. |
+| `Command::mil_nao_hote(&bodlano ami, argv: &vektor<nijlekha>) -> ArgMatches` | Banglish alias of `get_matches_from`. |
+| `Command::complete_env(&bodlano ami, bin: &lekha) -> bul` | Dynamic-completion entry point (method form of clap_complete_env): call first in main; true = completion handled, caller exits 0. |
+| `Command::render_long_version(&ami, out: &bodlano nijlekha) -> songkhya` | Render long version (long_version if set) into `out`; returns 0. |
+| `Command::render_long_version_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render_long_version`. |
+| `Command::print_long_version(&ami) -> songkhya` | Print long version line to stdout; returns bytes written. |
+| `Command::print_version(&ami) -> songkhya` | Print version line to stdout; returns bytes written. |
+| `Command::sequence_width(&bodlano ami, v: bul) -> Command` | Opt-in sequence-aware (ZWJ/skin-tone/keycap/Bangla-syllable) help width; default false = per-char clap parity. |
+
+## Arg (154 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `Arg::notun(id: &lekha) -> Arg` | Banglish constructor: new Arg with this id (positional until long/short is set). |
+| `Arg::new(id: &lekha) -> Arg` | English constructor: new Arg with this id (same as `notun`). |
+| `Arg::notun_jukti(id: &lekha) -> Arg` | Banglish constructor alias of `notun`/`new`. |
+| `Arg::long(&bodlano ami, v: &lekha) -> Arg` | Builder: set long; mutates the shared handle and returns it for chaining. |
+| `Arg::lomba(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `long`. |
+| `Arg::short(&bodlano ami, v: &lekha) -> Arg` | Set short flag from the first byte of `v` (e.g. "n" for -n); builder, returns handle. |
+| `Arg::chhoto(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `short`. |
+| `Arg::short_akkhor(&bodlano ami, c: akkhor) -> Arg` | Set short flag from a char (akkhor) value; builder, returns handle. |
+| `Arg::help(&bodlano ami, v: &lekha) -> Arg` | Builder: set help; mutates the shared handle and returns it for chaining. |
+| `Arg::sahajjo(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `help`. |
+| `Arg::value_name(&bodlano ami, v: &lekha) -> Arg` | Builder: set value name; mutates the shared handle and returns it for chaining. |
+| `Arg::maner_nam(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `value_name`. |
+| `Arg::required(&bodlano ami, v: bul) -> Arg` | Builder: set required; mutates the shared handle and returns it for chaining. |
+| `Arg::abosshok(&bodlano ami, v: bul) -> Arg` | Banglish alias of `required`. |
+| `Arg::default_value(&bodlano ami, v: &lekha) -> Arg` | Builder: set default value; mutates the shared handle and returns it for chaining. |
+| `Arg::purbo_man(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `default_value`. |
+| `Arg::action(&bodlano ami, v: songkhya) -> Arg` | Set ArgAction by CLAP_ACTION_* constant (SET/SET_TRUE/SET_FALSE/COUNT/APPEND/HELP/VERSION); builder. |
+| `Arg::kajer_dhoron(&bodlano ami, v: songkhya) -> Arg` | Banglish alias of `action`. |
+| `Arg::action_set(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_SET (store one value, last wins). |
+| `Arg::action_set_true(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_SET_TRUE (flag, present = true). |
+| `Arg::action_count(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_COUNT (count occurrences, e.g. -vvv). |
+| `Arg::action_append(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_APPEND (collect repeated values). |
+| `Arg::index(&bodlano ami, n: songkhya) -> Arg` | Set 1-based positional index; builder. |
+| `Arg::suchok(&bodlano ami, n: songkhya) -> Arg` | Banglish alias of `index`. |
+| `Arg::positional(&bodlano ami, n: songkhya) -> Arg` | Alias of `index` (mark positional slot n). |
+| `Arg::possible_value(&bodlano ami, v: &lekha) -> Arg` | Add one allowed value (Pirbaba spelling of upstream value_parser(PossibleValuesParser::new([..]))); repeat per value. |
+| `Arg::sombhobbo_man(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `possible_value`. |
+| `Arg::takes_value(&bodlano ami, v: bul) -> Arg` | Force whether the arg consumes a value (default: inferred from action). |
+| `Arg::hide(&bodlano ami, v: bul) -> Arg` | Builder: set hide; mutates the shared handle and returns it for chaining. |
+| `Arg::lukao(&bodlano ami, v: bul) -> Arg` | Banglish alias of `hide`. |
+| `Arg::get_id(&ami, out: &bodlano nijlekha) -> bul` | Copy id into `out`; true if set/present. |
+| `Arg::conflicts_with(&bodlano ami, id: &lekha) -> Arg` | Add conflicts with entry; builder, returns handle for chaining. |
+| `Arg::birodh(&bodlano ami, id: &lekha) -> Arg` | Banglish alias of `conflicts_with`. |
+| `Arg::conflicts_with_all(&bodlano ami, ids: &vektor<nijlekha>) -> Arg` | Add conflicts with all entry; builder, returns handle for chaining. |
+| `Arg::requires(&bodlano ami, id: &lekha) -> Arg` | Add requires entry; builder, returns handle for chaining. |
+| `Arg::dorkar(&bodlano ami, id: &lekha) -> Arg` | Banglish alias of `requires`. |
+| `Arg::requires_all(&bodlano ami, ids: &vektor<nijlekha>) -> Arg` | Add requires all entry; builder, returns handle for chaining. |
+| `Arg::required_unless_present(&bodlano ami, id: &lekha) -> Arg` | Builder: set required unless present; mutates the shared handle and returns it for chaining. |
+| `Arg::required_unless_present_any(&bodlano ami, ids: &vektor<nijlekha>) -> Arg` | Builder: set required unless present any; mutates the shared handle and returns it for chaining. |
+| `Arg::required_unless_present_all(&bodlano ami, ids: &vektor<nijlekha>) -> Arg` | Builder: set required unless present all; mutates the shared handle and returns it for chaining. |
+| `Arg::exclusive(&bodlano ami, v: bul) -> Arg` | Builder: set exclusive; mutates the shared handle and returns it for chaining. |
+| `Arg::ekmatro(&bodlano ami, v: bul) -> Arg` | Banglish alias of `exclusive`. |
+| `Arg::num_args(&bodlano ami, n: songkhya) -> Arg` | Require exactly n values per occurrence; builder. |
+| `Arg::maner_sonkha(&bodlano ami, n: songkhya) -> Arg` | Banglish alias of `num_args`. |
+| `Arg::num_args_range(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Require lo..=hi values per occurrence (no range-literal type; spelled as two ints). |
+| `Arg::num_args_min(&bodlano ami, lo: songkhya) -> Arg` | Require at least lo values per occurrence. |
+| `Arg::num_args_max(&bodlano ami, hi: songkhya) -> Arg` | Require at most hi values per occurrence. |
+| `Arg::num_args_any(&bodlano ami) -> Arg` | Allow any number of values (0..) per occurrence. |
+| `Arg::value_delimiter(&bodlano ami, c: &lekha) -> Arg` | Split each value on the first byte of `c` (e.g. ","); builder. |
+| `Arg::man_bhag(&bodlano ami, c: &lekha) -> Arg` | Banglish alias of `value_delimiter`. |
+| `Arg::allow_hyphen_values(&bodlano ami, v: bul) -> Arg` | Builder: set allow hyphen values; mutates the shared handle and returns it for chaining. |
+| `Arg::hyphen_man(&bodlano ami, v: bul) -> Arg` | Banglish alias of `allow_hyphen_values`. |
+| `Arg::allow_negative_numbers(&bodlano ami, v: bul) -> Arg` | Builder: set allow negative numbers; mutates the shared handle and returns it for chaining. |
+| `Arg::require_equals(&bodlano ami, v: bul) -> Arg` | Builder: set require equals; mutates the shared handle and returns it for chaining. |
+| `Arg::soman_chai(&bodlano ami, v: bul) -> Arg` | Banglish alias of `require_equals`. |
+| `Arg::default_missing_value(&bodlano ami, v: &lekha) -> Arg` | Builder: set default missing value; mutates the shared handle and returns it for chaining. |
+| `Arg::na_thakle_man(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `default_missing_value`. |
+| `Arg::default_value_add(&bodlano ami, v: &lekha) -> Arg` | Append one value to the default-values list; builder. |
+| `Arg::default_values(&bodlano ami, vals: &vektor<nijlekha>) -> Arg` | Set the default-values list from a vektor<nijlekha>; builder. |
+| `Arg::action_set_false(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_SET_FALSE (flag, absent = true, present = false). |
+| `Arg::action_help(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_HELP (display help when present; implemented, untested per PARITY). |
+| `Arg::action_version(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_VERSION (display version when present; implemented, untested per PARITY). |
+| `Arg::value_parser_i64(&bodlano ami) -> Arg` | Typed parser: values must parse as i64 or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_u64(&bodlano ami) -> Arg` | Typed parser: values must parse as u64 or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_ranged_i64(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Typed parser: values must parse as ranged i64 or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_ranged_u64(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Typed parser: values must parse as ranged u64 or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_f64(&bodlano ami) -> Arg` | Typed parser: values must parse as f64 or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_bool(&bodlano ami) -> Arg` | Typed parser: values must parse as bool or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_boolish(&bodlano ami) -> Arg` | Typed parser: values must parse as boolish or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_non_empty_string(&bodlano ami) -> Arg` | English `String` out-param variant of `value_parser_non_empty`. |
+| `Arg::value_parser_custom(&bodlano ami, f: fn(songkhya, songkhya) -> songkhya) -> Arg` | Custom validator fn(ptr,len)->songkhya, nonzero = valid (CL13; not upstream fn(&str)->Result). |
+| `Arg::value_parser_custom_msg(&bodlano ami, f: fn(songkhya, songkhya) -> songkhya, msg: &lekha) -> Arg` | Custom validator with a custom error message. |
+| `Arg::man_jachai(&bodlano ami, f: fn(songkhya, songkhya) -> songkhya) -> Arg` | Banglish alias of `value_parser_custom`. |
+| `Arg::value_hint(&bodlano ami, hint: songkhya) -> Arg` | Builder: set value hint; mutates the shared handle and returns it for chaining. |
+| `Arg::maner_ingit(&bodlano ami, hint: songkhya) -> Arg` | Banglish alias of `value_hint`. |
+| `Arg::alias(&bodlano ami, v: &lekha) -> Arg` | Add alias entry; builder, returns handle for chaining. |
+| `Arg::onno_nam(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `alias`. |
+| `Arg::visible_alias(&bodlano ami, v: &lekha) -> Arg` | Add visible alias entry; builder, returns handle for chaining. |
+| `Arg::dekha_onno_nam(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `visible_alias`. |
+| `Arg::global(&bodlano ami, v: bul) -> Arg` | Builder: set global; mutates the shared handle and returns it for chaining. |
+| `Arg::sorbotro(&bodlano ami, v: bul) -> Arg` | Banglish alias of `global`. |
+| `Arg::env(&bodlano ami, v: &lekha) -> Arg` | Builder: set env; mutates the shared handle and returns it for chaining. |
+| `Arg::poribesh(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `env`. |
+| `Arg::hide_env(&bodlano ami, v: bul) -> Arg` | Builder: set hide env; mutates the shared handle and returns it for chaining. |
+| `Arg::hide_env_values(&bodlano ami, v: bul) -> Arg` | Builder: set hide env values; mutates the shared handle and returns it for chaining. |
+| `Arg::hide_default_value(&bodlano ami, v: bul) -> Arg` | Builder: set hide default value; mutates the shared handle and returns it for chaining. |
+| `Arg::hide_possible_values(&bodlano ami, v: bul) -> Arg` | Builder: set hide possible values; mutates the shared handle and returns it for chaining. |
+| `Arg::long_help(&bodlano ami, v: &lekha) -> Arg` | Builder: set long help; mutates the shared handle and returns it for chaining. |
+| `Arg::lomba_sahajjo(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `long_help`. |
+| `Arg::help_heading(&bodlano ami, v: &lekha) -> Arg` | Builder: set help heading; mutates the shared handle and returns it for chaining. |
+| `Arg::sahajjo_shironam(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `help_heading`. |
+| `Arg::display_order(&bodlano ami, n: songkhya) -> Arg` | Builder: set display order; mutates the shared handle and returns it for chaining. |
+| `Arg::dekhanor_krom(&bodlano ami, n: songkhya) -> Arg` | Banglish alias of `display_order`. |
+| `Arg::next_line_help(&bodlano ami, v: bul) -> Arg` | Builder: set next line help; mutates the shared handle and returns it for chaining. |
+| `Arg::overrides_with(&bodlano ami, id: &lekha) -> Arg` | Declare that this arg overrides (replaces) the named arg when both are present; builder. |
+| `Arg::args_override_self(&bodlano ami, v: bul) -> Arg` | Allow later occurrences of this arg to override earlier ones; builder. |
+| `Arg::get_long(&ami, out: &bodlano nijlekha) -> bul` | Copy long into `out`; true if set/present. |
+| `Arg::get_long_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_long`. |
+| `Arg::get_short(&ami) -> songkhya` | Introspection: short-flag byte, 0 if none. |
+| `Arg::get_help(&ami, out: &bodlano nijlekha) -> bul` | Copy help into `out`; true if set/present. |
+| `Arg::get_help_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_help`. |
+| `Arg::get_long_help(&ami, out: &bodlano nijlekha) -> bul` | Copy long help into `out`; true if set/present. |
+| `Arg::is_required(&ami) -> bul` | Predicate: true iff required is set/true. |
+| `Arg::is_positional(&ami) -> bul` | Predicate: true iff positional is set/true. |
+| `Arg::is_global(&ami) -> bul` | Predicate: true iff global is set/true. |
+| `Arg::is_hide_set(&ami) -> bul` | Predicate: true iff hide set is set/true. |
+| `Arg::get_action(&ami) -> songkhya` | Introspection: current CLAP_ACTION_* value. |
+| `Arg::get_value_name(&ami, out: &bodlano nijlekha) -> bul` | Copy value name into `out`; true if set/present. |
+| `Arg::get_value_name_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_value_name`. |
+| `Arg::get_possible_values_count(&ami) -> songkhya` | Introspection: number of possible values. |
+| `Arg::get_possible_value_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Introspection: copy possible value at idx into `out`; true if in range. |
+| `Arg::get_possible_value_at_string(&ami, idx: songkhya, out: &bodlano String) -> bul` | English `String` out-param variant of `get_possible_value_at`. |
+| `Arg::get_aliases_count(&ami) -> songkhya` | Introspection: number of aliases. |
+| `Arg::get_alias_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Introspection: copy alias at idx into `out`; true if in range. |
+| `Arg::get_alias_at_string(&ami, idx: songkhya, out: &bodlano String) -> bul` | English `String` out-param variant of `get_alias_at`. |
+| `Arg::get_env(&ami, out: &bodlano nijlekha) -> bul` | Copy env into `out`; true if set/present. |
+| `Arg::get_env_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_env`. |
+| `Arg::get_default_value(&ami, out: &bodlano nijlekha) -> bul` | Copy default value into `out`; true if set/present. |
+| `Arg::get_num_args_min(&ami) -> songkhya` | Introspection: minimum values per occurrence (-1 = unset internally; check before trusting). |
+| `Arg::get_num_args_max(&ami) -> songkhya` | Introspection: maximum values per occurrence (-1 unset / -2 unbounded internally). |
+| `Arg::get_value_hint(&ami) -> songkhya` | Introspection: current CLAP_HINT_* value hint. |
+| `Arg::get_display_order(&ami) -> songkhya` | Introspection: effective display order (explicit, auto-assigned, or 999 when auto-assignment disabled). |
+| `Arg::get_help_heading(&ami, out: &bodlano nijlekha) -> bul` | Copy help heading into `out`; true if set/present. |
+| `Arg::get_id_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_id`. |
+| `Arg::আইডি_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল` | Bangla alias of `get_id` (নিজলেখা out-param). |
+| `Arg::last(&bodlano ami, v: bul) -> Arg` | Positional only accepted after `--` (usage `[-- <NAME>]`); builder. |
+| `Arg::shesh(&bodlano ami, v: bul) -> Arg` | Banglish alias of `last`. |
+| `Arg::trailing_var_arg(&bodlano ami, v: bul) -> Arg` | Capture all remaining argv verbatim as values (implies allow_hyphen_values + num_args 1..); builder. |
+| `Arg::default_value_if(&bodlano ami, cond: &lekha, value: &lekha) -> Arg` | Conditional default: cond is packed "id=value" (or bare "id" = present), value is the default applied when it matches (CL14 packing; upstream takes 3 args). |
+| `Arg::default_value_ifs(&bodlano ami, cond: &lekha, value: &lekha) -> Arg` | Add another conditional-default rule (same packed form; first matching rule wins). |
+| `Arg::is_last(&ami) -> bul` | Predicate: true iff last is set/true. |
+| `Arg::is_trailing_var_arg(&ami) -> bul` | Predicate: true iff trailing var arg is set/true. |
+| `Arg::possible_value_help(&bodlano ami, v: &lekha, help: &lekha) -> Arg` | Add possible value help entry; builder, returns handle for chaining. |
+| `Arg::sombhobbo_man_sahajjo(&bodlano ami, v: &lekha, help: &lekha) -> Arg` | Banglish alias of `possible_value_help`. |
+| `Arg::possible_value_hide(&bodlano ami, v: &lekha) -> Arg` | Add possible value hide entry; builder, returns handle for chaining. |
+| `Arg::sombhobbo_man_lukao(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `possible_value_hide`. |
+| `Arg::possible_value_alias(&bodlano ami, v: &lekha, alias: &lekha) -> Arg` | Add possible value alias entry; builder, returns handle for chaining. |
+| `Arg::possible_value_visible_alias(&bodlano ami, v: &lekha, alias: &lekha) -> Arg` | Add possible value visible alias entry; builder, returns handle for chaining. |
+| `Arg::ignore_case(&bodlano ami, v: bul) -> Arg` | Builder: set ignore case; mutates the shared handle and returns it for chaining. |
+| `Arg::boro_chhoto_ek(&bodlano ami, v: bul) -> Arg` | Banglish alias of `ignore_case`. |
+| `Arg::value_enum(&bodlano ami, e: &ValueEnum) -> Arg` | Attach a ValueEnum: copies its variants/help/hide/aliases/ignore_case into this arg as possible values. |
+| `Arg::maner_prokar(&bodlano ami, e: &ValueEnum) -> Arg` | Banglish alias of `value_enum`. |
+| `Arg::value_parser_os_string(&bodlano ami) -> Arg` | English `String` out-param variant of `value_parser_os`. |
+| `Arg::value_parser_path_buf(&bodlano ami) -> Arg` | Typed parser: values must parse as path buf or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::os_man(&bodlano ami) -> Arg` | Banglish alias of `value_parser_os_string`. |
+| `Arg::is_ignore_case(&ami) -> bul` | Predicate: true iff ignore case is set/true. |
+| `Arg::is_os_string(&ami) -> bul` | English `String` out-param variant of `is_os`. |
+| `Arg::সম্ভাব্য_মান_সাহায্য(&বদলানো আমি, v: &লেখা, help: &লেখা) -> Arg` | Bangla alias of `possible_value_help`. |
+| `Arg::সম্ভাব্য_মান_লুকাও(&বদলানো আমি, v: &লেখা) -> Arg` | Bangla alias of `possible_value_hide`. |
+| `Arg::মানের_প্রকার(&বদলানো আমি, e: &ValueEnum) -> Arg` | Bangla alias of `value_enum`. |
+| `Arg::ওএস_মান(&বদলানো আমি) -> Arg` | Bangla alias of `value_parser_os_string`. |
+| `Arg::default_value_os(&bodlano ami, v: &OsString) -> Arg` | Builder: set default value os; mutates the shared handle and returns it for chaining. |
+| `Arg::default_values_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg` | Set raw-byte default values; note vals is vektor<songkhya> of OsString handles-as-words, not vektor<OsString>. |
+| `Arg::value_parser(&bodlano ami, vp: &ValueParser) -> Arg` | Attach a ValueParser handle (built directly or via value_parser! macro); builder. |
+
+## ArgMatches (57 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `ArgMatches::get_one(&ami, id: &lekha, out: &bodlano nijlekha) -> bul` | Copy the (last) value for id into `out`; true if present (incl. default/env), false if absent. No unknown-id error — see try_get_one. |
+| `ArgMatches::ekta_nao(&ami, id: &lekha, out: &bodlano nijlekha) -> bul` | Banglish alias of `get_one`. |
+| `ArgMatches::get_one_or(&ami, id: &lekha, fallback: &lekha, out: &bodlano nijlekha) -> bul` | Like get_one, but copies `fallback` into `out` when absent; return still reports presence. |
+| `ArgMatches::contains_id(&ami, id: &lekha) -> bul` | True iff id has any stored value (default/env count as present). |
+| `ArgMatches::ache_ki(&ami, id: &lekha) -> bul` | Banglish alias of `contains_id`. |
+| `ArgMatches::get_flag(&ami, id: &lekha) -> bul` | True iff id is present with value "true" (SetTrue/SetFalse flags). |
+| `ArgMatches::potaka_nao(&ami, id: &lekha) -> bul` | Banglish alias of `get_flag`. |
+| `ArgMatches::get_count(&ami, id: &lekha) -> songkhya` | Number of stored values/occurrences for id (Count action and Append both surface here). |
+| `ArgMatches::gona_nao(&ami, id: &lekha) -> songkhya` | Banglish alias of `get_count`. |
+| `ArgMatches::get_many_count(&ami, id: &lekha) -> songkhya` | Alias of `get_count`: number of stored values for id. |
+| `ArgMatches::get_many_at(&ami, id: &lekha, idx: songkhya, out: &bodlano nijlekha) -> bul` | Copy the idx-th value for id into `out`; true if it exists. |
+| `ArgMatches::get_many(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Append all values for id to `out` vektor (caller inits/clears); returns count appended. |
+| `ArgMatches::onek_nao(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Banglish alias of `get_many`. |
+| `ArgMatches::get_one_i64(&ami, id: &lekha, fallback: songkhya) -> songkhya` | Typed getter: parse stored value as i64 (u64 = signed-word bit pattern, CL19), `fallback` if absent/unparseable. |
+| `ArgMatches::value_source(&ami, id: &lekha) -> songkhya` | CLAP_SOURCE_* for id: NONE / COMMAND_LINE / DEFAULT / ENV. |
+| `ArgMatches::maner_utso(&ami, id: &lekha) -> songkhya` | Banglish alias of `value_source`. |
+| `ArgMatches::subcommand_name(&ami, out: &bodlano nijlekha) -> bul` | Copy the matched subcommand canonical name into `out`; true if a subcommand matched. |
+| `ArgMatches::upo_adesher_nam(&ami, out: &bodlano nijlekha) -> bul` | Banglish alias of `subcommand_name`. |
+| `ArgMatches::has_subcommand(&ami) -> bul` | Predicate: true iff it has subcommand. |
+| `ArgMatches::subcommand_matches(&ami) -> ArgMatches` | The matched subcommand ArgMatches handle (empty handle if none — check has_subcommand first). |
+| `ArgMatches::upo_adesher_mil(&ami) -> ArgMatches` | Banglish alias of `subcommand_matches`. |
+| `ArgMatches::get_one_string(&ami, id: &lekha, out: &bodlano String) -> bul` | English `String` out-param variant of `get_one`. |
+| `ArgMatches::একটা_নাও(&আমি, id: &লেখা, out: &বদলানো নিজলেখা) -> বুল` | Bangla alias of `get_one` (নিজলেখা out-param). |
+| `ArgMatches::get_one_or_string(&ami, id: &lekha, fallback: &lekha, out: &bodlano String) -> bul` | English `String` out-param variant of `get_one_or`. |
+| `ArgMatches::get_many_at_string(&ami, id: &lekha, idx: songkhya, out: &bodlano String) -> bul` | English `String` out-param variant of `get_many_at`. |
+| `ArgMatches::get_many_string(&ami, id: &lekha, out: &bodlano Vec<String>) -> songkhya` | English `String` out-param variant of `get_many`. |
+| `ArgMatches::অনেক_নাও(&আমি, id: &লেখা, out: &বদলানো ভেক্টর<নিজলেখা>) -> সংখ্যা` | Bangla alias of `get_many` (ভেক্টর<নিজলেখা> out-param). |
+| `ArgMatches::subcommand_name_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `subcommand_name`. |
+| `ArgMatches::get_one_u64(&ami, id: &lekha, fallback: songkhya) -> songkhya` | Typed getter: parse stored value as u64 (u64 = signed-word bit pattern, CL19), `fallback` if absent/unparseable. |
+| `ArgMatches::get_one_f64(&ami, id: &lekha, fallback: doshomik64) -> doshomik64` | Typed getter: parse stored value as f64 (u64 = signed-word bit pattern, CL19), `fallback` if absent/unparseable. |
+| `ArgMatches::get_one_bool(&ami, id: &lekha, fallback: bul) -> bul` | Typed getter: parse stored value as bool (u64 = signed-word bit pattern, CL19), `fallback` if absent/unparseable. |
+| `ArgMatches::ids_count(&ami) -> songkhya` | Number of distinct ids present (upstream ids() iterator, count+at form). |
+| `ArgMatches::ids_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Copy the idx-th present id into `out`; true if in range. |
+| `ArgMatches::ids_at_string(&ami, idx: songkhya, out: &bodlano String) -> bul` | English `String` out-param variant of `ids_at`. |
+| `ArgMatches::index_of(&ami, id: &lekha) -> songkhya` | Sequence index of id first occurrence in argv order, -1 if absent. |
+| `ArgMatches::suchok(&ami, id: &lekha) -> songkhya` | Banglish alias of `index_of`. |
+| `ArgMatches::get_occurrences_count(&ami, id: &lekha) -> songkhya` | Number of occurrences (flag repetitions) recorded for id. |
+| `ArgMatches::get_occurrence_count(&ami, id: &lekha, occ_idx: songkhya) -> songkhya` | Number of values in occurrence occ_idx of id. |
+| `ArgMatches::get_occurrence_at(&ami, id: &lekha, occ_idx: songkhya, val_idx: songkhya, out: &bodlano nijlekha) -> bul` | Copy value val_idx of occurrence occ_idx of id into `out`; true if it exists. |
+| `ArgMatches::remove_one(&bodlano ami, id: &lekha, out: &bodlano nijlekha) -> bul` | Copy last value for id to `out` and remove all its entries; true if something was present (upstream remove_one -> Option). |
+| `ArgMatches::remove_one_string(&bodlano ami, id: &lekha, out: &bodlano String) -> bul` | English `String` out-param variant of `remove_one`. |
+| `ArgMatches::remove_many(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Copy all values for id to `out` and remove its entries; returns count removed. |
+| `ArgMatches::try_get_one(&ami, id: &lekha, out: &bodlano nijlekha) -> songkhya` | Tri-state get_one: 1 present (copied), 0 absent, -1 unknown id (upstream Result<Option<T>>; CL3). |
+| `ArgMatches::try_get_one_string(&ami, id: &lekha, out: &bodlano String) -> songkhya` | English `String` out-param variant of `try_get_one`. |
+| `ArgMatches::try_get_many(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Count copied to `out`, or -1 for unknown id. |
+| `ArgMatches::get_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Flattened all-values form: same as get_many (per-occurrence detail via get_occurrence_*). |
+| `ArgMatches::get_one_os(&ami, id: &lekha, out: &bodlano OsString) -> bul` | Copy one os into `out`; true if set/present. |
+| `ArgMatches::ekta_os_nao(&ami, id: &lekha, out: &bodlano OsString) -> bul` | Banglish alias of `get_one_os`. |
+| `ArgMatches::get_many_os_at(&ami, id: &lekha, idx: songkhya, out: &bodlano OsString) -> bul` | Introspection: copy many os at idx into `out`; true if in range. |
+| `ArgMatches::get_value_enum(&ami, id: &lekha, out: &bodlano nijlekha) -> bul` | Copy value enum into `out`; true if set/present. |
+| `ArgMatches::get_value_enum_index(&ami, id: &lekha) -> songkhya` | Index of the stored value within the arg possible-values/variants, -1 if absent/unknown. |
+| `ArgMatches::একটা_ওএস_নাও(&আমি, id: &লেখা, out: &বদলানো OsString) -> বুল` | Bangla alias of `get_one_os`. |
+| `ArgMatches::try_get_one_i64(&ami, id: &lekha, out: &bodlano songkhya) -> songkhya` | Typed tri-state getter (i64): 1 present (written to out), 0 absent, -1 unknown id, -2 downcast mismatch. |
+| `ArgMatches::try_get_one_u64(&ami, id: &lekha, out: &bodlano songkhya) -> songkhya` | Typed tri-state getter (u64): 1 present (written to out), 0 absent, -1 unknown id, -2 downcast mismatch. |
+| `ArgMatches::try_get_one_f64(&ami, id: &lekha, out: &bodlano doshomik64) -> songkhya` | Typed tri-state getter (f64): 1 present (written to out), 0 absent, -1 unknown id, -2 downcast mismatch. |
+| `ArgMatches::try_get_one_bool(&ami, id: &lekha, out: &bodlano bul) -> songkhya` | Typed tri-state getter (bool): 1 present (written to out), 0 absent, -1 unknown id, -2 downcast mismatch. |
+| `ArgMatches::try_get_one_os(&ami, id: &lekha, out: &bodlano OsString) -> songkhya` | Typed tri-state getter (os): 1 present (written to out), 0 absent, -1 unknown id, -2 downcast mismatch. |
+
+## ClapError (12 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `ClapError::kind(&ami) -> songkhya` | CLAP_ERR_* kind constant for this error/help/version display. |
+| `ClapError::dhoron(&ami) -> songkhya` | Banglish alias of `kind`. |
+| `ClapError::exit_code(&ami) -> songkhya` | Process exit code for this error (0 help/version, 2 parse errors, 101 debug asserts). |
+| `ClapError::beronor_code(&ami) -> songkhya` | Banglish alias of `exit_code`. |
+| `ClapError::message(&ami, out: &bodlano nijlekha) -> bul` | Copy the fully rendered message into `out`; always true. |
+| `ClapError::barta(&ami, out: &bodlano nijlekha) -> bul` | Banglish alias of `message`. |
+| `ClapError::print(&ami) -> songkhya` | Print message to stdout or stderr per use_stderr; returns bytes written. |
+| `ClapError::chhapao(&ami) -> songkhya` | Banglish alias of `print`. |
+| `ClapError::exit(&ami) -> songkhya` | Print message and exit the process with exit_code (never returns). |
+| `ClapError::message_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `message`. |
+| `ClapError::বার্তা(&আমি, out: &বদলানো নিজলেখা) -> বুল` | Bangla alias of `message` (নিজলেখা out-param). |
+| `ClapError::use_stderr(&ami) -> bul` | True if the message belongs on stderr (errors), false for stdout (help/version). |
+
+## ArgGroup (16 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `ArgGroup::notun(id: &lekha) -> ArgGroup` | Banglish constructor: new ArgGroup with this id. |
+| `ArgGroup::new(id: &lekha) -> ArgGroup` | English constructor: new ArgGroup with this id (same as `notun`). |
+| `ArgGroup::add_arg(&bodlano ami, id: &lekha) -> ArgGroup` | Add one member arg id to the group; builder (note: takes an id string, unlike Command::add_arg which takes an Arg handle). |
+| `ArgGroup::jukti_dao(&bodlano ami, id: &lekha) -> ArgGroup` | Banglish alias of `add_arg`. |
+| `ArgGroup::args(&bodlano ami, ids: &vektor<nijlekha>) -> ArgGroup` | Add member arg ids from a vektor<nijlekha>; builder. |
+| `ArgGroup::required(&bodlano ami, v: bul) -> ArgGroup` | Builder: set required; mutates the shared handle and returns it for chaining. |
+| `ArgGroup::abosshok(&bodlano ami, v: bul) -> ArgGroup` | Banglish alias of `required`. |
+| `ArgGroup::multiple(&bodlano ami, v: bul) -> ArgGroup` | Builder: set multiple; mutates the shared handle and returns it for chaining. |
+| `ArgGroup::onek(&bodlano ami, v: bul) -> ArgGroup` | Banglish alias of `multiple`. |
+| `ArgGroup::conflicts_with(&bodlano ami, id: &lekha) -> ArgGroup` | Add conflicts with entry; builder, returns handle for chaining. |
+| `ArgGroup::requires(&bodlano ami, id: &lekha) -> ArgGroup` | Add requires entry; builder, returns handle for chaining. |
+| `ArgGroup::get_id(&ami, out: &bodlano nijlekha) -> bul` | Copy id into `out`; true if set/present. |
+| `ArgGroup::is_required(&ami) -> bul` | Predicate: true iff required is set/true. |
+| `ArgGroup::is_multiple(&ami) -> bul` | Predicate: true iff multiple is set/true. |
+| `ArgGroup::get_args_count(&ami) -> songkhya` | Introspection: number of args. |
+| `ArgGroup::get_arg_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Introspection: copy arg at idx into `out`; true if in range. |
+
+## Man (12 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `Man::notun(cmd: &Command) -> Man` | Banglish constructor: man page for `cmd` (title defaults to command name, section 1). |
+| `Man::new(cmd: &Command) -> Man` | English constructor: same as `notun`. |
+| `Man::title(&bodlano ami, v: &lekha) -> Man` | Builder: set title; mutates the shared handle and returns it for chaining. |
+| `Man::section(&bodlano ami, v: &lekha) -> Man` | Builder: set section; mutates the shared handle and returns it for chaining. |
+| `Man::date(&bodlano ami, v: &lekha) -> Man` | Builder: set date; mutates the shared handle and returns it for chaining. |
+| `Man::source(&bodlano ami, v: &lekha) -> Man` | Builder: set source; mutates the shared handle and returns it for chaining. |
+| `Man::manual(&bodlano ami, v: &lekha) -> Man` | Builder: set manual; mutates the shared handle and returns it for chaining. |
+| `Man::render(&ami, out: &bodlano nijlekha) -> songkhya` | Render the full roff man page, appending to `out`; returns bytes appended. |
+| `Man::banao(&ami, out: &bodlano nijlekha) -> songkhya` | Banglish alias of `render`. |
+| `Man::render_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render`. |
+| `Man::get_filename(&ami, out: &bodlano nijlekha) -> bul` | Copy `<title>.<section>` filename into `out` (ignores title override, like upstream); always true. |
+| `Man::get_filename_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_filename`. |
+
+## Styles (11 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `Styles::notun() -> Styles` | Banglish constructor: Styles with clap default SGR codes per slot. |
+| `Styles::new() -> Styles` | English constructor: same defaults as `notun`. |
+| `Styles::header(&bodlano ami, code: &lekha) -> Styles` | Builder: set header; mutates the shared handle and returns it for chaining. |
+| `Styles::usage(&bodlano ami, code: &lekha) -> Styles` | Builder: set usage; mutates the shared handle and returns it for chaining. |
+| `Styles::literal(&bodlano ami, code: &lekha) -> Styles` | Builder: set literal; mutates the shared handle and returns it for chaining. |
+| `Styles::placeholder(&bodlano ami, code: &lekha) -> Styles` | Builder: set placeholder; mutates the shared handle and returns it for chaining. |
+| `Styles::error(&bodlano ami, code: &lekha) -> Styles` | Builder: set error; mutates the shared handle and returns it for chaining. |
+| `Styles::valid(&bodlano ami, code: &lekha) -> Styles` | Builder: set valid; mutates the shared handle and returns it for chaining. |
+| `Styles::invalid(&bodlano ami, code: &lekha) -> Styles` | Builder: set invalid; mutates the shared handle and returns it for chaining. |
+| `Styles::shironam(&bodlano ami, code: &lekha) -> Styles` | Banglish alias of `header`. |
+| `Styles::bhul_rong(&bodlano ami, code: &lekha) -> Styles` | Banglish alias of `error`. |
+
+## ValueEnum (16 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `ValueEnum::notun(name: &lekha) -> ValueEnum` | Banglish constructor: named value-enum builder (attach with Arg::value_enum). |
+| `ValueEnum::new(name: &lekha) -> ValueEnum` | English constructor: same as `notun`. |
+| `ValueEnum::variant(&bodlano ami, v: &lekha) -> ValueEnum` | Add variant entry; builder, returns handle for chaining. |
+| `ValueEnum::dhoron(&bodlano ami, v: &lekha) -> ValueEnum` | Banglish alias of `variant`. |
+| `ValueEnum::variant_help(&bodlano ami, v: &lekha, help: &lekha) -> ValueEnum` | Add variant help entry; builder, returns handle for chaining. |
+| `ValueEnum::variant_hide(&bodlano ami, v: &lekha) -> ValueEnum` | Add variant hide entry; builder, returns handle for chaining. |
+| `ValueEnum::variant_alias(&bodlano ami, v: &lekha, alias: &lekha) -> ValueEnum` | Add variant alias entry; builder, returns handle for chaining. |
+| `ValueEnum::variant_visible_alias(&bodlano ami, v: &lekha, alias: &lekha) -> ValueEnum` | Add variant visible alias entry; builder, returns handle for chaining. |
+| `ValueEnum::ignore_case(&bodlano ami, v: bul) -> ValueEnum` | Builder: set ignore case; mutates the shared handle and returns it for chaining. |
+| `ValueEnum::boro_chhoto_ek(&bodlano ami, v: bul) -> ValueEnum` | Banglish alias of `ignore_case`. |
+| `ValueEnum::get_name(&ami, out: &bodlano nijlekha) -> bul` | Copy name into `out`; true if set/present. |
+| `ValueEnum::variant_count(&ami) -> songkhya` | Number of variants declared so far. |
+| `ValueEnum::নতুন(name: &লেখা) -> ValueEnum` | Bangla alias of `ValueEnum::notun`. |
+| `ValueEnum::ধরন(&বদলানো আমি, v: &লেখা) -> ValueEnum` | Bangla alias of `variant`. |
+| `ValueEnum::ধরন_সাহায্য(&বদলানো আমি, v: &লেখা, help: &লেখা) -> ValueEnum` | Bangla alias of `variant_help`. |
+| `ValueEnum::ধরন_লুকাও(&বদলানো আমি, v: &লেখা) -> ValueEnum` | Bangla alias of `variant_hide`. |
+
+## OsString (13 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `OsString::notun() -> OsString` | Banglish constructor: empty owned byte string. |
+| `OsString::new() -> OsString` | English constructor: empty OsString (alias of `notun`). |
+| `OsString::from_lekha(v: &lekha) -> OsString` | Constructor from a string literal/view (copies bytes). |
+| `OsString::len(&ami) -> songkhya` | Byte length. |
+| `OsString::doirgho(&ami) -> songkhya` | Banglish alias of `len`. |
+| `OsString::byte_at(&ami, idx: songkhya) -> songkhya` | Byte at idx, or -1 if out of range. |
+| `OsString::bait_e(&ami, idx: songkhya) -> songkhya` | Banglish alias of `byte_at`. |
+| `OsString::is_valid_utf8(&ami) -> bul` | Predicate: true iff valid utf8 is set/true. |
+| `OsString::to_nijlekha(&ami, out: &bodlano nijlekha) -> bul` | Copy raw bytes into `out` nijlekha (may be invalid UTF-8); always true. |
+| `OsString::eq_lekha(&ami, v: &lekha) -> bul` | Byte-equality against a string literal/view. |
+| `OsString::নতুন() -> OsString` | Bangla alias of `OsString::notun`. |
+| `OsString::দৈর্ঘ্য(&আমি) -> সংখ্যা` | Bangla alias of `len`. |
+| `OsString::বাইট_এ(&আমি, idx: সংখ্যা) -> সংখ্যা` | Bangla alias of `byte_at`. |
+
+## CompletionCandidate (0 methods)
+
+No methods (CL36 cap): use the `clap_candidate_*` / `clap_completer_*` free functions below.
+
+## ValueParser (3 methods)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `ValueParser::notun(k: songkhya) -> ValueParser` | Banglish constructor from a CLAP_PARSER_* kind constant. |
+| `ValueParser::from_name(name: &lekha) -> ValueParser` | Constructor from a type name ("i64","u64","f64","bool","boolish","string","non_empty_string","os_string","path_buf","ranged_i64","ranged_u64"); unknown name falls back to string parser. |
+| `ValueParser::from_name_range(name: &lekha, lo: songkhya, hi: songkhya) -> ValueParser` | Ranged constructor from type name + lo/hi (i64/u64 promote to ranged kinds; unknown name falls back to ranged_i64). |
+
+## Free functions `clap_*` (61)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `clap_str_width(s: &lekha) -> songkhya` | Per-char unicode-width 0.2.3 display width of s (clap parity default). |
+| `clap_str_width_seq(s: &lekha) -> songkhya` | Sequence-aware display width of s (ZWJ/skin-tone/keycap/Bangla syllables); opt-in, deviates from clap. |
+| `clap_char_width(cp: songkhya) -> songkhya` | Display width of one codepoint (unicode-width 0.2.3 table). |
+| `clap_shell_from_name(name: &lekha) -> songkhya` | Map "bash"/"zsh"/"fish"/"elvish"/"powershell" to CLAP_SHELL_*; -1 if unknown. |
+| `clap_generate(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano nijlekha) -> songkhya` | AOT shell completions (clap_complete generate): append script for shell/bin to `out`; returns bytes appended, -1 bad shell. |
+| `clap_generate_string(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano String) -> songkhya` | English String out-param variant of `clap_generate`. |
+| `clap_generate_to_file(shell: songkhya, cmd: &Command, bin: &lekha, path: &lekha) -> songkhya` | Generate AOT completions and write them to `path`; returns bytes written / negative on error. |
+| `clap_complete_candidates(cmd: &Command, words: &vektor<nijlekha>, out: &bodlano vektor<nijlekha>) -> songkhya` | Values-only dynamic candidate helper: words after bin name, last word = current prefix; fills `out` with candidate values (help dropped), returns count. |
+| `clap_complete_registration(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano nijlekha) -> songkhya` | Render the dynamic-completion registration script for shell/bin into `out`; 0 ok, -1 bad shell. |
+| `clap_complete_registration_with(shell: songkhya, cmd: &Command, completer: &lekha, out: &bodlano nijlekha) -> songkhya` | Registration script with explicit completer path (bin defaults to command bin_name/name); 0 ok, -1 bad shell. |
+| `clap_complete_env_exit(cmd: &Command, bin: &lekha) -> songkhya` | Non-exiting form: -1 not completion, 0 handled, 2 upstream error printed to stderr. |
+| `clap_complete_env_with(cmd: &Command, bin: &lekha, completer: &lekha) -> songkhya` | clap_complete_env_exit with explicit completer path (used as-is, incl. empty). |
+| `clap_complete_env_with_nij(cmd: &Command, bin: &nijlekha, completer: &nijlekha) -> songkhya` | clap_complete_env_with for dynamically built nijlekha bin/completer strings. |
+| `clap_complete_env_var(cmd: &Command, var: &lekha, bin: &lekha) -> songkhya` | clap_complete_env_exit with a custom env var name instead of COMPLETE (upstream CompleteEnv::var). |
+| `clap_complete_env(cmd: &Command, bin: &lekha) -> bul` | Dynamic completion entry (upstream CompleteEnv::complete): false = not a completion call (run app), true = handled (exit 0); upstream errors print to stderr and exit 2. |
+| `clap_value_parser_kind(name: &lekha) -> songkhya` | Map a type name to CLAP_PARSER_* kind; -1 if unknown. |
+| `clap_matches_error_downcast(expected_fam: songkhya, actual_fam: songkhya, out: &bodlano nijlekha) -> songkhya` | Write upstream downcast message ("Could not downcast to X, need to downcast to Y") for family codes into `out`; returns 0. |
+| `clap_matches_error_unknown(out: &bodlano nijlekha) -> songkhya` | Write upstream unknown-id MatchesError message into `out`. |
+| `clap_is_sequence_width(cmd: &Command) -> bul` | True if sequence_width is enabled on cmd (free fn, CL36). |
+| `clap_arg_is_default_os(a: &Arg) -> bul` | True if the arg default came from default_value_os/default_values_os. |
+| `clap_arg_default_value_os_add(a: &bodlano Arg, v: &OsString) -> Arg` | Append one OsString default value to arg; returns the Arg handle (free fn, CL36). |
+| `clap_value_parser_ranged_i64(lo: songkhya, hi: songkhya) -> ValueParser` | Build a ranged-i64 ValueParser handle directly (lo..=hi). |
+| `clap_value_parser_ranged_u64(lo: songkhya, hi: songkhya) -> ValueParser` | Build a ranged-u64 ValueParser handle directly (lo..=hi, signed-word bit patterns). |
+| `clap_value_parser_kind_of(vp: &ValueParser) -> songkhya` | CLAP_PARSER_* kind stored in a ValueParser handle. |
+| `clap_value_family(m: &ArgMatches, id: &lekha) -> songkhya` | Stored value family code for id (for downcast messages); -1 unknown id. |
+| `clap_man_render_title(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man title section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_name_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man name section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_synopsis_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man synopsis section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_description_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man description section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_options_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man options section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_subcommands_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man subcommands section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_extra_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man extra section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_render_version_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man version section (roff, with preamble, upstream per-section form) into `out`; -1 if no version (upstream panics). |
+| `clap_man_render_authors_section(man: &Man, out: &bodlano nijlekha) -> songkhya` | Render man authors section (roff, with preamble, upstream per-section form) into `out`. |
+| `clap_man_generate_to(man: &Man, dir: &lekha) -> songkhya` | Write this one Man page into dir as <title>.<section>; 1 on success, negative on error. |
+| `clap_subcommand_help_heading(cmd: &bodlano Command, v: &lekha) -> Command` | Set subcommands-section heading / synopsis subcommand word; returns Command handle (free fn, CL36). |
+| `clap_next_display_order(cmd: &bodlano Command, n: songkhya) -> Command` | Reseed auto display-order counter to n, or disable auto-assignment with n<0 (unset = 999); returns Command handle (free fn, CL36). |
+| `clap_poroborti_dekhanor_krom(cmd: &bodlano Command, n: songkhya) -> Command` | Banglish alias of `clap_next_display_order`. |
+| `clap_try_get_matches_from_mut(cmd: &bodlano Command, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError>` | Alias of Command::try_get_matches_from (handles are already shared/reusable; free fn, CL36). |
+| `clap_chesta_mil_nao_hote_bodlano(cmd: &bodlano Command, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError>` | Banglish alias of `clap_try_get_matches_from_mut`. |
+| `clap_get_matches_mut(cmd: &bodlano Command) -> ArgMatches` | Alias of Command::get_matches (free fn, CL36). |
+| `clap_mil_nao_bodlano(cmd: &bodlano Command) -> ArgMatches` | Banglish alias of `clap_get_matches_mut`. |
+| `clap_command_display_order(cmd: &Command) -> songkhya` | Effective display order of cmd (finalizes parent counter first if registered). |
+| `clap_candidate_new(v: &lekha) -> CompletionCandidate` | New CompletionCandidate with this value (no methods on the type — CL36; use clap_candidate_* setters). |
+| `clap_candidate_help(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya` | Set candidate help text; returns songkhya slot value, NOT the candidate (no chaining). |
+| `clap_candidate_id(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya` | Set candidate id (dedup key); returns songkhya, not the candidate. |
+| `clap_candidate_tag(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya` | Set candidate tag/group heading; returns songkhya, not the candidate. |
+| `clap_candidate_display_order(cand: &bodlano CompletionCandidate, n: songkhya) -> songkhya` | Set candidate display order (n<0 unsets); returns songkhya, not the candidate. |
+| `clap_candidate_hide(cand: &bodlano CompletionCandidate, v: bul) -> songkhya` | Hide candidate from completion output; returns songkhya, not the candidate. |
+| `clap_arg_add_candidate(jarg: &bodlano Arg, cand: &CompletionCandidate) -> songkhya` | Add a static completion candidate to arg (prefix-filtered); returns candidate count. |
+| `clap_arg_value_completer(jarg: &bodlano Arg, f: fn(songkhya) -> songkhya) -> songkhya` | Register lazy custom completer fn(ctx)->songkhya for arg values (output not prefix-filtered); returns 0. |
+| `clap_arg_path_completer(jarg: &bodlano Arg, hint: songkhya) -> songkhya` | PathCompleter for arg: hint = CLAP_HINT_ANY_PATH/FILE_PATH/DIR_PATH/EXECUTABLE_PATH, 0 clears; returns stored hint. |
+| `clap_arg_path_extension(jarg: &bodlano Arg, ext: &lekha) -> songkhya` | Add a PathCompleter file extension (no leading dot); returns extension count. |
+| `clap_command_subcommand_completer(cmd: &bodlano Command, f: fn(songkhya) -> songkhya) -> songkhya` | Register lazy external-subcommand completer fn(ctx)->songkhya on cmd; returns 0. |
+| `clap_command_add_sub_candidate(cmd: &bodlano Command, cand: &CompletionCandidate) -> songkhya` | Add a static external-subcommand candidate to cmd; returns candidate count. |
+| `clap_completer_arg_index(ctx: songkhya) -> songkhya` | Inside a completer fn: index of the arg being completed, from ctx. |
+| `clap_completer_current(ctx: songkhya, out: &bodlano nijlekha) -> songkhya` | Inside a completer fn: copy the current word/prefix from ctx into `out`. |
+| `clap_completer_push(ctx: songkhya, cand: &CompletionCandidate) -> songkhya` | Inside a completer fn: push a CompletionCandidate into the result list. |
+| `clap_completer_push_value(ctx: songkhya, v: &lekha) -> songkhya` | Inside a completer fn: push a plain value candidate. |
+| `clap_arg_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya` | Add a hidden short alias (byte code c, e.g. 120 for x) to arg; returns short-alias count (free fn, CL36). |
+| `clap_arg_visible_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya` | Add a visible short alias (byte code c) to arg; returns short-alias count (free fn, CL36). |
+
+## Free functions, other public (13)
+
+| Signature (as in src/lib.prr) | Semantics |
+|---|---|
+| `lekhar_prostho_krom(s: &lekha) -> songkhya` | Banglish alias of `clap_str_width_seq`. |
+| `lekhar_prostho(s: &lekha) -> songkhya` | Banglish alias of `clap_str_width`. |
+| `jukti_notun(id: &lekha) -> Arg` | Free-function alias of `Arg::notun`. |
+| `যুক্তি_নতুন(id: &লেখা) -> Arg` | Bangla alias of `Arg::notun`. |
+| `adesh_notun(name: &lekha) -> Command` | Free-function alias of `Command::notun`. |
+| `আদেশ_নতুন(name: &লেখা) -> Command` | Bangla alias of `Command::notun`. |
+| `dol_notun(id: &lekha) -> ArgGroup` | Free-function alias of `ArgGroup::notun`. |
+| `man_generate_to(cmd: &Command, dir: &lekha) -> songkhya` | Write man pages for cmd + all (visible) subcommands into dir; returns files written, negative on error. |
+| `lekha_mil_lekha(a: &lekha, b: &lekha) -> bul` | String equality helper (lekha == lekha); leaked utility, not clap API — candidate for cl_ rename/internalising. |
+| `sompurno_banao(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano nijlekha) -> songkhya` | Banglish alias of `clap_generate`. |
+| `styles_notun() -> Styles` | Free-function alias of `Styles::notun`. |
+| `value_enum_notun(name: &lekha) -> ValueEnum` | Free-function alias of `ValueEnum::notun`. |
+| `os_string_notun() -> OsString` | Free-function alias of `OsString::notun`. |
+
+## Macros (4)
+
+Textual macros; arguments are expressions, expanded once each.
+Upstream literal-token forms (`arg!(-n --name <NAME>)`,
+`value_parser!(u64)`, zero-arg `command!()` from Cargo env)
+are not expressible yet (CL28/CL30/CL35).
+
+| Macro | Expands to |
+|---|---|
+| `command!()` | `Command::new("prog")` |
+| `command!($name)` | `Command::new($name)` |
+| `command!($name, $ver)` | `Command::new($name).version($ver)` |
+| `command!($name, $ver, $about)` | `Command::new($name).version($ver).about($about)` |
+| `arg!($id)` | `Arg::new($id)` |
+| `arg!($id, $long)` | `Arg::new($id).long($long)` |
+| `arg!($id, $long, $help)` | `Arg::new($id).long($long).help($help)` |
+| `command_bn!($name[, $ver])` | Banglish `Command::notun(...)` form |
+| `value_parser!($t)` | `ValueParser::from_name($t)` — bind to a variable, then `.value_parser(&vp)` |
+| `value_parser!($t, $lo, $hi)` | `ValueParser::from_name_range($t, $lo, $hi)` |
+
+## Constants (83)
+
+All `songkhya` (i64). Groups: `CLAP_ACTION_*` (SET, SET_TRUE,
+COUNT, APPEND, SET_FALSE, HELP, VERSION; + Banglish `kaj_*`
+and Bangla `কাজ_*` spellings for the first five),
+`CLAP_ERR_*` (17 upstream ErrorKinds; EMPTY_VALUE,
+VALUE_PARSER, TOO_MANY_OCCURRENCES are documented aliases of
+INVALID_VALUE, VALUE_VALIDATION, ARGUMENT_CONFLICT),
+`CLAP_COLOR_*` (AUTO/ALWAYS/NEVER), `CLAP_SHELL_*`
+(BASH/ZSH/FISH/ELVISH/POWERSHELL), `CLAP_HINT_*` (13 value
+hints), `CLAP_PARSER_*` (13 parser kinds), `CLAP_SOURCE_*`
+(NONE/COMMAND_LINE/DEFAULT/ENV; + `utso_poribesh`),
+`CLAP_STYLE_*` (HEADER/USAGE/LITERAL/PLACEHOLDER/ERROR/VALID/
+INVALID slot ids). Exact names/values: see `src/lib.prr`
+lines 27–153 (also reproduced in `api-inventory.txt`).
+
+## Localization (Step 7 G, opt-in)
+
+Upstream clap has no i18n; pirbaba-clap adds opt-in template
+localization. Default English is byte-identical to upstream.
+
+| Function | Semantics |
+|---|---|
+| `clap_set_locale(cmd: &bodlano Command, locale: songkhya) -> songkhya` | Set render locale: `CLAP_LOCALE_ENGLISH` (0, default), `CLAP_LOCALE_BANGLA` (1), `CLAP_LOCALE_BANGLISH` (2). Subcommands inherit the root locale unless set. Returns the locale. |
+| `clap_get_locale(cmd: &Command) -> songkhya` | Current locale word for this command (0 if unset). |
+| `clap_bhasha_bosao(cmd: &bodlano Command, locale: songkhya) -> songkhya` | Banglish alias of `clap_set_locale`. Constants: `bhasha_ingreji`/`bhasha_bangla`/`bhasha_banglish`. |
+
+Help headings (Usage/Commands/Arguments/Options, Print
+help/version, [default:]/[possible values:]) and the main error
+templates (error:, unexpected argument, unrecognized
+subcommand, required-not-provided, invalid value, similar-arg
+tip, try-'--help' footer) are translated. User-supplied text
+(about/help strings, values) is not translated; a user string
+containing a template phrase verbatim will be translated too
+(documented caveat). Colour styling of the `error:`/`Usage:`
+prefixes applies to the English forms only.
+
+| `clap_vec_str_copy(v: &vektor<nijlekha>, i: songkhya, out: &bodlano nijlekha) -> bul` | Copy element `i` without disturbing the vec (Pirbaba 0.12 `vektor_nao_dhar` moves out). |
+| `clap_vec_word_copy(v: &vektor<songkhya>, i: songkhya, out: &bodlano songkhya) -> bul` | Word-element version of the above. |
+
+| `get_value_enum_string(id, out: &bodlano String) -> bul` | Canonical variant name into a String (Step 7). |

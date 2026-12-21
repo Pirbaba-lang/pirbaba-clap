@@ -1,0 +1,94 @@
+use alloc;
+use io;
+use vec;
+use string;
+use clap;
+// Step 7 E: real-world consumer proof — a ripgrep-style flag
+// surface and a git-style subcommand tree in one program,
+// built only on pirbaba-clap's public API with lean imports
+// (see README "Method-cap budget"). Mode is chosen by the
+// first user argument being a git subcommand name; anything
+// else parses as the search tool. This is a consumer-shape
+// example, not a ripgrep/git clone.
+fn search_cmd() -> Command {
+  let mut cmd: Command = Command::new("psearch").version("1.0.0")
+    .about("Search for a pattern in files");
+  let mut a1: Arg = cmd.arg_new("ignore-case").short("i").long("ignore-case").action_set_true().help("Case insensitive search");
+  let mut a2: Arg = cmd.arg_new("line-number").short("n").long("line-number").action_set_true().help("Show line numbers");
+  let mut a3: Arg = cmd.arg_new("fixed-strings").short("F").long("fixed-strings").action_set_true().help("Treat pattern as literal");
+  let mut a4: Arg = cmd.arg_new("word-regexp").short("w").long("word-regexp").action_set_true().help("Match whole words");
+  let mut a5: Arg = cmd.arg_new("hidden").long("hidden").action_set_true().help("Search hidden files");
+  let mut a6: Arg = cmd.arg_new("glob").short("g").long("glob").value_name("GLOB").action_append().help("Include/exclude files matching GLOB");
+  let mut a7: Arg = cmd.arg_new("max-count").short("m").long("max-count").value_name("NUM").help("Stop after NUM matches per file");
+  let mut a8: Arg = cmd.arg_new("threads").short("j").long("threads").value_name("NUM").help("Number of threads").default_value("0");
+  let mut a9: Arg = cmd.arg_new("color").long("color").value_name("WHEN").help("Colour output")
+    .possible_value("auto").possible_value("always").possible_value("never").default_value("auto");
+  let mut a10: Arg = cmd.arg_new("pattern").help("Pattern to search for").required(true);
+  let mut a11: Arg = cmd.arg_new("path").help("Path to search").action_append();
+  return cmd;
+}
+fn git_cmd() -> Command {
+  let mut cmd: Command = Command::new("pgit").version("1.0.0")
+    .about("A version control system").subcommand_required(true);
+  let mut clone: Command = cmd.subcommand_new("clone").about("Clone a repository");
+  let mut c1: Arg = clone.arg_new("depth").long("depth").value_name("NUM").help("Create a shallow clone");
+  let mut c2: Arg = clone.arg_new("repository").help("Repository to clone").required(true);
+  let mut add: Command = cmd.subcommand_new("add").about("Add file contents to the index");
+  let mut d1: Arg = add.arg_new("force").short("f").long("force").action_set_true().help("Allow adding ignored files");
+  let mut d2: Arg = add.arg_new("pathspec").help("Files to add").action_append().required(true);
+  let mut commit: Command = cmd.subcommand_new("commit").about("Record changes to the repository");
+  let mut e1: Arg = commit.arg_new("message").short("m").long("message").value_name("MSG").help("Commit message").required(true);
+  let mut e2: Arg = commit.arg_new("all").short("a").long("all").action_set_true().help("Stage all modified files");
+  let mut status: Command = cmd.subcommand_new("status").about("Show the working tree status");
+  let mut s1: Arg = status.arg_new("short").short("s").long("short").action_set_true().help("Short format");
+  let mut log: Command = cmd.subcommand_new("log").about("Show commit logs");
+  let mut l1: Arg = log.arg_new("max-count").short("n").long("max-count").value_name("NUM").help("Limit number of commits");
+  let mut l2: Arg = log.arg_new("oneline").long("oneline").action_set_true().help("One line per commit");
+  return cmd;
+}
+fn main() -> i64 {
+  // Peek argv[1]: git subcommand names route to the git tree.
+  let mut first: String = string_new();
+  let s0: i64 = string_init(&mut first);
+  unsafe {
+    if argc() > 1 {
+      let p: i64 = arg(1);
+      let mut i: i64 = 0;
+      while load8(p, i) != 0 { i = i + 1; }
+      let mut j: i64 = 0;
+      while j < i { let b: bool = string_push_byte(&mut first, load8(p, j)); j = j + 1; }
+    }
+  }
+  let mut is_git: bool = false;
+  if string_eq_str(&first, "clone") { is_git = true; }
+  if string_eq_str(&first, "add") { is_git = true; }
+  if string_eq_str(&first, "commit") { is_git = true; }
+  if string_eq_str(&first, "status") { is_git = true; }
+  if string_eq_str(&first, "log") { is_git = true; }
+  if string_eq_str(&first, "git-help") { is_git = true; }
+  if is_git {
+    let mut cmd: Command = git_cmd();
+    if string_eq_str(&first, "git-help") {
+      let h: i64 = cmd.print_help();
+      return 0;
+    }
+    let mut m: ArgMatches = cmd.get_matches();
+    let mut sub: String = string_new();
+    let s1: i64 = string_init(&mut sub);
+    let has: bool = m.subcommand_name_string(&mut sub);
+    let a: i64 = print("git:");
+    let b: i64 = println_string(&sub);
+    return 0;
+  }
+  let mut cmd: Command = search_cmd();
+  let mut m: ArgMatches = cmd.get_matches();
+  let mut pat: String = string_new();
+  let s2: i64 = string_init(&mut pat);
+  let got: bool = m.get_one_string("pattern", &mut pat);
+  let a: i64 = print("search:");
+  let b: i64 = print_string(&pat);
+  if m.get_flag("ignore-case") { let c: i64 = print(" ignore-case"); }
+  if m.get_flag("line-number") { let d: i64 = print(" line-number"); }
+  let e: i64 = println("");
+  return 0;
+}

@@ -1,13 +1,17 @@
 # Pirbaba 0.12 re-pin checklist (pirbaba-clap)
 
-Status at Step 5 ship (2026-12-21): latest Pirbaba release is
-still **v0.11.0** (published 2026-12-20T03:11:24Z, checked with
-`gh release list --repo Pirbaba-lang/pirbaba-lang` at Step 5
-start, during, and again before the Step 5 push). Step 5
-therefore ships on released 0.11.0; CI installs the latest release, so CI will
-pick up 0.12 automatically once it exists — but the workarounds
-below must not be removed on assumption. Verify each against
-the released compiler first.
+**EXECUTED in Step 7 (2026-12-21).** Pirbaba 0.12.0 was
+published 2026-12-21T07:38:48Z mid-step; tarball
+checksum-verified (SHA256SUMS OK), installed fresh,
+`pirbaba version` = 0.12.0. `.arg()` repro passed and was
+restored (CL11 fixed); whole repo built on released 0.12
+(stricter borrow + `vektor_nao_dhar` move-out absorbed);
+package 0.7.0 requires Pirbaba >= 0.12. Release notes:
+CL28–CL37 dogfood fixes NOT in 0.12 (queued 0.13), so
+CL36/CL28/CL30/CL35/CL20 workarounds stay. Prebuilt
+`.prlib` caps lifted (>256 KiB, 2048 fns) — retried at
+0.7.0 publish. The checklist below is kept as the record
+of what was verified.
 
 When 0.12 is released:
 

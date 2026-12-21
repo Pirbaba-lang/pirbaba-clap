@@ -1,4 +1,12 @@
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 // Mirrors upstream clap examples/demo.rs shape (builder API form):
 // name/version/about/author, -n/--name, -c/--count default 1,

@@ -1,0 +1,8 @@
+[package]
+name = "realworld"
+version = "0.1.0"
+entry = "main.prr"
+output = "realworld"
+
+[dependencies]
+clap = { path = "../.." }

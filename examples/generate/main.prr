@@ -1,4 +1,12 @@
-use std;
+use alloc;
+use io;
+use vec;
+use string;
+use unicode;
+use file;
+use fs;
+use env;
+use process;
 use clap;
 // Completions + man page generation demo (clap_complete /
 // clap_mangen equivalents): --generate bash|zsh|fish|elvish|

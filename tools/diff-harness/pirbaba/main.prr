@@ -1,4 +1,12 @@
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 // pirbaba-clap side of the diff harness; trees mirror
 // ../src/main.rs exactly. Usage: clap-diff-pr <tree> <output>
@@ -161,7 +169,7 @@ kaj push(v: &bodlano vektor<nijlekha>, s: &lekha) -> songkhya {
   dhoro bodlano x: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano x);
   dhoro b: bul = lekha_jog(&bodlano x, s);
-  dhoro p: songkhya = vektor_dhokao_dhar(v, &x);
+  dhoro p: songkhya = vektor_dhokao_dhar(v, &bodlano x);
   dhoro r: songkhya = nijlekha_shuru(&bodlano x);
   ferot p;
 }

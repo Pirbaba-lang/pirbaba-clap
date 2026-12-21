@@ -1,4 +1,12 @@
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 // Subcommand example: `gitish add <file>` / `gitish status`
 kaj mul() -> songkhya {

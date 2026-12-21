@@ -679,3 +679,39 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   the single largest API-shape constraint on the library:
   upstream method-shaped surface cannot be mirrored until
   the cap lifts.
+
+## CL39 — std env lookup opens /proc/self/environ on every call (Step 7)
+
+- Minimal shape: any program calling env lookup in a loop
+  (pirbaba-clap help rendering: COLUMNS + NO_COLOR checks
+  per arg line). `strace -c` on 5000 help renders:
+  29,007 open/read/close triples (~6 per render), 70,446
+  failing ioctls (terminal size probes).
+- Expected: env read once (cached snapshot + overlay), or a
+  public cached lookup; terminal size/tty cached per process
+  or cheap.
+- Actual: `env_i_get` reads /proc/self/environ whole on
+  every call (std/env.prr). Help rendering was ~53x slower
+  than real clap largely for this reason.
+- Severity: medium-high for CLI libraries (every render/
+  parse pays file I/O); also surprising side effect surface.
+- Workaround: render/parse-scoped cache in pirbaba-clap
+  (COLUMNS/NO_COLOR/tty computed once per render/parse);
+  help ~53x -> ~6x vs real clap measured.
+- Agents: 3-5 (std env caching + overlay invalidation).
+
+## CL11 update (Step 7) — fixed in Pirbaba 0.12.0
+
+- `arg`/`jukti` unreserved; `.arg()` restored in
+  pirbaba-clap 0.7.0, repro-verified against released
+  0.12.0 (2026-12-21). Package now requires Pirbaba >= 0.12.
+
+## CL36 update (Step 7) — lean imports regain headroom
+
+- Cap still present in 0.12 (CL28-CL37 queued for 0.13).
+  pirbaba-clap switched to lean std imports
+  (alloc/io/vec/string/unicode/file/fs/env/process):
+  consumer probe full-`std` = 0 dummy methods build,
+  lean = 45+ build (50 fails). Library binary halved
+  (1,310,720 -> 618,496 B). Method-shaped API still cannot
+  grow under full std; free functions remain the surface.

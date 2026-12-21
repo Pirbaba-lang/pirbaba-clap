@@ -18,7 +18,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env tests/cases tools/derive; do
+for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env examples/realworld tests/cases tools/derive; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -52,6 +52,13 @@ OSENV=examples/os_env/os-env-demo
 DERIVE=examples/derive/derive-demo
 
 check "in-binary cases"        0 "PASS " - tests/cases/clap-cases
+# Step 7 F: API reference covers every public name in lib.prr
+check "api docs coverage"      0 "missing=0" - sh scripts/check_api_docs.sh
+# Step 7 E: real-world consumer shapes (ripgrep-style + git-style)
+check "realworld search"       0 "search:needle ignore-case line-number" - examples/realworld/realworld -in needle src
+check "realworld git commit"   0 "git:commit" - examples/realworld/realworld commit -m init
+check "realworld git help"     0 "Usage: pgit <COMMAND>" - examples/realworld/realworld git-help
+check "realworld search help"  0 "Usage: psearch [OPTIONS] <pattern> [path]..." - examples/realworld/realworld --help
 # Step 5 C: env invalid UTF-8 (OsString keeps bytes, String errors)
 check "env os invalid utf8"    0 "path-len 5" - env "OS_PATH=$(printf '\377\376abc')" "$OSENV"
 check "env string invalid utf8" 2 - "invalid UTF-8 was detected" env "OS_NAME=$(printf '\377\376')" "$OSENV"
@@ -185,7 +192,15 @@ output = "widepkg"
 clap = { path = "$PWD" }
 EOF2
 cat > "$TMP/widepkg/main.prr" <<'EOF2'
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 byabohar generated;
 kaj mul() -> songkhya {
@@ -254,7 +269,15 @@ output = "bigpkg"
 clap = { path = "$PWD" }
 EOF2
 cat > "$TMP/bigpkg/main.prr" <<'EOF2'
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 byabohar generated;
 kaj mul() -> songkhya {
@@ -301,7 +324,15 @@ output = "ospkg"
 clap = { path = "$PWD" }
 EOF2
 cat > "$TMP/ospkg/main.prr" <<'EOF2'
-use std;
+use alloc;
+use io;
+use vec;
+use string;
+use unicode;
+use file;
+use fs;
+use env;
+use process;
 use clap;
 fn main() -> i64 {
   let mut cmd: Command = command!("osdemo", "1.0");

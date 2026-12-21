@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.7.0 — Step 7 (2026-12-21)
+
+All Step 7 directions A–H. **Pirbaba 0.12.0 landed
+mid-step** (2026-12-21T07:38:48Z); re-pin executed per
+`docs/REPIN_0_12.md`. **Breaking: requires Pirbaba >= 0.12**
+(0.6.0 is the last 0.11-compatible release). Signed in the
+hosted registry with the project Ed25519 key.
+
+- **0.12 re-pin**: `.arg()`/`jukti` restored (CL11 fixed,
+  repro-verified on released 0.12.0; `add_arg`/`arg_new`
+  kept). Stricter `&`/`&mut` checking absorbed
+  (`&bodlano` call sites). `vektor_nao_dhar` now moves the
+  element out and needs `&bodlano vektor`: library, derive
+  tool and derive-generated code switched to copy helpers
+  `clap_vec_str_copy` / `clap_vec_word_copy` (new public
+  free functions) so `&vektor` parameters keep working.
+  CL28–CL37 fixes are not in 0.12 (queued 0.13 per release
+  notes): CL36 method cap, literal `arg!`, zero-arg
+  `command!()`, native derive remain blocked/documented.
+- **A Differential fuzz** vs real clap 4.6.10: 4 rich
+  trees, seeded, byte-exact + matches dump. Baseline
+  3000 cases 1606 exact / 1394 divergent → **2208 exact /
+  792 divergent; dynamic completion 400/400 exact**.
+  Fixes: negative-i64 crash (exit 101), repeated
+  SetTrue/SetFalse now errors, help-path extra tokens,
+  external subcommand after `--`, global propagation into
+  subcommand matches, overrides_with/args_override_self
+  removal, possible-value raw storage (builder values are
+  NOT canonicalised upstream; `get_value_enum` /
+  `get_value_enum_string` canonicalise), `--help` == `-h`
+  without long content, bool possible-values help suffix +
+  dynamic candidates, disable-help tail (`try 'help'`) +
+  propagation to subcommands, error styling
+  (tip/possible-values/subcommands/required list/usage
+  literals), required-group smart usage + missing list
+  spelling, missing-value deferral (unknown argument
+  wins), invalid-value naming (`--jobs <N>`), last
+  positional usage `[-- [REST]...]`, external `""` id in
+  `ids()`. Residue logged in `docs/PARITY.md` Step 7.
+- **B Robustness**: `scripts/robustness.sh` — 318
+  malformed-argv cases, no crash/hang, exits {0,2}.
+- **C Performance/size**: memcpy string append, ASCII
+  width fast path (was initialising a 255-entry table per
+  char), render/parse-scoped env cache (std env lookup
+  opens /proc/self/environ per call; ~6 opens/help render
+  strace-measured). Help render ~53× slower than real
+  clap → ~6×; parse ~5–6×, generation ~4×, error ~9×
+  (shared-VM numbers, see PARITY). Binary 1,310,720 B →
+  618,496 B (lean imports), vs Rust clap 1,123,080 B.
+- **D Headroom (CL36)**: lean std imports
+  (alloc/io/vec/string/unicode/file/fs/env/process) in
+  library, examples, tests, derive tool + generated code.
+  Consumer headroom: full `std` = 0 methods, lean =
+  **45+ methods** (probe-measured). Caveat: std symbols
+  no longer arrive transitively through clap — import
+  net/thread/http/json/map/regex/box/safety yourself.
+- **E Consumer proof**: `examples/realworld`
+  (ripgrep-style flags + git-style subcommands) +
+  `docs/MIGRATION.md` (Rust clap → pirbaba-clap).
+- **F Docs**: `docs/API.md` (complete public surface,
+  coverage checked by `scripts/check_api_docs.sh` in the
+  suite), `docs/GUIDE.md`, README current.
+- **G Localization (opt-in, upstream has no i18n)**:
+  `clap_set_locale(&mut cmd, CLAP_LOCALE_BANGLA |
+  CLAP_LOCALE_BANGLISH | CLAP_LOCALE_ENGLISH)`,
+  `clap_get_locale`, `clap_bhasha_bosao`. Help headings +
+  error templates translated; subcommands inherit;
+  default English byte-identical. Caveat: user text
+  containing a template phrase verbatim is translated too;
+  colour prefixes style the English forms.
+- **H Release**: 0.7.0, zero Python, `.gitattributes`
+  checked, fresh-directory consume, signed registry
+  publish + live verification + consumer smoke.
+
 ## 0.6.0 — Step 6 (2026-12-21)
 
 All Step 6 directions A–E, on released Pirbaba 0.11.0

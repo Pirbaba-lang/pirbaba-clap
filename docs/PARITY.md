@@ -1,16 +1,17 @@
 # Parity — pirbaba-clap vs clap 4.6.10 (upstream @275db34)
 
-Steps 1+2+3+4+5+6 are **builder API + validation/typed/introspection +
+Steps 1–7 are **builder API + validation/typed/introspection +
 completions (AOT + dynamic) + man pages + polish + derive
 codegen (Pirbaba tool, typed-struct form) + exactness pass +
 remaining builder surface + Unicode width + completion/man
 byte-exactness on measured trees + ValueEnum/OsString/macros +
 fresh-generate/man-section/dynamic-protocol exactness +
 derive depth + sequence-width opt-in + custom completers /
-short aliases / external candidates + PARTIAL residue
-(ErrorKind/COLUMNS/display_order/_mut/rename_all/width table)**.
-Package 0.6.0, signed in the hosted registry (see Step 6
-movement).
+short aliases / external candidates + differential-fuzz
+hardening + lean-import headroom + opt-in Bangla/Banglish
+localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
+Package 0.7.0 (requires Pirbaba >= 0.12), signed in the
+hosted registry (see Step 7 movement).
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
@@ -19,15 +20,15 @@ MISSING = not implemented.
 
 Scale check (measured at Step 1): upstream `Command` has 216
 pub fns, `Arg` 134, `ArgMatches` 31. This library covers the
-slice below in one file, `src/lib.prr` (~12,000 lines), plus
-`tools/derive/main.prr` (~4,200 lines).
+slice below in one file, `src/lib.prr` (~13,300 lines), plus
+`tools/derive/main.prr` (~5,100 lines).
 
 | Area | Upstream API | Status | Step 1+2 scope / gap |
 |---|---|---|---|
 | Command identity | `Command::new(name)` | DONE | `notun`/`new`; `bin_name` too |
 | Command metadata | `.version()`, `.about()`, `.author()` | DONE | author stored, not rendered in default help (clap 4 default template also omits it); rendered in man AUTHORS |
 | Long metadata | `.long_version()`, `.long_about()`, before/after help | DONE | `--help`/`help` = long mode, `-h` = short; before/after + before/after long tested for long_about/before/after |
-| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.add_arg(&Arg)` + `arg_new(id)` chaining + bulk `args(&vektor<Arg>)` (bulk untested); `.arg()` name blocked by CL11 (latest release still 0.11.0); `mut_arg(id)` DONE Step 3 (shared handle, closure form differs) |
+| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.add_arg(&Arg)` + `arg_new(id)` chaining + bulk `args(&vektor<Arg>)` (bulk untested); `.arg()` restored Step 7 on Pirbaba 0.12 (CL11 fixed); `mut_arg(id)` DONE Step 3 (shared handle, closure form differs) |
 | Subcommands | `.subcommand()`, nesting | DONE | `subcommand(&Command)` + `subcommand_new(name)`; nested dispatch + `help sub` |
 | Parsing entry | `.get_matches()`, `.try_get_matches_from(itr)` | DONE | + `try_get_matches()`; argv[0] = program name |
 | Parsing, rest | `.get_matches_from()`, `*_mut`, `.ignore_errors()`, `.no_binary_name()` | PARTIAL | `get_matches_from`, `ignore_errors`, `no_binary_name` DONE Step 3, tested; Step 6: `clap_get_matches_mut` + `clap_try_get_matches_from_mut` free functions (the only two upstream `*_mut`; handles are already mutable/shared, so honest aliases — CL36 blocks method form), re-parse state tested (same Command twice, count reset, default re-evaluated, help-then-subcommand) |
@@ -42,7 +43,7 @@ slice below in one file, `src/lib.prr` (~12,000 lines), plus
 | Required | `.required(true)` | DONE | option + positional |
 | Default | `.default_value()` | DONE | `value_source` reports default vs command line vs env |
 | Defaults, rest | `default_values`, `default_missing_value`, `default_value_if`, `*_os` | PARTIAL | `default_values`/`default_value_add` + `default_missing_value` tested; `default_value_if`/`default_value_ifs` DONE Step 3 with packed `"cond=value"` spelling (CL14), tested hit/miss; Step 5: `default_value_os`/`default_values_os` DONE (see OsString row) |
-| Possible values | `value_parser(PossibleValuesParser::new([...]))` | PARTIAL | semantics DONE via `possible_value(v)` per value; spelling differs (upstream has no `Arg::possible_values` in 4.6); Step 4: per-value help/hide/alias/visible-alias + `ignore_case`, canonical stored value, visible-only lists in help/errors/completions/man, tested |
+| Possible values | `value_parser(PossibleValuesParser::new([...]))` | PARTIAL | semantics DONE via `possible_value(v)` per value; spelling differs (upstream has no `Arg::possible_values` in 4.6); Step 4: per-value help/hide/alias/visible-alias + `ignore_case`, raw stored value (Step 7 fuzz: upstream does not canonicalise builder possible values; ValueEnum extraction canonicalises), visible-only lists in help/errors/completions/man, tested |
 | Actions | `Set`, `SetTrue`, `Count`, `Append` | DONE | `action_set/set_true/count/append` + `action(CLAP_ACTION_*)` |
 | Actions, rest | `SetFalse`, `Help*`, `Version` | PARTIAL | `SetFalse` tested (absent→true, present→false); Help/Version actions implemented, untested |
 | Positional | no long/short, `.index(n)` | DONE | auto slot by declaration order; explicit `index` |
@@ -261,17 +262,88 @@ byte-identical (6 trees × 15, grand diff 0; step6 alone
 New problem CL38 (256-element array-literal cap, no
 static arrays, arrays not parameters) + CL36 worsening.
 
-## Proposed Step 7 gates (user chooses)
+## Step 7 movement
 
-1. **Pirbaba 0.12 re-pin** — when released: restore `.arg()`
-   (CL11), verify/remove workarounds CL11–CL38 by repro
-   against the released compiler ([REPIN_0_12.md](REPIN_0_12.md));
-   method-shaped Step 6 API if CL36 lifts.
-2. **Native derive** if CL20 lands; literal-token `arg!` if
-   CL28/CL30 land; zero-arg `command!()` if CL35 lands.
-3. **Prebuilt `.prlib`** publish if compiler caps lift
-   (verify in a throwaway registry copy first).
-4. **Residue**: display_order ≥1000 vs help/version
-   position, COLUMNS=0 wrap semantics, argv[0] bin_name
-   persistence, multicall file_stem, debug-assert coverage
-   for alias-vs-auto-flag collisions.
+All Step 7 directions A–H ran; Pirbaba **0.12.0 landed
+mid-step** (2026-12-21T07:38:48Z) and the re-pin executed
+([REPIN_0_12.md](REPIN_0_12.md)): package 0.7.0 requires
+Pirbaba >= 0.12, `.arg()`/`jukti` restored (CL11 fixed,
+repro-verified), stricter borrow + `vektor_nao_dhar`
+move-out semantics absorbed (`clap_vec_str_copy` /
+`clap_vec_word_copy` public copy helpers), derive-generated
+code updated. CL28–CL37 fixes are **not** in 0.12 (release
+notes: queued for 0.13), so CL36 method cap, literal
+`arg!`, zero-arg `command!()` and native derive stay
+blocked/documented. Prebuilt `.prlib` caps lifted in 0.12
+(>256 KiB, 2048 fns) — retried at publish (see CHANGELOG).
+
+**A differential fuzz**: seeded fuzzer, 4 rich trees
+(alpha/beta/gamma/delta) defined identically in Rust clap
+4.6.10 and pirbaba-clap, byte-exact stdout/stderr/exit +
+canonical matches dump. Baseline (0.6.0): 3000 cases,
+1606 exact / 1394 divergent. After Step 7 fixes: **3000
+cases, 2208 exact / 792 divergent; dynamic completion
+400/400 exact** (was 385/400). Fixed root causes include:
+negative-i64 exit-101 crash, repeated SetTrue/SetFalse,
+help-path extra tokens, external subcommand after `--`,
+global-arg propagation, overrides_with/args_override_self,
+possible-value raw storage, `--help`==`-h` without long
+content, bool possible-values suffix + completion,
+disable-help error tail + propagation to subcommands,
+error styling (tip/possible/subcommands/required lists),
+required-group smart usage, missing-value deferral
+(unknown wins), invalid-value arg naming, last-positional
+usage form, external `""` id in `ids()`. Remaining
+divergence is measured residue, mainly: dump-oracle
+dynamic-id lookup (CL24, ~92 signature cases), beta
+parent-required-group usage prefix in subcommand errors,
+smart-usage ordering, tip-to-pass for unknown shorts,
+variadic positional occurrence grouping, subcommand
+version display name (`demo-add`), count-default/group-id
+representation. Not a universal parity claim.
+**B robustness**: `scripts/robustness.sh`, 318 malformed
+cases (invalid UTF-8, 100 KB value/flag, delimiter/equals
+storms, deep subcommands, control bytes, Bangla), no
+crash/hang, exits in {0,2}.
+**C performance/size** (same medium tree, best-of-2 whole
+process, shared 1.5-CPU VM, noisy): parse 20000×
+pirbaba-clap ~4.3–5.6 s vs real clap 0.86 s (~5–6×);
+help 5000× ~2.8–3.0 s vs 0.47 s (~6×, was ~53× before
+memcpy + ASCII-width + render-scoped env cache — std env
+lookup opens /proc/self/environ per call, ~6 opens/render
+strace-measured); bash generation 2000× 0.82 s vs 0.21 s
+(~4×); error 20000× ~6.4 s vs 0.70 s (~9×). Binary:
+618,496 B vs Rust 1,123,080 B (lean imports halved ours
+from 1,310,720 B).
+**D headroom**: lean std imports in library + examples +
+derive template. Full-`std` consumer: 0 methods headroom
+(one dummy method breaks). Lean consumer: **45+ dummy
+methods build** (50 fails), so ~45 methods regained.
+Budget documented in README; transitive-std-symbol caveat
+in CHANGELOG/MIGRATION.
+**E consumer proof**: `examples/realworld` (ripgrep-style
+flag surface + git-style subcommand tree, lean imports,
+shell-tested) + [MIGRATION.md](MIGRATION.md).
+**F docs**: [API.md](API.md) (every public name, checked
+by `scripts/check_api_docs.sh` in the test suite),
+[GUIDE.md](GUIDE.md), README current.
+**G localization**: opt-in `clap_set_locale` Bangla/
+Banglish help headings + error templates; default English
+unchanged (in-binary tests both locales + byte-identical
+English restore).
+**H release**: 0.7.0, CHANGELOG, signed registry publish
++ live verify + consumer smoke (see CHANGELOG).
+
+## Proposed Step 8 gates (user chooses)
+
+1. **Fuzz residue burn-down**: beta usage-prefix/groups,
+   smart-usage ordering, tip-to-pass, occurrence grouping,
+   subcommand version name — same seeded harness, target
+   parse divergence <10%.
+2. **Pirbaba 0.13 re-pin** when CL28–CL37 land: literal
+   `arg!`, zero-arg `command!()`, method-shaped API if
+   CL36 lifts, dynamic-id lookup if CL24 lands.
+3. **Native derive** if CL20 lands.
+4. **Performance**: parse/error path profiling (env cache
+   for parse entry done; allocation-heavy entry storage is
+   the next measured target).

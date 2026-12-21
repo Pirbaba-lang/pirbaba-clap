@@ -42,7 +42,15 @@
 // ident, its canonical name or an alias and are emitted as the
 // canonical name (case-insensitively when ignore_case is set);
 // env values are not transformed.
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 
 // section kinds
@@ -141,27 +149,27 @@ kaj sc_new() -> Schema {
 kaj sc_sec_count(sc: &Schema) -> songkhya { ferot vektor_doirgho(&sc.sec_kinds); }
 kaj sc_sec_kind(sc: &Schema, sec: songkhya) -> songkhya {
   dhoro bodlano v: songkhya = 0;
-  jodi vektor_nao_dhar(&sc.sec_kinds, sec, &bodlano v) { ferot v; }
+  jodi clap_vec_word_copy(&sc.sec_kinds, sec, &bodlano v) { ferot v; }
   ferot 0 - 1;
 }
 kaj sc_sec_parent(sc: &Schema, sec: songkhya) -> songkhya {
   dhoro bodlano v: songkhya = 0 - 1;
-  jodi vektor_nao_dhar(&sc.sec_parent, sec, &bodlano v) { ferot v; }
+  jodi clap_vec_word_copy(&sc.sec_parent, sec, &bodlano v) { ferot v; }
   ferot 0 - 1;
 }
 kaj sc_get(sc: &Schema, sec: songkhya, key: &lekha, out: &bodlano nijlekha) -> bul {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < vektor_doirgho(&sc.keys) {
     dhoro bodlano s: songkhya = 0;
-    jodi vektor_nao_dhar(&sc.secs, i, &bodlano s) {
+    jodi clap_vec_word_copy(&sc.secs, i, &bodlano s) {
       jodi s == sec {
         dhoro bodlano k: nijlekha = nijlekha_notun();
         dhoro ks: songkhya = nijlekha_shuru(&bodlano k);
-        jodi vektor_nao_dhar(&sc.keys, i, &bodlano k) {
+        jodi clap_vec_str_copy(&sc.keys, i, &bodlano k) {
           jodi lekha_mil(&k, key) {
             dhoro bodlano v: nijlekha = nijlekha_notun();
             dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
-            jodi vektor_nao_dhar(&sc.vals, i, &bodlano v) {
+            jodi clap_vec_str_copy(&sc.vals, i, &bodlano v) {
               dhoro d: songkhya = nij_dup(&v, out);
               dhoro z: songkhya = nijlekha_shuru(&bodlano v);
               dhoro zk: songkhya = nijlekha_shuru(&bodlano k);
@@ -197,11 +205,11 @@ kaj sc_get_nij(sc: &Schema, sec: songkhya, key: &nijlekha, out: &bodlano nijlekh
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < vektor_doirgho(&sc.keys) {
     dhoro bodlano s: songkhya = 0;
-    jodi vektor_nao_dhar(&sc.secs, i, &bodlano s) {
+    jodi clap_vec_word_copy(&sc.secs, i, &bodlano s) {
       jodi s == sec {
         dhoro bodlano k: nijlekha = nijlekha_notun();
         dhoro ks: songkhya = nijlekha_shuru(&bodlano k);
-        jodi vektor_nao_dhar(&sc.keys, i, &bodlano k) {
+        jodi clap_vec_str_copy(&sc.keys, i, &bodlano k) {
           dhoro bodlano eq: songkhya = 1;
           jodi nijlekha_doirgho(&k) != nijlekha_doirgho(key) { eq = 0; }
           dhoro bodlano j: songkhya = 0;
@@ -212,7 +220,7 @@ kaj sc_get_nij(sc: &Schema, sec: songkhya, key: &nijlekha, out: &bodlano nijlekh
           jodi eq == 1 {
             dhoro bodlano v: nijlekha = nijlekha_notun();
             dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
-            jodi vektor_nao_dhar(&sc.vals, i, &bodlano v) {
+            jodi clap_vec_str_copy(&sc.vals, i, &bodlano v) {
               dhoro d: songkhya = nij_dup(&v, out);
               dhoro z: songkhya = nijlekha_shuru(&bodlano v);
               dhoro zk: songkhya = nijlekha_shuru(&bodlano k);
@@ -250,8 +258,8 @@ kaj sc_add(sc: &bodlano Schema, sec: songkhya, key: &nijlekha, val: &nijlekha) -
   dhoro bodlano v2: nijlekha = nijlekha_notun();
   dhoro vs: songkhya = nijlekha_shuru(&bodlano v2);
   dhoro vd: songkhya = nij_dup(val, &bodlano v2);
-  dhoro a: songkhya = vektor_dhokao_dhar(&bodlano sc.keys, &k2);
-  dhoro b: songkhya = vektor_dhokao_dhar(&bodlano sc.vals, &v2);
+  dhoro a: songkhya = vektor_dhokao_dhar(&bodlano sc.keys, &bodlano k2);
+  dhoro b: songkhya = vektor_dhokao_dhar(&bodlano sc.vals, &bodlano v2);
   dhoro z1: songkhya = nijlekha_shuru(&bodlano k2);
   dhoro z2: songkhya = nijlekha_shuru(&bodlano v2);
   dhoro c: songkhya = vektor_dhokao(&bodlano sc.secs, sec);
@@ -997,8 +1005,8 @@ kaj casing_transform(code: songkhya, src: &nijlekha, out: &bodlano nijlekha) -> 
   jotokkhon w < vektor_doirgho(&starts) {
     dhoro bodlano wstart: songkhya = 0;
     dhoro bodlano wlen: songkhya = 0;
-    dhoro g1: bul = vektor_nao_dhar(&starts, w, &bodlano wstart);
-    dhoro g2: bul = vektor_nao_dhar(&lens, w, &bodlano wlen);
+    dhoro g1: bul = clap_vec_word_copy(&starts, w, &bodlano wstart);
+    dhoro g2: bul = clap_vec_word_copy(&lens, w, &bodlano wlen);
     jodi w > 0 {
       jodi code == CASE_KEBAB { dhoro ok: bul = bait_jog(out, 45); }
       jodi code == CASE_SNAKE { dhoro ok: bul = bait_jog(out, 95); }
@@ -1933,12 +1941,22 @@ kaj emit_getter_one(sc: &Schema, sec: songkhya, fname: &nijlekha, out: &bodlano 
   jodi is_string_like(&t) {
     dhoro a: songkhya = emit(out, "\nkaj ");
     dhoro b: songkhya = emit_nij(out, fname);
-    dhoro c: songkhya = emit(out, "(m: &ArgMatches, out: &bodlano nijlekha) -> bul {\n  ferot m.get_one(");
+    // value_enum fields canonicalise (raw stored value may be
+    // an alias / different case, Step 7 fuzz)
+    jodi lekha_mil(&t, "value_enum") {
+      dhoro c: songkhya = emit(out, "(m: &ArgMatches, out: &bodlano nijlekha) -> bul {\n  ferot m.get_value_enum(");
+    } nahole {
+      dhoro c: songkhya = emit(out, "(m: &ArgMatches, out: &bodlano nijlekha) -> bul {\n  ferot m.get_one(");
+    }
     dhoro d: songkhya = emit_str_lit(out, &id);
     dhoro e: songkhya = emit(out, ", out);\n}\n");
     dhoro a2: songkhya = emit(out, "kaj ");
     dhoro b2: songkhya = emit_nij(out, fname);
-    dhoro c2: songkhya = emit(out, "_string(m: &ArgMatches, out: &bodlano String) -> bul {\n  ferot m.get_one_string(");
+    jodi lekha_mil(&t, "value_enum") {
+      dhoro c2: songkhya = emit(out, "_string(m: &ArgMatches, out: &bodlano String) -> bul {\n  ferot m.get_value_enum_string(");
+    } nahole {
+      dhoro c2: songkhya = emit(out, "_string(m: &ArgMatches, out: &bodlano String) -> bul {\n  ferot m.get_one_string(");
+    }
     dhoro d2: songkhya = emit_str_lit(out, &id);
     dhoro e2: songkhya = emit(out, ", out);\n}\n");
     ferot 0;
@@ -2149,7 +2167,7 @@ kaj push_name(names: &bodlano vektor<nijlekha>, name: &nijlekha) -> songkhya {
   dhoro bodlano tmp: nijlekha = nijlekha_notun();
   dhoro ts: songkhya = nijlekha_shuru(&bodlano tmp);
   dhoro d: songkhya = nij_dup(name, &bodlano tmp);
-  dhoro p: songkhya = vektor_dhokao_dhar(names, &tmp);
+  dhoro p: songkhya = vektor_dhokao_dhar(names, &bodlano tmp);
   dhoro z: songkhya = nijlekha_shuru(&bodlano tmp);
   ferot 0;
 }
@@ -2157,7 +2175,7 @@ kaj name_in_list(names: &vektor<nijlekha>, cand: &nijlekha) -> bul {
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano item: nijlekha = nijlekha_notun();
   dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
-  jotokkhon vektor_nao_dhar(names, i, &bodlano item) {
+  jotokkhon clap_vec_str_copy(names, i, &bodlano item) {
     jodi nij_eq(&item, cand) {
       dhoro z: songkhya = nijlekha_shuru(&bodlano item);
       ferot sotto;
@@ -2322,7 +2340,7 @@ kaj alias_collision_key(sc: &Schema, osec_ci: songkhya, key_code: songkhya, id: 
       jotokkhon j < vektor_doirgho(canons) {
         dhoro bodlano other: nijlekha = nijlekha_notun();
         dhoro os: songkhya = nijlekha_shuru(&bodlano other);
-        dhoro got2: bul = vektor_nao_dhar(canons, j, &bodlano other);
+        dhoro got2: bul = clap_vec_str_copy(canons, j, &bodlano other);
         jodi veq_maybe_ci(&item, &other, ci) {
           ferot arg_value_error(id, "variant alias ", &item, " collides with a canonical variant name");
         }
@@ -2567,7 +2585,7 @@ kaj validate_arg_extras(sc: &Schema, sec: songkhya, id: &nijlekha, t: &nijlekha)
       jotokkhon j < vektor_doirgho(&canons) {
         dhoro bodlano other: nijlekha = nijlekha_notun();
         dhoro os: songkhya = nijlekha_shuru(&bodlano other);
-        dhoro got2: bul = vektor_nao_dhar(&canons, j, &bodlano other);
+        dhoro got2: bul = clap_vec_str_copy(&canons, j, &bodlano other);
         jodi veq_maybe_ci(&canon, &other, ci) {
           ferot arg_value_error(id, "duplicate canonical variant name ", &canon, " after rename_all transform");
         }
@@ -2876,7 +2894,7 @@ kaj validate_fields(sc: &Schema) -> songkhya {
   jotokkhon i < vektor_doirgho(&names) {
     dhoro bodlano item: nijlekha = nijlekha_notun();
     dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
-    dhoro got: bul = vektor_nao_dhar(&names, i, &bodlano item);
+    dhoro got: bul = clap_vec_str_copy(&names, i, &bodlano item);
     jodi is_reserved_field(&item) {
       dhoro e: songkhya = field_error("error: schema: field name '", &item, "' is reserved for the generated struct (chunk0..chunk6 and subcommand are reserved); rename it");
       dhoro z: songkhya = nijlekha_shuru(&bodlano item);
@@ -2905,7 +2923,7 @@ kaj validate_fields(sc: &Schema) -> songkhya {
     jotokkhon j < vektor_doirgho(&names) {
       dhoro bodlano other: nijlekha = nijlekha_notun();
       dhoro os: songkhya = nijlekha_shuru(&bodlano other);
-      dhoro got2: bul = vektor_nao_dhar(&names, j, &bodlano other);
+      dhoro got2: bul = clap_vec_str_copy(&names, j, &bodlano other);
       jodi nij_eq(&item, &other) {
         dhoro e: songkhya = field_error("error: schema: duplicate generated field name '", &item, "'; rename one of them");
         dhoro z: songkhya = nijlekha_shuru(&bodlano other);
@@ -2922,7 +2940,7 @@ kaj validate_fields(sc: &Schema) -> songkhya {
   jotokkhon i < vektor_doirgho(&names) {
     dhoro bodlano item: nijlekha = nijlekha_notun();
     dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
-    dhoro got: bul = vektor_nao_dhar(&names, i, &bodlano item);
+    dhoro got: bul = clap_vec_str_copy(&names, i, &bodlano item);
     dhoro bodlano cand: nijlekha = nijlekha_notun();
     dhoro cs: songkhya = nijlekha_shuru(&bodlano cand);
     dhoro c1: songkhya = cand2("args_", &item, &bodlano cand);
@@ -2977,7 +2995,7 @@ kaj validate_fields(sc: &Schema) -> songkhya {
     jotokkhon i < vektor_doirgho(&names) {
       dhoro bodlano item: nijlekha = nijlekha_notun();
       dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
-      dhoro got: bul = vektor_nao_dhar(&names, i, &bodlano item);
+      dhoro got: bul = clap_vec_str_copy(&names, i, &bodlano item);
       dhoro c3: songkhya = cand_chunk(k, "_get_", &item, &bodlano cand);
       jodi check_cand(&names, &cand) != 0 { dhoro z: songkhya = nijlekha_shuru(&bodlano item); ferot 1; }
       dhoro c4: songkhya = cand_chunk(k, "_set_", &item, &bodlano cand);
@@ -3458,7 +3476,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     dhoro b: songkhya = emit(out, mvar);
     dhoro c: songkhya = emit(out, ".get_many(");
     dhoro d: songkhya = emit_str_lit(out, &id);
-    dhoro e: songkhya = emit(out, ", &bodlano raw);\n    dhoro bodlano i: songkhya = 0;\n    dhoro bodlano item: nijlekha = nijlekha_notun();\n    dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n    jotokkhon vektor_nao_dhar(&raw, i, &bodlano item) {\n");
+    dhoro e: songkhya = emit(out, ", &bodlano raw);\n    dhoro bodlano i: songkhya = 0;\n    dhoro bodlano item: nijlekha = nijlekha_notun();\n    dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n    jotokkhon clap_vec_str_copy(&raw, i, &bodlano item) {\n");
     jodi lekha_mil(&t, "f64") {
       // doshomik64_poro takes &lekha and there is no nijlekha
       // view (CL24), so the generated <prefix>_f64_value helper
@@ -3478,7 +3496,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
       dhoro f3: songkhya = emit(out, "_f64_value(&item);\n      dhoro p: songkhya = vektor_dhokao_dhar(&bodlano out.");
       dhoro g: songkhya = emit_nij(out, pfx);
       dhoro h: songkhya = emit_nij(out, &sid);
-      dhoro k: songkhya = emit(out, ", &v);\n");
+      dhoro k: songkhya = emit(out, ", &bodlano v);\n");
     } nahole {
       dhoro f: songkhya = emit(out, "      dhoro bodlano v: songkhya = 0;\n      dhoro bodlano neg: songkhya = 0;\n      dhoro bodlano j: songkhya = 0;\n      jodi nijlekha_doirgho(&item) > 0 { jodi nijlekha_bait_e(&item, 0) == 45 { neg = 1; j = 1; } }\n      jotokkhon j < nijlekha_doirgho(&item) {\n        v = v * 10 + (nijlekha_bait_e(&item, j) - 48);\n        j = j + 1;\n      }\n      jodi neg == 1 { v = 0 - v; }\n      dhoro p: songkhya = vektor_dhokao(&bodlano out.");
       dhoro g: songkhya = emit_nij(out, pfx);
@@ -3494,7 +3512,11 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     dhoro c: songkhya = emit_nij(out, &sid);
     dhoro d: songkhya = emit(out, ": bul = ");
     dhoro e: songkhya = emit(out, mvar);
-    dhoro f: songkhya = emit(out, ".get_one(");
+    jodi lekha_mil(&t, "value_enum") {
+      dhoro f: songkhya = emit(out, ".get_value_enum(");
+    } nahole {
+      dhoro f: songkhya = emit(out, ".get_one(");
+    }
     dhoro g: songkhya = emit_str_lit(out, &id);
     dhoro h: songkhya = emit(out, ", &bodlano out.");
     dhoro k: songkhya = emit_nij(out, pfx);
@@ -3852,7 +3874,7 @@ kaj emit_accessor_fn(sc: &Schema, sec: songkhya, fname: &nijlekha, ordinal_mode:
   jodi is_append(sc, sec) {
     jodi lekha_mil(&t, "i64") {
       jodi mode % 2 == 0 {
-        dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(out);\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: songkhya = 0;\n  jotokkhon vektor_nao_dhar(&");
+        dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(out);\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: songkhya = 0;\n  jotokkhon clap_vec_word_copy(&");
         dhoro b: songkhya = emit_nij(out, &recv);
         dhoro c: songkhya = emit(out, ".");
         dhoro d: songkhya = emit_nij(out, fname);
@@ -3862,7 +3884,7 @@ kaj emit_accessor_fn(sc: &Schema, sec: songkhya, fname: &nijlekha, ordinal_mode:
         dhoro b: songkhya = emit_nij(out, &recv);
         dhoro c: songkhya = emit(out, ".");
         dhoro d: songkhya = emit_nij(out, fname);
-        dhoro e: songkhya = emit(out, ");\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: songkhya = 0;\n  jotokkhon vektor_nao_dhar(v, i, &bodlano item) {\n    dhoro p: songkhya = vektor_dhokao(&bodlano ");
+        dhoro e: songkhya = emit(out, ");\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: songkhya = 0;\n  jotokkhon clap_vec_word_copy(v, i, &bodlano item) {\n    dhoro p: songkhya = vektor_dhokao(&bodlano ");
         dhoro f: songkhya = emit_nij(out, &recv);
         dhoro g: songkhya = emit(out, ".");
         dhoro h: songkhya = emit_nij(out, fname);
@@ -3876,21 +3898,21 @@ kaj emit_accessor_fn(sc: &Schema, sec: songkhya, fname: &nijlekha, ordinal_mode:
     }
     jodi lekha_mil(&t, "f64") {
       jodi mode % 2 == 0 {
-        dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(out);\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: doshomik64 = 0.0;\n  jotokkhon vektor_nao_dhar(&");
+        dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(out);\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano bits: songkhya = 0;\n  jotokkhon clap_vec_word_copy(&");
         dhoro b: songkhya = emit_nij(out, &recv);
         dhoro c: songkhya = emit(out, ".");
         dhoro d: songkhya = emit_nij(out, fname);
-        dhoro e: songkhya = emit(out, ", i, &bodlano item) {\n    dhoro p: songkhya = vektor_dhokao_dhar(out, &item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(out);\n}\n");
+        dhoro e: songkhya = emit(out, " , i, &bodlano bits) {\n    dhoro bodlano item: doshomik64 = 0.0;\n    onirapod { item = bit_doshomik64(bits); }\n    dhoro p: songkhya = vektor_dhokao_dhar(out, &bodlano item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(out);\n}\n");
       } nahole {
         dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(&bodlano ");
         dhoro b: songkhya = emit_nij(out, &recv);
         dhoro c: songkhya = emit(out, ".");
         dhoro d: songkhya = emit_nij(out, fname);
-        dhoro e: songkhya = emit(out, ");\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: doshomik64 = 0.0;\n  jotokkhon vektor_nao_dhar(v, i, &bodlano item) {\n    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano ");
+        dhoro e: songkhya = emit(out, ");\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano bits: songkhya = 0;\n  jotokkhon clap_vec_word_copy(v, i,  &bodlano bits) {\n    dhoro bodlano item: doshomik64 = 0.0;\n    onirapod { item = bit_doshomik64(bits); }\n    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano ");
         dhoro f: songkhya = emit_nij(out, &recv);
         dhoro g: songkhya = emit(out, ".");
         dhoro h: songkhya = emit_nij(out, fname);
-        dhoro i: songkhya = emit(out, ", &item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(&");
+        dhoro i: songkhya = emit(out, ", &bodlano item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(&");
         dhoro j: songkhya = emit_nij(out, &recv);
         dhoro l: songkhya = emit(out, ".");
         dhoro m: songkhya = emit_nij(out, fname);
@@ -3900,21 +3922,21 @@ kaj emit_accessor_fn(sc: &Schema, sec: songkhya, fname: &nijlekha, ordinal_mode:
     }
     // append of strings: deep-copy every element (CL25)
     jodi mode % 2 == 0 {
-      dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(out);\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: nijlekha = nijlekha_notun();\n  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n  jotokkhon vektor_nao_dhar(&");
+      dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(out);\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: nijlekha = nijlekha_notun();\n  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n  jotokkhon clap_vec_str_copy(&");
       dhoro b: songkhya = emit_nij(out, &recv);
       dhoro c: songkhya = emit(out, ".");
       dhoro d: songkhya = emit_nij(out, fname);
-      dhoro e: songkhya = emit(out, ", i, &bodlano item) {\n    dhoro bodlano elem: nijlekha = nijlekha_notun();\n    dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));\n    dhoro p: songkhya = vektor_dhokao_dhar(out, &elem);\n    dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro i0: songkhya = nijlekha_shuru(&bodlano item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(out);\n}\n");
+      dhoro e: songkhya = emit(out, ", i, &bodlano item) {\n    dhoro bodlano elem: nijlekha = nijlekha_notun();\n    dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));\n    dhoro p: songkhya = vektor_dhokao_dhar(out, &bodlano elem);\n    dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro i0: songkhya = nijlekha_shuru(&bodlano item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(out);\n}\n");
     } nahole {
       dhoro a: songkhya = emit(out, "  dhoro z: songkhya = vektor_shuru(&bodlano ");
       dhoro b: songkhya = emit_nij(out, &recv);
       dhoro c: songkhya = emit(out, ".");
       dhoro d: songkhya = emit_nij(out, fname);
-      dhoro e: songkhya = emit(out, ");\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: nijlekha = nijlekha_notun();\n  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n  jotokkhon vektor_nao_dhar(v, i, &bodlano item) {\n    dhoro bodlano elem: nijlekha = nijlekha_notun();\n    dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));\n    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano ");
+      dhoro e: songkhya = emit(out, ");\n  dhoro bodlano i: songkhya = 0;\n  dhoro bodlano item: nijlekha = nijlekha_notun();\n  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n  jotokkhon clap_vec_str_copy(v, i, &bodlano item) {\n    dhoro bodlano elem: nijlekha = nijlekha_notun();\n    dhoro elem_s: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro r: bul = nijlekha_jora_porishor(&bodlano elem, &item, 0, nijlekha_doirgho(&item));\n    dhoro p: songkhya = vektor_dhokao_dhar(&bodlano ");
       dhoro f: songkhya = emit_nij(out, &recv);
       dhoro g: songkhya = emit(out, ".");
       dhoro h: songkhya = emit_nij(out, fname);
-      dhoro i: songkhya = emit(out, ", &elem);\n    dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro i0: songkhya = nijlekha_shuru(&bodlano item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(&");
+      dhoro i: songkhya = emit(out, ", &bodlano elem);\n    dhoro e0: songkhya = nijlekha_shuru(&bodlano elem);\n    dhoro i0: songkhya = nijlekha_shuru(&bodlano item);\n    i = i + 1;\n  }\n  ferot vektor_doirgho(&");
       dhoro j: songkhya = emit_nij(out, &recv);
       dhoro l: songkhya = emit(out, ".");
       dhoro m: songkhya = emit_nij(out, fname);
@@ -4940,7 +4962,7 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
   }
   jodi validate_fields(sc) != 0 { ferot 1; }
   jodi validate_duplicates(sc) != 0 { ferot 1; }
-  dhoro h1: songkhya = emit(out, "// Generated by pirbaba-clap-derive from a schema file.\n// Do not edit by hand; edit the schema and regenerate.\nbyabohar std;\nbyabohar clap;\n\n");
+  dhoro h1: songkhya = emit(out, "// Generated by pirbaba-clap-derive from a schema file.\n// Do not edit by hand; edit the schema and regenerate.\nbyabohar alloc;\nbyabohar io;\nbyabohar vec;\nbyabohar string;\nbyabohar unicode;\nbyabohar file;\nbyabohar fs;\nbyabohar env;\nbyabohar process;\nbyabohar clap;\n\n");
   dhoro h2: songkhya = emit(out, "kaj build_");
   dhoro h3: songkhya = emit_nij(out, &prefix);
   dhoro h4: songkhya = emit(out, "_command() -> Command {\n  dhoro bodlano cmd: Command = Command::notun(");
@@ -5068,7 +5090,7 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
 
 kaj mul() -> songkhya {
   dhoro bodlano cmd: Command = Command::notun("pirbaba-clap-derive");
-  cmd = cmd.version("0.4.0");
+  cmd = cmd.version("0.7.0");
   cmd = cmd.about("Generate Pirbaba builder code + typed struct from a schema");
   dhoro bodlano schema_arg: Arg = cmd.arg_new("schema");
   schema_arg = schema_arg.help("Schema file (TOML subset)").required(sotto);

@@ -1,4 +1,12 @@
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 // In-binary cases for pirbaba-clap Steps 1+2. Prints PASS n/n,
 // exit 0 only when every case passes.
@@ -12,7 +20,7 @@ kaj push(v: &bodlano vektor<nijlekha>, s: &lekha) -> songkhya {
   dhoro bodlano x: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano x);
   dhoro b: bul = lekha_jog(&bodlano x, s);
-  dhoro p: songkhya = vektor_dhokao_dhar(v, &x);
+  dhoro p: songkhya = vektor_dhokao_dhar(v, &bodlano x);
   dhoro r: songkhya = nijlekha_shuru(&bodlano x);
   ferot p;
 }
@@ -1423,7 +1431,7 @@ kaj mul() -> songkhya {
     dhoro n4: songkhya = clap_complete_candidates(&cmd, &words4, &bodlano out4);
     dhoro bodlano first4: nijlekha = nijlekha_notun();
     dhoro f4: songkhya = nijlekha_shuru(&bodlano first4);
-    dhoro g4: bul = vektor_nao_dhar(&out4, 0, &bodlano first4);
+    dhoro g4: bul = vektor_nao_dhar(&bodlano out4, 0, &bodlano first4);
     dhoro z4: songkhya = check(n4 == 4, "dynamic root empty count", &bodlano pass, &bodlano total);
     dhoro z5: songkhya = check(lekha_mil(&first4, "status"), "dynamic root empty first is subcommand", &bodlano pass, &bodlano total);
     // expanded help tree: status + help, no options/aliases
@@ -1619,7 +1627,7 @@ kaj mul() -> songkhya {
         dhoro bodlano v: nijlekha = nijlekha_notun();
         dhoro sv: songkhya = nijlekha_shuru(&bodlano v);
         dhoro g: bul = m.get_one("color", &bodlano v);
-        dhoro zz: songkhya = check(contains(&v, "red"), "pv alias+ignore_case canonical", &bodlano pass, &bodlano total);
+        dhoro zz: songkhya = check(lekha_mil(&v, "Crimson"), "pv alias+ignore_case raw value (Step 7 fuzz)", &bodlano pass, &bodlano total);
       }
       bhul(e) => { dhoro zz: songkhya = check(mittha, "pv alias should parse", &bodlano pass, &bodlano total); }
     }
@@ -1898,7 +1906,7 @@ kaj mul() -> songkhya {
     dhoro n2: songkhya = clap_complete_candidates(&cmd, &words2, &bodlano out2);
     dhoro bodlano first2: nijlekha = nijlekha_notun();
     dhoro f2: songkhya = nijlekha_shuru(&bodlano first2);
-    dhoro g2: bul = vektor_nao_dhar(&out2, 0, &bodlano first2);
+    dhoro g2: bul = vektor_nao_dhar(&bodlano out2, 0, &bodlano first2);
     dhoro z2: songkhya = check(n2 == 3, "static candidates exclusive over possible", &bodlano pass, &bodlano total);
     dhoro z3: songkhya = check(lekha_mil(&first2, "zebra"), "static candidates order preserved", &bodlano pass, &bodlano total);
   }
@@ -1914,7 +1922,7 @@ kaj mul() -> songkhya {
     dhoro n: songkhya = clap_complete_candidates(&cmd, &words, &bodlano out);
     dhoro bodlano first: nijlekha = nijlekha_notun();
     dhoro f0: songkhya = nijlekha_shuru(&bodlano first);
-    dhoro g0: bul = vektor_nao_dhar(&out, 0, &bodlano first);
+    dhoro g0: bul = vektor_nao_dhar(&bodlano out, 0, &bodlano first);
     dhoro z: songkhya = check(lekha_mil(&first, "first-value"), "lazy completer unfiltered arg_index 0", &bodlano pass, &bodlano total);
     dhoro bodlano words2: vektor<nijlekha> = argv_notun();
     dhoro q0: songkhya = push(&bodlano words2, "--pair");
@@ -1924,7 +1932,7 @@ kaj mul() -> songkhya {
     dhoro n2: songkhya = clap_complete_candidates(&cmd, &words2, &bodlano out2);
     dhoro bodlano first2: nijlekha = nijlekha_notun();
     dhoro f2: songkhya = nijlekha_shuru(&bodlano first2);
-    dhoro g2: bul = vektor_nao_dhar(&out2, 0, &bodlano first2);
+    dhoro g2: bul = vektor_nao_dhar(&bodlano out2, 0, &bodlano first2);
     dhoro z2: songkhya = check(lekha_mil(&first2, "second-value"), "lazy completer arg_index 1", &bodlano pass, &bodlano total);
     // attached form arg_index 0
     dhoro bodlano words3: vektor<nijlekha> = argv_notun();
@@ -1933,7 +1941,7 @@ kaj mul() -> songkhya {
     dhoro n3: songkhya = clap_complete_candidates(&cmd, &words3, &bodlano out3);
     dhoro bodlano first3: nijlekha = nijlekha_notun();
     dhoro f3: songkhya = nijlekha_shuru(&bodlano first3);
-    dhoro g3: bul = vektor_nao_dhar(&out3, 0, &bodlano first3);
+    dhoro g3: bul = vektor_nao_dhar(&bodlano out3, 0, &bodlano first3);
     dhoro z3: songkhya = check(lekha_mil(&first3, "--pair=first-value"), "lazy completer attached prefix", &bodlano pass, &bodlano total);
   }
   {
@@ -1952,7 +1960,7 @@ kaj mul() -> songkhya {
     dhoro n: songkhya = clap_complete_candidates(&cmd, &words, &bodlano out);
     dhoro bodlano first: nijlekha = nijlekha_notun();
     dhoro f0: songkhya = nijlekha_shuru(&bodlano first);
-    dhoro g0: bul = vektor_nao_dhar(&out, 0, &bodlano first);
+    dhoro g0: bul = vektor_nao_dhar(&bodlano out, 0, &bodlano first);
     dhoro z: songkhya = check(lekha_mil(&first, "unset"), "candidate unset order before explicit 0", &bodlano pass, &bodlano total);
   }
   {
@@ -2033,7 +2041,7 @@ kaj mul() -> songkhya {
     jotokkhon ii < n {
       dhoro bodlano one: nijlekha = nijlekha_notun();
       dhoro o0: songkhya = nijlekha_shuru(&bodlano one);
-      dhoro got: bul = vektor_nao_dhar(&out, ii, &bodlano one);
+      dhoro got: bul = vektor_nao_dhar(&bodlano out, ii, &bodlano one);
       jodi lekha_mil(&one, "a.txt") { found_v = 1; }
       ii = ii + 1;
     }
@@ -2048,7 +2056,7 @@ kaj mul() -> songkhya {
     jotokkhon ii < n2 {
       dhoro bodlano one: nijlekha = nijlekha_notun();
       dhoro o0: songkhya = nijlekha_shuru(&bodlano one);
-      dhoro got: bul = vektor_nao_dhar(&out2, ii, &bodlano one);
+      dhoro got: bul = vektor_nao_dhar(&bodlano out2, ii, &bodlano one);
       jodi lekha_mil(&one, "a.txt") { found_x = 1; }
       ii = ii + 1;
     }
@@ -2067,7 +2075,7 @@ kaj mul() -> songkhya {
     dhoro n: songkhya = clap_complete_candidates(&cmd, &words, &bodlano out);
     dhoro bodlano first: nijlekha = nijlekha_notun();
     dhoro f0: songkhya = nijlekha_shuru(&bodlano first);
-    dhoro g0: bul = vektor_nao_dhar(&out, 0, &bodlano first);
+    dhoro g0: bul = vektor_nao_dhar(&bodlano out, 0, &bodlano first);
     dhoro z: songkhya = check(lekha_mil(&first, "src/lib.prr"), "path completer extension filter", &bodlano pass, &bodlano total);
   }
   {
@@ -2296,6 +2304,68 @@ kaj mul() -> songkhya {
     dhoro z6: songkhya = check(clap_char_width(65039) == 0, "width vs16", &bodlano pass, &bodlano total);
     dhoro z7: songkhya = check(clap_char_width(160) == 1, "width nbsp", &bodlano pass, &bodlano total);
     dhoro z8: songkhya = check(clap_char_width(4352) == 2, "width hangul jamo", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 7 G: opt-in locale (Bangla/Banglish), default English
+    dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Greet");
+    dhoro bodlano nm: Arg = cmd.arg_new("name").long("name").help("Name").required(sotto);
+    dhoro bodlano help_en: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano help_en);
+    dhoro hr: songkhya = cmd.render_help(&bodlano help_en);
+    dhoro z: songkhya = check(contains(&help_en, "Usage: demo"), "locale default english usage", &bodlano pass, &bodlano total);
+    dhoro z1: songkhya = check(clap_get_locale(&cmd) == CLAP_LOCALE_ENGLISH, "locale default english", &bodlano pass, &bodlano total);
+    dhoro ls: songkhya = clap_set_locale(&bodlano cmd, CLAP_LOCALE_BANGLA);
+    dhoro bodlano help_bn: nijlekha = nijlekha_notun();
+    dhoro h1: songkhya = nijlekha_shuru(&bodlano help_bn);
+    dhoro hr2: songkhya = cmd.render_help(&bodlano help_bn);
+    dhoro z2: songkhya = check(contains(&help_bn, "ব্যবহার: demo"), "locale bangla usage", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&help_bn, "অপশনসমূহ:"), "locale bangla options", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(contains(&help_bn, "সাহায্য দেখাও"), "locale bangla print help", &bodlano pass, &bodlano total);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "--bogus");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "locale bangla error should fail", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e.message(&bodlano msg);
+        dhoro zz: songkhya = check(contains(&msg, "ত্রুটি: অপ্রত্যাশিত আর্গুমেন্ট"), "locale bangla error template", &bodlano pass, &bodlano total);
+        dhoro zz2: songkhya = check(contains(&msg, "আরও তথ্যের জন্য"), "locale bangla error tail", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro ls2: songkhya = clap_bhasha_bosao(&bodlano cmd, bhasha_banglish);
+    dhoro bodlano help_bl: nijlekha = nijlekha_notun();
+    dhoro h2: songkhya = nijlekha_shuru(&bodlano help_bl);
+    dhoro hr3: songkhya = cmd.render_help(&bodlano help_bl);
+    dhoro z5: songkhya = check(contains(&help_bl, "Bebohar: demo"), "locale banglish usage", &bodlano pass, &bodlano total);
+    dhoro z6: songkhya = check(contains(&help_bl, "Option-somuho:"), "locale banglish options", &bodlano pass, &bodlano total);
+    // Step 7 re-pin: .arg()/.jukti() restored on Pirbaba 0.12
+    dhoro bodlano cmd2: Command = Command::notun("demo2");
+    dhoro bodlano extra: Arg = Arg::notun("extra").long("extra");
+    dhoro bodlano cmd2b: Command = cmd2.arg(&extra);
+    dhoro bodlano extra2: Arg = Arg::notun("extra2").long("extra2");
+    dhoro bodlano cmd2c: Command = cmd2.jukti(&extra2);
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "demo2");
+    dhoro q1: songkhya = push(&bodlano argv2, "--extra");
+    dhoro q2: songkhya = push(&bodlano argv2, "v");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m2) => {
+        dhoro bodlano v2: nijlekha = nijlekha_notun();
+        dhoro sv2: songkhya = nijlekha_shuru(&bodlano v2);
+        dhoro g2: bul = m2.get_one("extra", &bodlano v2);
+        dhoro zz: songkhya = check(lekha_mil(&v2, "v"), "arg() restored 0.12", &bodlano pass, &bodlano total);
+      }
+      bhul(e2) => { dhoro zz: songkhya = check(mittha, "arg() should parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro ls3: songkhya = clap_set_locale(&bodlano cmd, CLAP_LOCALE_ENGLISH);
+    dhoro bodlano help_en2: nijlekha = nijlekha_notun();
+    dhoro h3: songkhya = nijlekha_shuru(&bodlano help_en2);
+    dhoro hr4: songkhya = cmd.render_help(&bodlano help_en2);
+    dhoro z7: songkhya = check(lekha_mil(&help_en2, "Greet\n\nUsage: demo --name <name>\n\nOptions:\n      --name <name>  Name\n  -h, --help         Print help\n  -V, --version      Print version\n"), "locale back to english byte-identical", &bodlano pass, &bodlano total);
   }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);

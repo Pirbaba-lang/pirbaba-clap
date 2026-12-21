@@ -1,4 +1,12 @@
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 // Step 5 C: env values with invalid UTF-8. OsString arg keeps
 // the raw bytes; String arg errors InvalidUtf8 (upstream parity).

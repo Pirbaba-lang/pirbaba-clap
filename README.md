@@ -7,28 +7,46 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 6 (package 0.6.0, signed in the hosted
-registry) — custom dynamic completers / static candidates /
-PathCompleter / external subcommand candidates, short aliases,
-PARTIAL residue (ErrorKind kinds, COLUMNS/term_width,
-display_order, `_mut` aliases, derive `rename_all`, full
-unicode-width 0.2.3 table), on top of Steps 1+2+3+4+5
-(committed harness byte-identical on measured trees, upstream
-dynamic-completion protocol, derive depth, OsString residue,
-value_parser! macro, sequence-width opt-in).** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
-DONE / PARTIAL / MISSING matrix and
-[docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for the derive
-story.
+**Status: Step 7 (package 0.7.0, signed in the hosted
+registry; requires Pirbaba >= 0.12) — differential fuzzing
+against real clap 4.6.10 with fixes, parser robustness fuzz,
+performance work, lean-import method-cap headroom, real-world
+consumer example, full API reference/guide/migration docs,
+opt-in Bangla/Banglish help+error localization, and the
+Pirbaba 0.12 re-pin (`.arg()` restored), on top of Steps
+1+2+3+4+5+6.** This is not full clap parity. See
+[docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
+MISSING matrix, [docs/API.md](docs/API.md) for the API
+reference, [docs/GUIDE.md](docs/GUIDE.md) for the tutorial,
+[docs/MIGRATION.md](docs/MIGRATION.md) for Rust-clap migration,
+and [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for derive.
 
 ## Quickstart (English)
 
 The library is usable end to end in English Pirbaba. Owned-string
 out-params use `_string`-suffixed variants (`get_one_string`)
-because Pirbaba has no method overloads and `String` / `nijlekha`
-/ `নিজলেখা` are distinct structs (CL12 in the problems log).
+because `String` / `nijlekha` / `নিজলেখা` are distinct structs.
+
+**Lean imports (method-cap budget, CL36):** Pirbaba caps total
+impl methods at ~512 including std. Import only the std modules
+you need (as in the quickstarts: alloc/io/vec/string/unicode/
+file/fs/env/process) instead of `use std;` — the lean profile
+leaves ~45+ methods of headroom for your own types, while full
+`std` leaves none. The library itself uses lean imports since
+0.7.0, so std symbols no longer arrive transitively through
+clap; import net/thread/http/json/map/regex/box/safety yourself
+if you use them.
 
 ```pirbaba
-use std;
+use alloc;
+use io;
+use vec;
+use string;
+use unicode;
+use file;
+use fs;
+use env;
+use process;
 use clap;
 
 fn main() -> i64 {
@@ -56,7 +74,15 @@ fn main() -> i64 {
 ## Quickstart (Banglish)
 
 ```pirbaba
-byabohar std;
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
 byabohar clap;
 
 kaj mul() -> songkhya {
@@ -115,10 +141,13 @@ then `pirbaba fetch && pirbaba build`. Examples:
 [examples/demo_bn](examples/demo_bn/main.prr) (Bangla),
 [examples/subcommand](examples/subcommand/main.prr),
 [examples/generate](examples/generate/main.prr)
-(`--generate bash|zsh|fish|elvish|powershell|man`), and
-[examples/derive](examples/derive/main.prr) (schema codegen).
+(`--generate bash|zsh|fish|elvish|powershell|man`),
+[examples/derive](examples/derive/main.prr) (schema codegen),
+[examples/os_env](examples/os_env/main.prr) (OsString env), and
+[examples/realworld](examples/realworld/main.prr)
+(ripgrep-style flags + git-style subcommands, Step 7).
 
-## What works (Steps 1+2+3+4+5+6, tested)
+## What works (Steps 1-7, tested)
 
 - **Builder core**: `Command`/`Arg`/`ArgMatches`, long/short
   flags, `--opt=value`, attached/combined shorts, positionals,
@@ -126,9 +155,10 @@ then `pirbaba fetch && pirbaba build`. Examples:
   Set/SetTrue/SetFalse/Count/Append, subcommands, auto
   help/version (long `--help` vs short `-h`), clap-4-style help,
   did-you-mean errors, exit code 2, `try_get_matches_from`.
-  Note: registration is `add_arg(&Arg)` / `arg_new(id)`, not
-  clap's `.arg(...)` — released Pirbaba 0.11.0 reserves `arg`
-  as a name (CL11).
+  Registration: clap's `.arg(&Arg)` spelling is restored
+  (Pirbaba 0.12 unreserved the name, CL11 fixed), alongside
+  `add_arg(&Arg)` and the ergonomic `arg_new(id)` which
+  registers and returns the Arg handle for chaining.
 - **Validation**: `conflicts_with(_all)`, `requires(_all)`,
   `required_unless_present` (+any/all), `exclusive`, `ArgGroup`
   (required/multiple/conflicts/requires), `num_args` exact and
@@ -265,6 +295,17 @@ snapshot-parity claim beyond measured trees/features.
   English `_string` out-param variants for every public
   out-param API, Bangla constructors/getters with `নিজলেখা`.
   English, Banglish and Bangla demos all build and run in CI.
+- **Step 7 hardening**: seeded differential fuzzing vs real
+  clap 4.6.10 (4 rich trees, parse/help/error/dynamic;
+  divergences fixed or logged as measured residue in
+  [docs/PARITY.md](docs/PARITY.md)), malformed-argv robustness
+  fuzz (invalid UTF-8, huge/deep/delimiter-storm inputs, no
+  crash/hang), memcpy + ASCII-width hot-path optimisation,
+  lean-import headroom, and opt-in localization:
+  `clap_set_locale(&mut cmd, CLAP_LOCALE_BANGLA)` (or
+  `CLAP_LOCALE_BANGLISH`) renders help headings and error
+  templates in Bangla/Banglish — upstream clap has no i18n.
+  Default English stays byte-identical to upstream.
 
 ## Limits (honest)
 
@@ -280,11 +321,12 @@ functions `clap_*`, not methods: the library is exactly at
 released Pirbaba's ~512 total impl-method cap (CL36), so new
 method-shaped API cannot be added until the cap lifts.
 Secondary API is free
-functions, not methods, because released Pirbaba caps total
-impl methods at ~512 including std (CL36). `.arg()` is still
-blocked — latest Pirbaba release is 0.11.0 (CL11), so
-`add_arg`/`arg_new` stay; re-pin checklist in
-[docs/REPIN_0_12.md](docs/REPIN_0_12.md).
+functions, not methods, because Pirbaba caps total impl
+methods at ~512 including std (CL36; still present in 0.12,
+queued for 0.13). Lean imports (above) regain ~45+ methods of
+consumer headroom. Package 0.7.0 requires Pirbaba >= 0.12
+(`.arg()` spelling, stricter borrow checking); 0.6.0 remains
+the last 0.11-compatible release.
 `possible_value` is a Pirbaba spelling — upstream clap 4.6
 spells it `value_parser(PossibleValuesParser::new([...]))`.
 Full matrix: [docs/PARITY.md](docs/PARITY.md).
@@ -296,7 +338,7 @@ PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
   sh scripts/run_tests.sh
 ```
 
-Builds six examples, the derive tool, and the in-binary case
+Builds eight examples, the derive tool, and the in-binary case
 program, then shell assertions on stdout/stderr/exit codes,
 dynamic-completion env protocol, derive drift/error paths/
 wide schema, and shell-syntax / groff checks where those
