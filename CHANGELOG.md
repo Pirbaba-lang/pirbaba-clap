@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.8.0 — Step 8 (2026-12-21)
+
+All Step 8 directions A–E on **Pirbaba 0.12.0** (0.13 not
+released at ship time; checked at start, mid-step and
+before push — latest is still 0.12.0). Requires Pirbaba
+>= 0.12. Signed in the hosted registry with the project
+Ed25519 key.
+
+- **A Fuzz residue burn-down**: differential harness vs
+  real clap 4.6.10 rebuilt with a stricter matches dump
+  (implicit-default presence, group ids, occurrence
+  grouping), 4 trees (alpha/beta/gamma/delta), seeds
+  20261221+424242: **1372/3000 exact -> 2806/3000
+  (93.5%, divergence 6.5% < 10% target)**; dynamic
+  completion 200/200. Expansion seeds 777001+31337:
+  **2820/3000 (94.0%)**, same residue families, no
+  crashes. Fixes: count storage model (one accumulated
+  entry, implicit default 0, CLI replaces default),
+  group-id entries in ids()/occurrences, parent required
+  spelling in subcommand usage prefix (plain chain, no
+  grandparent carry), ANSI literal styling in usage,
+  subcommand version display name (`demo-add`),
+  env-before-default help annotation order, occurrence
+  coalescing for variadic/trailing/external values,
+  external-subcommand precedence, bare-word unrecognized
+  subcommand, negative-token rules, multiple-occurrences
+  check ordering, pending invalid-value vs unknown
+  long/short ordering, require_equals error naming,
+  tip-to-pass for unknown shorts. Remaining measured
+  residue (~6%): error-kind precedence permutations
+  (unexpected vs unrecognized, invalid vs unexpected),
+  tip-pass/usage-ordering singletons — logged in
+  docs/PARITY.md, not hidden. Not a universal parity
+  claim: measured trees/seeds only.
+- **B Performance**: profiled (strace + variant
+  decomposition); measured fixes only: `shorashori`
+  inline on word/byte access helpers, drop double-zeroing
+  in buffer alloc (boraddo zero contract), reusable jaro
+  scratch (was 2x128-word alloc+leak per candidate),
+  printable-ASCII width fast path, tty-check before
+  NO_COLOR env lookup (piped use skips the
+  /proc/self/environ open). Same medium tree, CPU
+  best-of-3, checksums + dump byte-identical vs real
+  clap: parse 20000x 1478 ms vs Rust 365 ms (**4.0x**,
+  was 7.5x), parse-reuse 6.6x (was 15.6x), help 5000x
+  2.4x (was 3.9x), bash-gen 2000x 2.9x (was 4.3x),
+  error 20000x 2.6x (was 11.6x), error-reuse 2.6x
+  (was 19.4x), build 4.3x (was 7.5x). Binary 720,896 B
+  vs Rust 1,300,544 B (0.55x; inlining costs +15% size).
+- **C Native derive / literal arg! / zero-arg
+  command!()**: re-verified BLOCKED on released 0.12.0
+  by repro — CL20 (only Clone/PartialEq/Debug derives,
+  no field attributes/reflection), CL28 (no macro
+  repetition/literal-token args), CL30 (macro body
+  `let` + `use std;` still **segfaults the compiler,
+  exit 139**), CL35 (no env!/crate_name!). Not faked;
+  codegen derive remains the path. CL24 is FIXED in
+  0.12 (`nijlekha_lekha`, `fail_lekho_bait` in std).
+- **D Prebuilt .prlib**: retried on 0.12.0 — still
+  fails, and undiagnosably: `pirbaba publish --prebuilt`
+  prints only `error: source published but prebuilt
+  build failed`, exit 1, no reason (new problem CL40).
+  Controls (tiny lib, clap-like features alone) publish
+  fine. Published source-only signed, as before.
+- **E Release**: 0.8.0, docs current, signed registry
+  publish + live verify + consumer smoke. Tests:
+  shell pass=110 local (CI count in release notes),
+  in-binary 299/299 (2 expectations updated to upstream
+  behaviour: parent required spelled in subcommand
+  usage; `-n -5` is unexpected-argument upstream),
+  robustness 318/318, API-docs 452 names missing=0,
+  zero Python.
+
 ## 0.7.0 — Step 7 (2026-12-21)
 
 All Step 7 directions A–H. **Pirbaba 0.12.0 landed

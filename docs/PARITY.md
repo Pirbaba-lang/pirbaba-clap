@@ -334,16 +334,54 @@ English restore).
 **H release**: 0.7.0, CHANGELOG, signed registry publish
 + live verify + consumer smoke (see CHANGELOG).
 
-## Proposed Step 8 gates (user chooses)
+## Step 8 movement (2026-12-21, package 0.8.0)
 
-1. **Fuzz residue burn-down**: beta usage-prefix/groups,
-   smart-usage ordering, tip-to-pass, occurrence grouping,
-   subcommand version name — same seeded harness, target
-   parse divergence <10%.
-2. **Pirbaba 0.13 re-pin** when CL28–CL37 land: literal
-   `arg!`, zero-arg `command!()`, method-shaped API if
-   CL36 lifts, dynamic-id lookup if CL24 lands.
-3. **Native derive** if CL20 lands.
-4. **Performance**: parse/error path profiling (env cache
-   for parse entry done; allocation-heavy entry storage is
-   the next measured target).
+Pirbaba 0.13 had not landed at ship time (latest
+0.12.0, checked start/mid/before push); Step 8 shipped
+on 0.12.0 plainly.
+
+**A fuzz**: rebuilt harness, stricter dump (implicit
+defaults, group ids, occurrence grouping), seeds
+20261221+424242: 1372 -> **2806/3000 exact (93.5%)**,
+divergence 6.5% (<10% target); dynamic 200/200.
+Expansion seeds 777001+31337: **2820/3000 (94.0%)**.
+Measured residue (~6%, both seed sets): unexpected vs
+unrecognized-subcommand precedence (~24), tip-to-pass
+variants (~17+), usage ordering/other (~14),
+invalid-value vs unexpected ordering, occurrence-value
+grouping singletons, help version-flag-line, multiple-
+times vs unexpected/unrecognized. No crashes/hangs.
+Measured trees/seeds only — not universal parity.
+
+**B performance** (CPU best-of-3, same tree, dump
+byte-identical): parse 4.0x vs real clap (was 7.5x),
+parse-reuse 6.6x (15.6x), help 2.4x (3.9x), bash-gen
+2.9x (4.3x), error 2.6x (11.6x), error-reuse 2.6x
+(19.4x), build 4.3x (7.5x). Binary 720,896 B vs
+1,300,544 B. Remaining gap: allocation-and-leak entry/
+token storage, per-render env/tty probes (CL39),
+finalize/assert per parse.
+
+**C blocked, re-verified on 0.12.0**: native derive
+(CL20), literal arg! (CL28), zero-arg command!()
+(CL35); CL30 macro segfault (exit 139) still present.
+CL24 fixed in 0.12. CL36: lean-import headroom exactly
+45 methods; full-`std` + clap fails to build with zero
+consumer code (lean imports mandatory).
+
+**D prebuilt .prlib**: still fails on 0.12.0 with no
+diagnostic (CL40); source-only signed publish.
+
+## Proposed Step 9 gates (user chooses)
+
+1. **Pirbaba 0.13 re-pin** when it lands: verify
+   CL28-CL40 by repro, literal arg!, zero-arg
+   command!(), native derive if CL20 lands, prebuilt
+   retry, method-cap relief.
+2. **Fuzz residue**: error-precedence permutations
+   (the ~6% tail), more trees/feature combos.
+3. **Performance depth 2**: entry/token storage
+   (no id dup, inline entries), finalize/assert
+   caching, temp-buffer freeing.
+4. **Close-out**: if 0.13 unblocks C+D, feature-freeze
+   1.0 candidate; else keep dogfooding.

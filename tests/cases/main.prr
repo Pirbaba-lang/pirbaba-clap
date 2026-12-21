@@ -149,10 +149,12 @@ kaj mul() -> songkhya {
     dhoro bodlano cmd: Command = build_cmd();
     dhoro bodlano argv: vektor<nijlekha> = argv_notun();
     dhoro a: songkhya = push(&bodlano argv, "tool");
-    dhoro b: songkhya = push(&bodlano argv, "-n");
-    dhoro c: songkhya = push(&bodlano argv, "-5");
-    dhoro d: songkhya = push(&bodlano argv, "--");
-    dhoro e: songkhya = push(&bodlano argv, "--not-a-flag");
+    // Step 8 fuzz: bare -5 after -n is unexpected upstream;
+    // attached form carries the negative value
+    dhoro b: songkhya = push(&bodlano argv, "-n=-5");
+    dhoro c: songkhya = push(&bodlano argv, "--");
+    dhoro d: songkhya = push(&bodlano argv, "--not-a-flag");
+    dhoro e: songkhya = 0;
     dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
     milao r {
       thik(m) => {
@@ -336,7 +338,8 @@ kaj mul() -> songkhya {
         dhoro bodlano msg: nijlekha = nijlekha_notun();
         dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
         dhoro g: bul = e.message(&bodlano msg);
-        dhoro z: songkhya = check(contains(&msg, "Usage: tool add"), "help sub usage", &bodlano pass, &bodlano total);
+        // Step 8 fuzz: parent required args spelled in sub usage
+        dhoro z: songkhya = check(contains(&msg, "Usage: tool --name <NAME> add"), "help sub usage", &bodlano pass, &bodlano total);
       }
     }
   }

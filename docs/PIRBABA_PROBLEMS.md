@@ -715,3 +715,46 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   lean = 45+ build (50 fails). Library binary halved
   (1,310,720 -> 618,496 B). Method-shaped API still cannot
   grow under full std; free functions remain the surface.
+
+## CL40 — prebuilt publish failure is undiagnosable (Step 8)
+
+- Repro (released Pirbaba 0.12.0): `pirbaba publish
+  --prebuilt` on pirbaba-clap 0.8.0 into a throwaway
+  local registry prints only `error: source published
+  but prebuilt build failed`, exit 1, no reason string,
+  no failing target/file. Retry misleadingly claims a
+  corrupt existing artifact.
+- Controls: a tiny library publishes prebuilt for all
+  5 targets; clap-like features in isolation (size,
+  method count, macros, statics, imports) pass. The
+  trigger inside the real library cannot be bisected
+  without a diagnostic.
+- Expected: the underlying build error (target, file,
+  compiler message) surfaced by publish.
+- Severity: high for the reusable-prebuilt-library goal
+  (the main package target): failure is silent.
+- Workaround: source-only signed publish (consumers
+  rebuild). Agents: 2-4 (error propagation in publish).
+
+## CL24 update (Step 8) — fixed in Pirbaba 0.12.0
+
+- `nijlekha_lekha(&s) -> &lekha` and
+  `fail_lekho_bait(path, ptr, len)` exist in released
+  0.12.0 std, repro-verified. Dynamic-id lookup no
+  longer needs the raw-syscall workaround.
+
+## CL36 update (Step 8) — full std + clap does not build
+
+- On 0.12.0: lean-import consumer headroom is exactly
+  45 methods (46th fails, misleading `syntax error`).
+  A consumer importing full `std` plus clap fails to
+  build with **zero consumer code** — lean imports are
+  mandatory, not just headroom-saving.
+
+## CL30 update (Step 8) — still segfaults on 0.12.0
+
+- Macro body with `let` + `use std;` still segfaults
+  the released 0.12.0 compiler (exit 139), English and
+  Banglish forms. Without `use std;` it now compiles
+  (hygiene works). CL20/CL28/CL35/CL39 also re-verified
+  still-blocked on 0.12.0 in Step 8.

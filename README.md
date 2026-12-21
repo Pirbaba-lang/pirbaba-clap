@@ -7,7 +7,7 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 7 (package 0.7.0, signed in the hosted
+**Status: Step 8 (package 0.8.0, signed in the hosted
 registry; requires Pirbaba >= 0.12) — differential fuzzing
 against real clap 4.6.10 with fixes, parser robustness fuzz,
 performance work, lean-import method-cap headroom, real-world
@@ -33,7 +33,7 @@ you need (as in the quickstarts: alloc/io/vec/string/unicode/
 file/fs/env/process) instead of `use std;` — the lean profile
 leaves ~45+ methods of headroom for your own types, while full
 `std` leaves none. The library itself uses lean imports since
-0.7.0, so std symbols no longer arrive transitively through
+0.8.0, so std symbols no longer arrive transitively through
 clap; import net/thread/http/json/map/regex/box/safety yourself
 if you use them.
 
@@ -324,7 +324,7 @@ Secondary API is free
 functions, not methods, because Pirbaba caps total impl
 methods at ~512 including std (CL36; still present in 0.12,
 queued for 0.13). Lean imports (above) regain ~45+ methods of
-consumer headroom. Package 0.7.0 requires Pirbaba >= 0.12
+consumer headroom. Package 0.8.0 requires Pirbaba >= 0.12
 (`.arg()` spelling, stricter borrow checking); 0.6.0 remains
 the last 0.11-compatible release.
 `possible_value` is a Pirbaba spelling — upstream clap 4.6
