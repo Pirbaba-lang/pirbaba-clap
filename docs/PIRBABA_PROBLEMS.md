@@ -484,3 +484,103 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
 - Workaround: synonym names (`dhoron`, `maner_prokar`).
 - Agents: shared with CL11 (contextual names); 1–3 for a
   published reserved list.
+
+## CL30 — Macro body containing `let` + `use std;` segfaults the compiler
+
+- Repro (released 0.11.0, measured Step 4, exit 139):
+  ```pirbaba
+  use std;
+  macro m { () => { let q: i64 = 99; } }
+  fn main() -> i64 { m!() return 0; }
+  ```
+  `pirbaba build` segfaults with no diagnostic. Same for
+  `let mut` and Banglish `dhoro`. Without `use std;` the same
+  program gives a clean hygienic error instead.
+- Expected: expansion works (hygiene renames the local), or a
+  diagnostic — never a compiler crash.
+- Actual: SIGSEGV in the released compiler. This blocks any
+  macro needing a temporary local, e.g. a `command!` that
+  registers several args (pirbaba-clap's handle pattern needs
+  a binding per arg).
+- Severity: high (compiler crash on ordinary macro code).
+- Workaround: expression-only macros; caller pre-binds every
+  handle (what pirbaba-clap's `command!`/`arg!` do).
+- Agents: 5–10 (macro expansion/hygiene + std splice
+  interaction), after 3-agent triage with the repro above.
+
+## CL31 — Drop-check false positive on field assignment from a borrowing call
+
+- Repro (shape, released 0.11.0, measured Step 4 B):
+  `out.token_present = m.get_one("token", &bodlano tmp);`
+  where `out` is a `&bodlano` struct parameter and `tmp` a
+  local — "drop-check error: borrow stored in a droppable
+  value may outlive its referent". Binding first
+  (`dhoro got: bul = m.get_one(...); out.token_present = got;`)
+  compiles.
+- Expected: the scalar `bul` result carries no borrow; both
+  forms compile, or the diagnostic explains the distinction.
+- Severity: low-medium (workaround is one extra binding;
+  generated code hits it in present-flag fill).
+- Workaround: bind-then-assign (applied in derive codegen).
+- Agents: 3–5 triage (drop-check place/call analysis).
+
+## CL32 — `vektor_dhokao` truncates `doshomik64` elements
+
+- Repro (shape, released 0.11.0, measured Step 4 B): push
+  `1.5` into a `vektor<doshomik64>` with `vektor_dhokao`
+  (by value), read back `4.94e-324` (int-truncated bits);
+  `2.5` reads back `9.88e-324`. `vektor_dhokao_dhar(&vec, &v)`
+  is correct.
+- Expected: by-value push stores the f64 bit pattern, or a
+  compile error for float elements.
+- Severity: medium-high (silent data corruption in ordinary
+  container code; same family as CL25).
+- Workaround: always `vektor_dhokao_dhar` for f64 vectors
+  (applied in derive codegen).
+- Agents: 5–10 (generic container element storage), shared
+  triage with CL25.
+
+## CL33 — f64 byte-parse locals corrupt beside a live `vektor<doshomik64>` local
+
+- Repro (shape, released 0.11.0, measured Step 4 B): an
+  inline byte-parse loop for f64 in a function that also
+  holds a live `vektor<doshomik64>` local parsed `1.5` as
+  `5.5` (first digit doubled). The same parse in a helper
+  function, or without the vector local, is correct. Root
+  cause not proven; local slot allocation suspected.
+- Expected: parse result independent of unrelated locals.
+- Severity: medium-high (silent wrong numbers; hard to
+  suspect from the symptom).
+- Workaround: parse in a helper function (applied in derive
+  codegen as `<prefix>_f64_value`).
+- Agents: 10 (codegen local allocation), after 3-agent
+  triage to minimize the repro.
+
+## CL34 — No distinct byte-string type; no std UTF-8 validator
+
+- Repro (shape): offer clap's `get_one::<String>` vs
+  `get_one::<OsString>` distinction. Pirbaba `String`/
+  `nijlekha` is already a byte string and `&lekha` has no
+  enforced UTF-8 invariant, so the distinction is library
+  convention only. Std also has no `utf8_valid` function;
+  pirbaba-clap hand-rolled a strict validator (overlong/
+  surrogate/range checks) for InvalidUtf8 semantics.
+- Expected: a byte-string type (or UTF-8 invariant on
+  `&lekha`), and a std UTF-8 validation function in 1:1:1.
+- Severity: low-medium (library workaround exists; every
+  CLI/file library will re-roll the validator).
+- Workaround: parser-kind convention + in-library validator.
+- Agents: 3–5 (std validator); type-level distinction is a
+  design gate.
+
+## CL35 — No compile-time env/manifest access for macros
+
+- Repro (shape): clap's zero-arg `command!()` reads name/
+  version/author/about from the consumer's manifest
+  (`crate_name!`/`crate_version!`/…). Pirbaba macros have no
+  `env!`-equivalent and no manifest access, so
+  `command!("demo", "1.0", "About")` must spell everything.
+- Expected: compile-time env/manifest macros in 1:1:1.
+- Severity: low (spelling cost only).
+- Workaround: explicit macro arguments.
+- Agents: 3–5 (macro env/manifest surface), shared with CL28.

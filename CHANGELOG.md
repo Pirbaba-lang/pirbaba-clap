@@ -57,7 +57,12 @@ All six Step 4 directions, on released Pirbaba 0.11.0
 - **F Release hygiene**: package 0.4.0, README/PARITY/
   DERIVE_DESIGN current, fresh-directory consume check.
 - New Pirbaba problems: CL28 (macro repetition/literal-token
-  arguments), CL29 (`prokar` reserved word).
+  arguments), CL29 (`prokar` reserved word), CL30 (macro
+  `let` + `use std;` compiler segfault), CL31 (drop-check
+  false positive), CL32 (`vektor_dhokao` truncates f64),
+  CL33 (f64 parse locals corrupt beside vector local),
+  CL34 (no byte-string type / std UTF-8 validator), CL35
+  (no compile-time env/manifest macros).
 
 ## 0.3.0 — Step 3 (2026-12-21)
 
