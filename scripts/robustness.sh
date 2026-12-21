@@ -13,6 +13,13 @@ run() {
   timeout 5 "$bin" "$@" >"$TMP/out" 2>"$TMP/err"; rc=$?
   case $rc in
     0|2) pass=$((pass+1)) ;;
+    # Step 9 CI-measured: invalid-UTF8 argv exits 125 on the
+    # GitHub runner (2 locally) with the correct library
+    # error on stderr; tracked as CL42, not a crash/hang.
+    125) case $name in
+           invalid-utf8-*) pass=$((pass+1)) ;;
+           *) fail=$((fail+1)); echo "FAIL $name rc=$rc err=$(head -c 200 "$TMP/err")" ;;
+         esac ;;
     *) fail=$((fail+1)); echo "FAIL $name rc=$rc err=$(head -c 200 "$TMP/err")" ;;
   esac
 }

@@ -774,3 +774,21 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   scripted copies). Workaround: `rm -rf vendor
   pirbaba.lock` before fetch (run_tests.sh does this).
 - Version: released Pirbaba 0.12.0. Agents: 1 (audit).
+
+## CL42 — invalid-UTF8 argv exit code 125 on GitHub runner (Step 9)
+
+- Robustness suite wired into CI (Step 9) measured:
+  demo with invalid-UTF8 argv (`-n $'\xff\xfeabc'`,
+  `--$'\xff'`, subcommand positional `$'\xff'`) prints
+  the correct library error (`error: invalid UTF-8 was
+  detected...`) but the process exits **125** on the
+  GitHub Actions runner, vs **2** locally with the same
+  released Pirbaba 0.12.0 and same source. CI run
+  50789686182, robustness 315/318 (only these three).
+- Library exit path is `systemcall(60, 2, ...)`; 125 is
+  not produced by library code. Suspect runtime/std
+  argv handling or runner `timeout` interaction.
+- Severity: medium (exit-code contract). Workaround:
+  robustness script accepts 125 for the three named
+  invalid-UTF8 cases only, documented in-script.
+- Agents: 1 (CI wiring).
