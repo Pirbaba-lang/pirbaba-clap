@@ -134,7 +134,7 @@ check "dynamic default completer absolute" 0 "COMPLETE=fish $PWD/$GEN --" - env 
 check "dynamic old protocol retired" 2 - "unrecognized subcommand" env _PIRBABA_CLAP_COMPLETE=1 "$GEN" st
 check "derive tool help"       0 "Usage: pirbaba-clap-derive" - "$DERIVE_TOOL" --help
 printf 'name = "x"\n[[arg]]\nid = "a"\nbogus_key = "y"\n' > "$TMP/bad1.toml"
-check "derive unknown key"     1 - "unknown" "$DERIVE_TOOL" "$TMP/bad1.toml"
+check "derive unknown key points at SCHEMA.md" 1 - "docs/SCHEMA.md" "$DERIVE_TOOL" "$TMP/bad1.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "nope"\n' > "$TMP/bad2.toml"
 check "derive unknown type"    1 - "unknown arg type" "$DERIVE_TOOL" "$TMP/bad2.toml"
 printf '[[arg]]\nid = "a"\n' > "$TMP/bad3.toml"
@@ -205,9 +205,14 @@ byabohar clap;
 byabohar generated;
 kaj mul() -> songkhya {
   dhoro bodlano args: WideArgs = wide_parse();
-  dhoro a: songkhya = nijlekha_chhapao_line(&args.mode);
-  dhoro b: songkhya = songkhya_chhapao_line(args.verbose);
-  jodi args.color { dhoro c: songkhya = chhapao_line("color-on"); } nahole { dhoro c: songkhya = chhapao_line("color-off"); }
+  // Step 10: _present fields push this struct past the
+  // 8-field flat cap into chunked form; use accessors.
+  dhoro bodlano mode: nijlekha = nijlekha_notun();
+  dhoro ms: songkhya = nijlekha_shuru(&bodlano mode);
+  dhoro gm: bul = wide_args_mode(&args, &bodlano mode);
+  dhoro a: songkhya = nijlekha_chhapao_line(&mode);
+  dhoro b: songkhya = songkhya_chhapao_line(wide_args_verbose(&args));
+  jodi wide_args_color(&args) { dhoro c: songkhya = chhapao_line("color-on"); } nahole { dhoro c: songkhya = chhapao_line("color-off"); }
   ferot 0;
 }
 EOF2
@@ -216,6 +221,7 @@ EOF2
 if (cd "$TMP/widepkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
   pass=$((pass+1)); echo "ok derive wide schema builds"
   check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
+  check "derive wide set_false absent is on" 0 "color-on" - "$TMP/widepkg/widepkg"
 else
   # fallback: inline generated code into main
   # inline generated code into main (shell only, no Python)
@@ -225,6 +231,7 @@ else
   if (cd "$TMP/widepkg" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
     pass=$((pass+1)); echo "ok derive wide schema builds (inlined)"
     check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
+    check "derive wide set_false absent is on" 0 "color-on" - "$TMP/widepkg/widepkg"
   else fail=$((fail+1)); echo "FAIL derive wide schema builds"; fi
 fi
 
@@ -242,7 +249,9 @@ fi
   printf '[[arg]]\nid = "num"\nlong = "num"\ntype = "i64"\ndefault = "7"\n'
   printf '[[arg]]\nid = "tag"\nlong = "tag"\naction = "append"\ntype = "string"\n'
   printf '[[subcommand]]\nname = "run"\nabout = "Run it"\n'
-  printf '[[subcommand.arg]]\nid = "file"\nrequired = true\ntype = "string"\n'
+  # Step 10: long defaults to the kebab-case id, so the
+  # positional file arg must say positional = true.
+  printf '[[subcommand.arg]]\nid = "file"\nrequired = true\ntype = "string"\npositional = true\n'
 } > "$TMP/big.toml"
 # 57 flattened fields: over the 56 chunked capacity
 {
@@ -455,6 +464,255 @@ type = "string"
 rename_all = "kebab-case"
 EOF2
 check "derive rename_all non-value_enum rejected" 1 - "rename_all" "$DERIVE_TOOL" "$TMP/rename_bad2.toml"
+
+
+# --- Step 10 B: derive validation + completeness ---
+# Bad schemas must fail at codegen naming the key/line, exit
+# nonzero, and write no generated file (no silent wrong code).
+printf 'name = "x"\n[[arg]]\nid = "a"\nrequired = "yes"\n' > "$TMP/s10bad.toml"
+rm -f "$TMP/s10bad.prr"
+check "derive bool key string errors" 1 - "key 'required' must be a boolean" "$DERIVE_TOOL" "$TMP/s10bad.toml" -o "$TMP/s10bad.prr"
+if [ ! -e "$TMP/s10bad.prr" ]; then
+  pass=$((pass+1)); echo "ok derive bad schema writes no file"
+else fail=$((fail+1)); echo "FAIL derive bad schema writes no file"; fi
+printf 'name = "x"\ninfer_long_args = "yes"\n' > "$TMP/s10bad.toml"
+check "derive root bool key string errors" 1 - "key 'infer_long_args' must be a boolean" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nnum_args = "two"\n' > "$TMP/s10bad.toml"
+check "derive num_args string errors" 1 - "key 'num_args' must be an integer" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ndisplay_order = "first"\n' > "$TMP/s10bad.toml"
+check "derive display_order string errors" 1 - "key 'display_order' must be an integer" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ndefault = 1\n' > "$TMP/s10bad.toml"
+check "derive default int errors" 1 - "key 'default' must be a string" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\naliases = "a"\n' > "$TMP/s10bad.toml"
+check "derive aliases string errors" 1 - "key 'aliases' must be a string list" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\naliases = []\n' > "$TMP/s10bad.toml"
+check "derive empty list errors" 1 - "must not be an empty list" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\nname = "y"\n' > "$TMP/s10bad.toml"
+check "derive duplicate key errors" 1 - "key 'name' is defined twice" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nlong = "b"\n' > "$TMP/s10bad.toml"
+check "derive duplicate arg key errors" 1 - "key 'long' is defined twice" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nconflicts = "nope"\n' > "$TMP/s10bad.toml"
+check "derive unknown conflicts id errors" 1 - "unknown arg id 'nope'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nrequires_all = ["nope"]\n' > "$TMP/s10bad.toml"
+check "derive unknown requires_all id errors" 1 - "unknown arg id 'nope'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\n[[group]]\nid = "g"\nargs = ["nope"]\n' > "$TMP/s10bad.toml"
+check "derive unknown group member errors" 1 - "unknown arg id 'nope'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "root_only"\n[[subcommand]]\nname = "sub"\n[[subcommand.arg]]\nid = "a"\nconflicts = "root_only"\n' > "$TMP/s10bad.toml"
+check "derive subcommand ref scope errors" 1 - "unknown arg id 'root_only'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ndefault_value_if = "nope=1:dflt"\n' > "$TMP/s10bad.toml"
+check "derive unknown default_value_if cond errors" 1 - "unknown arg id" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[subcommand]]\nname = "a"\n[[subcommand.subcommand]]\nname = "b"\n' > "$TMP/s10bad.toml"
+check "derive nested subcommand errors" 1 - "nested subcommands are not supported" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\nuse_shared = ["nope"]\n' > "$TMP/s10bad.toml"
+check "derive unknown shared errors" 1 - "unknown shared group 'nope'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[shared]]\nname = "common"\n[[shared.arg]]\nid = "v"\ntype = "bool"\n' > "$TMP/s10bad.toml"
+check "derive unused shared errors" 1 - "never used" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\nuse_shared = ["common", "common"]\n[[shared]]\nname = "common"\n[[shared.arg]]\nid = "v"\ntype = "bool"\n' > "$TMP/s10bad.toml"
+check "derive duplicate use_shared errors" 1 - "lists 'common' twice" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\naction = "bogus"\n' > "$TMP/s10bad.toml"
+check "derive unknown action errors" 1 - "unknown action" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\ncolor = "bogus"\n' > "$TMP/s10bad.toml"
+check "derive unknown color errors" 1 - "unknown color" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "i64"\ndefault = "abc"\n' > "$TMP/s10bad.toml"
+check "derive numeric default parse errors" 1 - "does not parse as type i64" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nrequired = true\ndefault = "d"\n' > "$TMP/s10bad.toml"
+check "derive required+default errors" 1 - "contradiction" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nno_long = true\n' > "$TMP/s10bad.toml"
+check "derive long+no_long errors" 1 - "both set" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nshort = "ab"\n' > "$TMP/s10bad.toml"
+check "derive short length errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nnum_args_min = 3\nnum_args_max = 1\n' > "$TMP/s10bad.toml"
+check "derive num_args range errors" 1 - "num_args_min is greater" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+# auto-long colliding with an explicit long is a duplicate
+printf 'name = "x"\n[[arg]]\nid = "my_arg"\n[[arg]]\nid = "other"\nlong = "my-arg"\n' > "$TMP/s10bad.toml"
+check "derive auto-long duplicate errors" 1 - "duplicate long '--my-arg'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+
+# Positive: auto-long, positional, no_long, multi-value
+# (num_args / range / delimiter), _present for optional
+# numeric/bool/count (incl. env + chunk-straddle), shared
+# args at root + subcommand, subcommand key parity
+# (author/color/term_width/before_help), comma possible value.
+cat > "$TMP/s10.toml" <<'EOF2'
+name = "s10"
+use_shared = ["common"]
+[[shared]]
+name = "common"
+[[shared.arg]]
+id = "verbose"
+type = "count"
+short = "v"
+[[shared.arg]]
+id = "config"
+type = "path_buf"
+[[arg]]
+id = "my_arg"
+[[arg]]
+id = "pair"
+num_args = 2
+[[arg]]
+id = "pick"
+possible = ["a,b", "c"]
+[[arg]]
+id = "rest"
+num_args_min = 1
+num_args_max = 3
+[[arg]]
+id = "items"
+value_delimiter = ","
+[[arg]]
+id = "level"
+type = "i64"
+env = "S10_LEVEL"
+[[arg]]
+id = "flag"
+type = "bool"
+[[arg]]
+id = "xray"
+type = "bool"
+short = "x"
+no_long = true
+[[subcommand]]
+name = "add"
+author = "me"
+color = "never"
+term_width = 100
+before_help = "before add"
+use_shared = ["common"]
+[[subcommand.arg]]
+id = "file"
+positional = true
+required = true
+[[subcommand.arg]]
+id = "depth"
+type = "i64"
+EOF2
+mkdir -p "$TMP/s10pkg"
+if "$DERIVE_TOOL" "$TMP/s10.toml" -o "$TMP/s10pkg/generated.prr" >/dev/null 2>&1 \
+   && grep -q 'long("my-arg")' "$TMP/s10pkg/generated.prr" \
+   && grep -q 'num_args_range(1, 3)' "$TMP/s10pkg/generated.prr" \
+   && grep -q 'possible_value("a,b")' "$TMP/s10pkg/generated.prr"; then
+  pass=$((pass+1)); echo "ok derive step10 schema generates"
+else fail=$((fail+1)); echo "FAIL derive step10 schema generates"; fi
+cat > "$TMP/s10pkg/pirbaba.toml" <<EOF2
+[package]
+name = "s10pkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s10pkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s10pkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj print_vec(label: &lekha, v: &vektor<nijlekha>) -> songkhya {
+  dhoro a: songkhya = chhapao(label);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < vektor_doirgho(v) {
+    dhoro bodlano s: nijlekha = nijlekha_notun();
+    dhoro ss: songkhya = nijlekha_shuru(&bodlano s);
+    jodi clap_vec_str_copy(v, i, &bodlano s) {
+      dhoro b: songkhya = chhapao(" ");
+      dhoro c: songkhya = nijlekha_chhapao(&s);
+    }
+    dhoro r: songkhya = nijlekha_shuru(&bodlano s);
+    i = i + 1;
+  }
+  dhoro d: songkhya = chhapao_line("");
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano args: S10Args = s10_parse();
+  dhoro bodlano pair: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro ps: songkhya = vektor_shuru(&bodlano pair);
+  dhoro pn: songkhya = s10_args_pair(&args, &bodlano pair);
+  dhoro p1: songkhya = print_vec("pair:", &pair);
+  dhoro bodlano rest: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro rs: songkhya = vektor_shuru(&bodlano rest);
+  dhoro rn: songkhya = s10_args_rest(&args, &bodlano rest);
+  dhoro p2: songkhya = print_vec("rest:", &rest);
+  dhoro bodlano items: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro is0: songkhya = vektor_shuru(&bodlano items);
+  dhoro in0: songkhya = s10_args_items(&args, &bodlano items);
+  dhoro p3: songkhya = print_vec("items:", &items);
+  dhoro bodlano my: nijlekha = nijlekha_notun();
+  dhoro ms: songkhya = nijlekha_shuru(&bodlano my);
+  jodi s10_args_my_arg(&args, &bodlano my) {
+    dhoro a: songkhya = chhapao("my-arg: ");
+    dhoro b: songkhya = nijlekha_chhapao_line(&my);
+  }
+  dhoro bodlano pick: nijlekha = nijlekha_notun();
+  dhoro pks: songkhya = nijlekha_shuru(&bodlano pick);
+  jodi s10_args_pick(&args, &bodlano pick) {
+    dhoro a: songkhya = chhapao("pick: ");
+    dhoro b: songkhya = nijlekha_chhapao_line(&pick);
+  }
+  jodi s10_args_level_present(&args) {
+    dhoro a: songkhya = chhapao("level-present: ");
+    dhoro b: songkhya = songkhya_chhapao_line(s10_args_level(&args));
+  } nahole {
+    dhoro a: songkhya = chhapao_line("level-absent");
+  }
+  jodi s10_args_flag_present(&args) {
+    dhoro a: songkhya = chhapao_line("flag-present");
+  } nahole {
+    dhoro a: songkhya = chhapao_line("flag-absent");
+  }
+  jodi s10_args_xray(&args) {
+    dhoro a: songkhya = chhapao_line("xray-on");
+  }
+  jodi s10_args_verbose_present(&args) {
+    dhoro a: songkhya = chhapao("verbose: ");
+    dhoro b: songkhya = songkhya_chhapao_line(s10_args_verbose(&args));
+  }
+  jodi s10_args_add_present(&args) {
+    dhoro bodlano file: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano file);
+    dhoro gf: bul = s10_args_add_file(&args, &bodlano file);
+    dhoro a: songkhya = chhapao("add-file: ");
+    dhoro b: songkhya = nijlekha_chhapao_line(&file);
+    jodi s10_args_add_verbose_present(&args) {
+      dhoro c: songkhya = chhapao("add-verbose: ");
+      dhoro d: songkhya = songkhya_chhapao_line(s10_args_add_verbose(&args));
+    }
+    jodi s10_args_add_depth_present(&args) {
+      dhoro c: songkhya = chhapao("add-depth: ");
+      dhoro d: songkhya = songkhya_chhapao_line(s10_args_add_depth(&args));
+    } nahole {
+      dhoro c: songkhya = chhapao_line("add-depth-absent");
+    }
+  }
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s10pkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive step10 pkg builds"
+  check "derive step10 multi+auto-long+present" 0 "pair: a b" - "$TMP/s10pkg/s10pkg" -vv --my-arg hello --pair a b --pick "a,b" --rest r1 r2 --items x,y,z --level 0 --flag -x
+  check "derive step10 range values" 0 "rest: r1 r2" - "$TMP/s10pkg/s10pkg" --rest r1 r2
+  check "derive step10 delimiter values" 0 "items: x y z" - "$TMP/s10pkg/s10pkg" --items x,y,z
+  check "derive step10 auto-long value" 0 "my-arg: hello" - "$TMP/s10pkg/s10pkg" --my-arg hello
+  check "derive step10 comma possible" 0 "pick: a,b" - "$TMP/s10pkg/s10pkg" --pick "a,b"
+  check "derive step10 level present zero" 0 "level-present: 0" - "$TMP/s10pkg/s10pkg" --level 0
+  check "derive step10 level absent" 0 "level-absent" - "$TMP/s10pkg/s10pkg"
+  check "derive step10 level env present" 0 "level-present: 0" - env S10_LEVEL=0 "$TMP/s10pkg/s10pkg"
+  check "derive step10 flag present" 0 "flag-present" - "$TMP/s10pkg/s10pkg" --flag
+  check "derive step10 flag absent" 0 "flag-absent" - "$TMP/s10pkg/s10pkg"
+  check "derive step10 no_long short only" 0 "xray-on" - "$TMP/s10pkg/s10pkg" -x
+  check "derive step10 no_long rejects long" 2 - "unexpected argument '--xray'" "$TMP/s10pkg/s10pkg" --xray
+  check "derive step10 shared root verbose" 0 "verbose: 2" - "$TMP/s10pkg/s10pkg" -vv
+  check "derive step10 shared subcommand" 0 "add-verbose: 1" - "$TMP/s10pkg/s10pkg" add -v data.txt --depth 0
+  check "derive step10 subcommand positional" 0 "add-file: data.txt" - "$TMP/s10pkg/s10pkg" add data.txt
+  check "derive step10 subcommand depth absent" 0 "add-depth-absent" - "$TMP/s10pkg/s10pkg" add data.txt
+else fail=$((fail+1)); echo "FAIL derive step10 pkg builds"; fi
 
 
 echo "pass=$pass fail=$fail"

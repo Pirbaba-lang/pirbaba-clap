@@ -1,6 +1,6 @@
 # Parity — pirbaba-clap vs clap 4.6.10 (upstream @275db34)
 
-Steps 1–9 are **builder API + validation/typed/introspection +
+Steps 1–10 are **builder API + validation/typed/introspection +
 completions (AOT + dynamic) + man pages + polish + derive
 codegen (Pirbaba tool, typed-struct form) + exactness pass +
 remaining builder surface + Unicode width + completion/man
@@ -10,8 +10,8 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.9.0 (requires Pirbaba >= 0.12), signed in the
-hosted registry (see Step 9 movement). 1.0 verdict
+Package 0.10.0 (requires Pirbaba >= 0.12), signed in the
+hosted registry (see Step 10 movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -403,14 +403,57 @@ helpers; schema keys conflicts_with_all, requires_all,
 required_unless_present_any/all, value_parser,
 default_value_t.
 
-## Proposed Step 10 gates (user chooses)
+## Step 10 movement (2026-12-21, package 0.10.0)
+
+Pirbaba 0.13 had not landed at ship time (latest
+0.12.0, checked start/mid/before push); Step 10 shipped
+on 0.12.0 plainly. Native derive (CL20), literal
+`arg!` (CL28), zero-arg `command!()` (CL35), prebuilt
+`.prlib` (CL40) remain compiler-blocked.
+
+**A performance depth 3**: scratch buffers sized by
+tree (all fixed 512/256-word sites), overlay-aware
+env/tty process cache (COLUMNS overlay still honoured),
+help call-count cuts; inline entry records prototyped,
+no reproducible win, dropped. Merged-tree bench vs real
+clap: parse 2.85x, parse-reuse 2.89x, help 1.87x,
+bash-gen 2.25x, error 1.41x; demo binary 737,280 B vs
+Rust 1,270,816 B. Large-tree test (600 args / 300
+subcommands) added; in-binary 313/313.
+
+**B derive validation**: typed schema values, duplicate
+keys, unknown id references, multi-value accessors,
+`_present`, `[[shared]]` flatten, auto-long from id,
+subcommand key parity, docs/SCHEMA.md. Nested
+subcommands: clear schema error, documented limit
+(builder API only). Breaking schema changes named in
+CHANGELOG/SCHEMA.md.
+
+**C fuzz residue tail 2**: PendingArg error-precedence
+model, attached-value semantics, variadic swallowing,
+negative-number rules, global `index_of` upstream
+ordering, help-path/tip/usage/override fixes. Same
+seeds 2884 -> **3000/3000 exact**; expansion and fresh
+seeds also **3000/3000**; dynamic **52/52**. Measured
+trees/seeds only — not universal parity; unmeasured
+shapes remain unmeasured.
+
+**D 1.0 gates burn-down**: robustness 318 -> 358
+(58 named shapes), CI Pirbaba floor check (>= 0.12,
+no upper pin), leak measured/documented (~24 KB/parse
+reusing one Command, linear), fresh-directory consume
+proven except hosted HTTPS (PC check owed). Verdict
+still NOT_READY (RELEASE_1_0_GATES.md).
+
+## Proposed Step 11 gates (user chooses)
 
 1. **Pirbaba 0.13 re-pin** when it lands: verify
-   CL20/CL28/CL30/CL35/CL36/CL39/CL40 by repro,
-   implement unblocks, prebuilt retry.
+   CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41/CL42 by
+   repro, implement unblocks, prebuilt retry.
 2. **1.0 ruling**: Pirbaba-shaped freeze vs
-   upstream-complete (RELEASE_1_0_GATES.md fork).
-3. **Fuzz/perf tail**: global index_of semantics,
-   remaining precedence residue, allocation depth 3.
-4. **Close-out**: freeze at 0.9.0 until 0.13 / 1.0
+   upstream-complete (RELEASE_1_0_GATES.md fork),
+   fuzz/perf bars, prebuilt required or not.
+3. **Leak fix**: free/reset API for long-running
+   re-parsers (measured ~24 KB/parse, documented).
+4. **Close-out**: freeze at 0.10.0 until 0.13 / 1.0
    ruling.

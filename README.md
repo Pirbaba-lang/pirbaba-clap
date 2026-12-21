@@ -7,13 +7,15 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 9 (package 0.9.0, API-freeze candidate,
+**Status: Step 10 (package 0.10.0, API-freeze candidate,
 signed in the hosted registry; requires Pirbaba >= 0.12)
-— fuzz tail (96.1% exact on harder rebuilt trees, dynamic
-52/52), performance depth 2, 1.0-candidate readiness audit
-(verdict NOT_READY, see docs/RELEASE_1_0_GATES.md), derive
-depth (completions/man helpers + more schema keys), on top
-of Steps 1-8.** This is not full clap parity. See
+— fuzz residue closed on measured trees (3000/3000 exact
+on three seed sets, dynamic 52/52), performance depth 3
+(parse-reuse 2.9x / help 1.9x / error 1.4x vs real clap),
+derive validation + shared args + auto-long
+(docs/SCHEMA.md), 1.0 gates burn-down (verdict still
+NOT_READY, see docs/RELEASE_1_0_GATES.md), on top of
+Steps 1-9.** This is not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
 reference, [docs/GUIDE.md](docs/GUIDE.md) for the tutorial,
@@ -139,7 +141,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.9.0
+pirbaba add clap@0.10.0
 pirbaba fetch && pirbaba build
 ```
 
@@ -333,12 +335,31 @@ Secondary API is free
 functions, not methods, because Pirbaba caps total impl
 methods at ~512 including std (CL36; still present in 0.12,
 queued for 0.13). Lean imports (above) regain ~45+ methods of
-consumer headroom. Package 0.9.0 requires Pirbaba >= 0.12
+consumer headroom. Package 0.10.0 requires Pirbaba >= 0.12
 (`.arg()` spelling, stricter borrow checking); 0.6.0 remains
 the last 0.11-compatible release.
 `possible_value` is a Pirbaba spelling — upstream clap 4.6
 spells it `value_parser(PossibleValuesParser::new([...]))`.
 Full matrix: [docs/PARITY.md](docs/PARITY.md).
+
+**Long-running re-parsers: memory grows per parse
+(measured Step 10, Pirbaba 0.12.0).** Parsing allocates
+entry/token storage that is not reclaimed, so a process
+that parses in a loop leaks linearly. Measured with a
+small consumer (5 args incl. append + subcommand defined,
+`try_get_matches_from` in a loop, peak VmHWM polled from
+`/proc/<pid>/status`): reusing one `Command`,
+1,000 parses ≈ 21 MB, 10,000 ≈ 221 MB, 50,000 ≈ 1.16 GB
+— about **24 KB leaked per parse**; rebuilding the
+`Command` every iteration ≈ 30 KB per iteration
+(50,000 ≈ 1.52 GB). The exact rate scales with tree/argv
+size; the shape (linear, unbounded) is the point. For a
+normal CLI (parse once, exit) this is irrelevant. A
+daemon/REPL that re-parses should restart or fork per
+batch, or budget ~24 KB × expected parses — there is no
+free/reset API today. Fixing this is library work (entry/
+token storage reuse), tracked in
+docs/RELEASE_1_0_GATES.md; it is documented, not fixed.
 
 ## Tests
 

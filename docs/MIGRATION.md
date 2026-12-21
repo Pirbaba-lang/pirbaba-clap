@@ -1,6 +1,6 @@
-# Migrating from Rust clap 4 to pirbaba-clap (Step 9)
+# Migrating from Rust clap 4 to pirbaba-clap (Step 10)
 
-pirbaba-clap 0.9.0 is a behaviour/API-shape clone of clap
+pirbaba-clap 0.10.0 is a behaviour/API-shape clone of clap
 4.6.10 in Pirbaba. Most builder code transliterates
 mechanically; the differences below are the ones that will
 actually bite. Parity status per row (DONE/PARTIAL/MISSING,
@@ -190,7 +190,13 @@ name = "add"
 id = "file"
 required = true
 type = "string"
+positional = true
 ```
+
+(Step 10: `long` defaults to the kebab-case id like clap
+derive, so a positional must say `positional = true`, and a
+short-only arg that must stay short-only says
+`no_long = true`. Full key reference: [SCHEMA.md](SCHEMA.md).)
 
 Generate, check the output in, consume the typed form:
 
@@ -218,7 +224,16 @@ aliases/possible values/action = "append"|"count"|flag/
 set_false`, types `string/i64/u64/f64/bool/bool_value/count/
 value_enum/os_string/path_buf`, `default_os/defaults_os`,
 `rename_all` + `[[arg.variant]]` overlays for ValueEnum
-casing). Generated surface: `build_<name>_command()`, typed
+casing). Step 10: values are strictly typed
+(`required = "yes"` / `num_args = "two"` are schema errors),
+duplicate keys and unknown relation targets error at
+codegen, multi-value args (`num_args > 1`, ranges,
+`value_delimiter`) generate `vektor` fields, optional
+scalar fields get `<field>_present` accessors,
+`[[shared]]` + `use_shared` is the `#[command(flatten)]`
+equivalent, root/subcommand command keys are at parity,
+and nested subcommands are a documented schema limit
+(builder API only). See [SCHEMA.md](SCHEMA.md). Generated surface: `build_<name>_command()`, typed
 getters `<prefix>_<field>(m, ...)`, struct form
 `<Name>Args` + `<prefix>_parse()` / `_try_parse(&mut out)` /
 `_try_parse_from(argv, &mut out)` + `<prefix>_args_<field>`

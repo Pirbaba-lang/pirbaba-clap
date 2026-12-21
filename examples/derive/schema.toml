@@ -86,4 +86,7 @@ id = "file"
 help = "File to add"
 required = true
 type = "string"
+# Step 10: long defaults to the kebab-case id, so a
+# positional must say so explicitly.
+positional = true
 

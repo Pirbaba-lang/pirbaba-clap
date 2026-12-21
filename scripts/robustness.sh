@@ -24,6 +24,7 @@ run() {
   esac
 }
 D=examples/demo/demo; S=examples/subcommand/subcommand-demo
+G=examples/generate/generate-demo
 run invalid-utf8-val $D -n "$(printf '\377\376abc')"
 run invalid-utf8-flag $D "$(printf -- '--\377')"
 run invalid-utf8-pos $S add "$(printf '\377')"
@@ -44,6 +45,57 @@ run help-after-bad $D --bogus --help
 run version-after-bad $D --bogus --version
 run neg-huge $D --count -99999999999999999999 -n World
 run nan-count $D --count NaN -n World
+# Step 10 D: malformed-shape expansion (18 -> 58 named shapes;
+# every shape probed locally on Pirbaba 0.12.0 before adding,
+# all exit 0/2, no crash/hang). Families: degenerate flag
+# spellings, empty =values, help/version misuse, numeric
+# oddities, repeats, whitespace/Unicode values, -- escapes,
+# subcommand misuse, argv floods.
+run eq-only $D --=
+run triple-dash $D ---
+run dash-eq $D -=x
+run name-empty-eq $D --name=
+run short-empty-eq $D -n=
+run count-empty-eq $D --count= -n World
+run gen-empty-eq $G --generate=
+run unknown-short-combo $D -dx -n World
+run help-eq $D --help=x
+run version-eq $D --version=x
+run help-version-combo $D -hV
+run version-help-combo $D -Vh
+run help-bogus $S help bogus
+run help-help $S help help
+run help-chain $S help add add add
+run sub-help-extra $S add --help extra
+run count-float $D --count 1.5 -n World
+run count-plus $D --count +3 -n World
+run count-hex $D --count 0x10 -n World
+run count-neg-eq $D --count=-5 -n World
+run repeat-name $D -n A -n B
+run repeat-debug $D -d -d -n World
+run newline-val $D -n "$(printf 'a\nb')"
+run tab-val $D -n "$(printf 'a\tb')"
+run emoji-val $D -n "😀😀"
+run rtl-val $D -n "مرحبا"
+run short-utf8 $D -é -n World
+run long-utf8 $D --námë World
+run prefix-long $D --nam World
+run pos-eq $D -n World foo=bar
+run dd-name $D -- --name
+run dd-help $D -n World -- --help
+run name-dash-eq $D --name=-x
+run name-dd-help $D -n -- --help
+run neg-pos $S add -5
+run many-pos $S add a b c d e f g
+run empty-sub $S ""
+run dash-sub $S -
+# argv floods: 500 stray positionals / 200 repeated flags
+flood_pos=""; i=1; while [ $i -le 500 ]; do flood_pos="$flood_pos x$i"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run flood-pos-500 $D -n World $flood_pos
+flood_flag=""; i=1; while [ $i -le 200 ]; do flood_flag="$flood_flag -d"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run flood-flag-200 $D -n World $flood_flag
 i=1; while [ $i -le 300 ]; do
   run "rand$i" $D --name "v$i" --count $((i % 7)) -d
   i=$((i+1))

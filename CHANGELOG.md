@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.10.0 — Step 10 (2026-12-21)
+
+All Step 10 directions A–E on **Pirbaba 0.12.0** (0.13 not
+released at ship time; checked at start, mid-step and
+before push — latest is still 0.12.0). Requires Pirbaba
+>= 0.12. Signed in the hosted registry with the project
+Ed25519 key. 1.0 verdict still NOT_READY
+(docs/RELEASE_1_0_GATES.md); version stays 0.x until the
+user rules 1.0.
+
+Breaking (named, pre-1.0 minor):
+- Derive schema: wrong-typed values (`required = "yes"`,
+  `num_args = "two"`), duplicate keys, unknown relation
+  targets, empty lists, `required`+default and
+  `exclusive`+`required` now error at codegen instead of
+  silently generating wrong/uncompilable code.
+- Derive auto-long: `long` defaults to kebab-case id;
+  implicit positionals become options (opt out with
+  `positional = true` / `no_long = true`).
+- Derive multi-value args (`num_args > 1`, delimiter,
+  trailing_var_arg) change field type scalar -> `vektor`,
+  getter -> `get_many`. Optional fields gain `_present`
+  (struct layout/chunking may change). `set_false` absent
+  now reads `true` (was `false`). Unused `[[shared]]`
+  definitions error.
+- `index_of` now returns upstream-style argv indices
+  (flag token and each value advance the counter), not
+  0-based insertion order.
+- Exactness fixes change help/error bytes toward measured
+  upstream clap 4.6.10; output is API per semver policy.
+
+- **A Performance depth 3**: scratch buffers sized by
+  tree (fixed 512/256-word sites gone), overlay-aware
+  env/tty process cache (COLUMNS overlay honoured;
+  terminal resize/redirection after first render is
+  stale, documented), help call-count cuts. Inline entry
+  records prototyped — no reproducible win, dropped.
+  Bench vs real clap (merged tree): parse 2.85x,
+  parse-reuse 2.89x, help 1.87x, bash-gen 2.25x,
+  error 1.41x; demo binary 737,280 B vs Rust 1,270,816 B.
+  Large-tree test added (600 args, 300 subcommands).
+- **B Derive validation + completeness**: typed schema
+  validation with line/key errors pointing at new
+  docs/SCHEMA.md; `[[shared]]` flatten; `_present`
+  accessors; subcommand key parity with root. Nested
+  subcommands give a clear schema error (documented
+  limit, builder API only).
+- **C Fuzz residue tail 2**: PendingArg precedence model
+  and measured families (attached values, variadic
+  swallowing, negative numbers, global index_of,
+  help-path, tips, usage order, overrides). Same seeds
+  **2884 -> 3000/3000 exact**; expansion + fresh seeds
+  **3000/3000**; dynamic **52/52**. Measured trees/seeds
+  only — not universal parity.
+- **D 1.0 gates burn-down**: robustness 318 -> 358
+  (58 named shapes) in CI; CI fails loudly below
+  Pirbaba 0.12 (no upper pin); allocation leak measured
+  and documented (~24 KB/parse reusing one Command,
+  linear — fork/restart per batch); fresh-directory
+  consume proven except hosted HTTPS (PC check owed).
+- **E Release**: 0.10.0, signed registry publish + live
+  verify + consumer smoke, zero Python in repo,
+  API-docs check green. In-binary 304 -> 313 (9 new
+  large-tree checks, 0 changed); shell pass=156 local.
+  New problem CL43 (build does not refresh vendor/ on
+  path-dep content change).
+
 ## 0.9.0 — Step 9 (2026-12-21)
 
 All Step 9 directions A–E on **Pirbaba 0.12.0** (0.13 not

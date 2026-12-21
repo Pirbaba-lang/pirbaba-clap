@@ -1,12 +1,14 @@
 # Derive design — pirbaba-clap
 
-Status: Step 9 — Pirbaba codegen tool + typed-struct form
+Status: Step 10 — Pirbaba codegen tool + typed-struct form
 with chunked structs past the 8-field cap, generated
-completions/man/dynamic-completion helpers, and schema
-keys incl. conflicts_with_all / requires_all /
-required_unless_present_any/all / value_parser /
-default_value_t. Native derive still blocked on CL20
-(Pirbaba 0.13 not landed at Step 9 ship).
+completions/man/dynamic-completion helpers, strict schema
+validation (typed values, duplicate keys, relation-target
+checks), auto-long from the id, multi-value fields,
+`_present` accessors for optional scalar fields,
+shared/flatten arg groups (`[[shared]]` + `use_shared`),
+and root/subcommand command-key parity. Full key reference:
+[SCHEMA.md](SCHEMA.md). Native derive still blocked on CL20.
 Upstream reference: clap 4.6.10 `clap_derive`
 (`#[derive(Parser)]`, `#[derive(Args)]`, `#[derive(Subcommand)]`,
 `#[derive(ValueEnum)]`). No upstream source was copied; this is a
@@ -170,3 +172,64 @@ expansion, the schema fields map 1:1 onto derive attributes
 `required`), so user schemas migrate mechanically. Do not claim
 derive parity until a struct-annotated program compiles without
 a schema file.
+
+## Step 10: validation + completeness (direction B)
+
+Silent-wrong schema holes closed, each with a shell test in
+`scripts/run_tests.sh` (bad schema → error naming key/line,
+exit nonzero, no output file):
+
+- Typed values: schema values carry their kind
+  (string/bool/int/list) plus line; `required = "yes"`,
+  `num_args = "two"`, `default = 1`, plural list keys given a
+  string, and empty lists are schema errors. Singular
+  reference/alias keys accept a string or a list.
+- Duplicate keys in a section error (was first-wins).
+- Relation targets (`conflicts`, `requires`, `overrides_with`,
+  `required_unless_present*`, `conflicts_with_all`,
+  `requires_all`, group `args`/`conflicts`/`requires`,
+  `default_value_if` condition ids) are validated against the
+  owning command's arg/group ids at codegen (was a runtime
+  debug-assert panic, exit 101). Group ids share the arg id
+  namespace; collisions error.
+- Combo validation: unknown `action`/`color`/`value_hint`/
+  `value_parser`, action/type disagreement, `short` length,
+  `long` shape, positional/long/short conflicts, `num_args`
+  shape, numeric defaults that do not parse as the arg type,
+  `required` + default, `exclusive` + `required`.
+- Multi-value: `num_args > 1`, `num_args_max > 1`, unbounded
+  `num_args_min`, `value_delimiter` and `trailing_var_arg`
+  now generate `vektor<...>` fields + `get_many` accessors
+  like `action = "append"` (was: scalar field silently
+  dropping values). `num_args_min` + `num_args_max` emit one
+  `num_args_range(min, max)`.
+- `_present`: optional single-value fields of every type
+  (string-like, numeric, `bool`, `bool_value`, `count`) get
+  `<field>_present` field/accessor/getter, true only when
+  supplied on the command line or via `env`
+  (`value_source`, not `contains_id` — bool/count carry an
+  implicit default entry). This also fixed `set_false`
+  fields reading absent as `false`.
+- Shared/flatten: `[[shared]]` + `[[shared.arg]]` /
+  `[[shared.group]]` / `[[shared.arg.variant]]`, expanded
+  physically into each command listing it in `use_shared`
+  (shared first, then own args), so all validators and
+  emitters see ordinary sections. Unknown/duplicate/unused
+  shared groups error.
+- Auto-long: `long` defaults to the kebab-case id, matching
+  clap derive; `positional = true` / `no_long = true` /
+  `index` / `last` / `trailing_var_arg` opt out. Breaking:
+  implicit positionals and short-only args change shape.
+- Subcommand key parity: root and `[[subcommand]]` accept
+  the same command keys.
+- Nested subcommands remain unsupported (documented limit in
+  SCHEMA.md): `[[subcommand.subcommand]]` is a specific
+  schema error. The emitters assume one subcommand level
+  (field prefixes, fill helpers, accessors, twin struct), so
+  full support is a refactor, not a slice; the library
+  itself supports nesting via the builder API.
+- `docs/SCHEMA.md` is the full key reference; unknown-key
+  and unknown-section errors point at it.
+
+Generated code remains free functions/accessors only; no
+method-cap headroom is consumed.

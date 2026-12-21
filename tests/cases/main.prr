@@ -40,6 +40,21 @@ kaj contains(hay: &nijlekha, needle: &lekha) -> bul {
   }
   ferot mittha;
 }
+// Step 10: generated names for the large-tree scratch test
+kaj make_name(out: &bodlano nijlekha, prefix: &lekha, i: songkhya) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < prefix.doirgho() {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(lekha_thikana(prefix), j); }
+    dhoro ok: bul = bait_jog(out, c);
+    j = j + 1;
+  }
+  jodi i >= 100 { dhoro b: bul = bait_jog(out, 48 + i / 100); }
+  jodi i >= 10 { dhoro c: bul = bait_jog(out, 48 + (i / 10) % 10); }
+  dhoro d: bul = bait_jog(out, 48 + i % 10);
+  ferot 0;
+}
 kaj build_cmd() -> Command {
   dhoro bodlano cmd: Command = Command::notun("tool")
     .version("1.2.3").author("Tester").about("Test tool");
@@ -2425,6 +2440,108 @@ kaj mul() -> songkhya {
         dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
         dhoro got: bul = e4.message(&bodlano msg);
         dhoro zz: songkhya = check(contains(&msg, "hv 3.1"), "action_version renders version", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 10 perf: large tree (600 args > old 512-word scratch,
+    // 300 subcommands > old 256) -- scratch buffers are sized
+    // from the tree, so parse/help/bash/error must not truncate
+    // or overflow. Also exercises infer_long candidates (600
+    // longs) and the missing-required list (600 entries).
+    dhoro bodlano cmd: Command = Command::notun("big").infer_long_args(sotto);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < 600 {
+      dhoro bodlano nm: nijlekha = nijlekha_notun();
+      dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+      dhoro mn: songkhya = make_name(&bodlano nm, "opt", i);
+      dhoro bodlano a: Arg = cmd.arg_new(nijlekha_lekha(&nm)).long(nijlekha_lekha(&nm)).help("an option");
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+      i = i + 1;
+    }
+    i = 0;
+    jotokkhon i < 300 {
+      dhoro bodlano nm: nijlekha = nijlekha_notun();
+      dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+      dhoro mn: songkhya = make_name(&bodlano nm, "sub", i);
+      dhoro bodlano sub: Command = cmd.subcommand_new(nijlekha_lekha(&nm)).about("a subcommand");
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+      i = i + 1;
+    }
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "big");
+    i = 0;
+    jotokkhon i < 600 {
+      dhoro bodlano fl: nijlekha = nijlekha_notun();
+      dhoro fs: songkhya = nijlekha_shuru(&bodlano fl);
+      dhoro mn: songkhya = make_name(&bodlano fl, "--opt", i);
+      dhoro pp: songkhya = push(&bodlano argv, nijlekha_lekha(&fl));
+      dhoro pv: songkhya = push(&bodlano argv, "v");
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano fl);
+      i = i + 1;
+    }
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro bodlano v: nijlekha = nijlekha_notun();
+        dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+        dhoro g: bul = m.get_one("opt599", &bodlano v);
+        dhoro z1: songkhya = check(lekha_mil(&v, "v"), "large tree opt599 value", &bodlano pass, &bodlano total);
+        dhoro g2: bul = m.get_one("opt0", &bodlano v);
+        dhoro z2: songkhya = check(lekha_mil(&v, "v"), "large tree opt0 value", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "large tree should parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z3: songkhya = check(contains(&help, "--opt599"), "large tree help last opt", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(contains(&help, "sub299"), "large tree help last sub", &bodlano pass, &bodlano total);
+    dhoro bodlano bash: nijlekha = nijlekha_notun();
+    dhoro bs: songkhya = nijlekha_shuru(&bodlano bash);
+    dhoro bn: songkhya = clap_generate(CLAP_SHELL_BASH, &cmd, "big", &bodlano bash);
+    dhoro z5: songkhya = check(contains(&bash, "--opt599"), "large tree bash last opt", &bodlano pass, &bodlano total);
+    // inferred long among 600 candidates (unique prefix)
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "big");
+    dhoro q1: songkhya = push(&bodlano argv2, "--op");
+    dhoro q2: songkhya = push(&bodlano argv2, "w");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m2) => { dhoro zz: songkhya = check(mittha, "large tree ambiguous infer should error", &bodlano pass, &bodlano total); }
+      bhul(e2) => { dhoro zz: songkhya = check(e2.exit_code() == 2, "large tree ambiguous infer exit 2", &bodlano pass, &bodlano total); }
+    }
+    // subcommand dispatch at the tail of 300 subs
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv3, "big");
+    dhoro w1: songkhya = push(&bodlano argv3, "sub299");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m3) => { dhoro zz: songkhya = check(m3.has_subcommand(), "large tree sub299 dispatch", &bodlano pass, &bodlano total); }
+      bhul(e3) => { dhoro zz: songkhya = check(mittha, "large tree sub299 should parse", &bodlano pass, &bodlano total); }
+    }
+    // 600 required args, none given: missing list + smart usage
+    dhoro bodlano cmd4: Command = Command::notun("bigreq");
+    i = 0;
+    jotokkhon i < 600 {
+      dhoro bodlano nm: nijlekha = nijlekha_notun();
+      dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+      dhoro mn: songkhya = make_name(&bodlano nm, "req", i);
+      dhoro bodlano a: Arg = cmd4.arg_new(nijlekha_lekha(&nm)).long(nijlekha_lekha(&nm)).required(sotto);
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+      i = i + 1;
+    }
+    dhoro bodlano argv4: vektor<nijlekha> = argv_notun();
+    dhoro x0: songkhya = push(&bodlano argv4, "bigreq");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd4.try_get_matches_from(&argv4);
+    milao r4 {
+      thik(m4) => { dhoro zz: songkhya = check(mittha, "large tree missing required should error", &bodlano pass, &bodlano total); }
+      bhul(e4) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e4.message(&bodlano msg);
+        dhoro zz: songkhya = check(contains(&msg, "--req599"), "large tree missing list last req", &bodlano pass, &bodlano total);
+        dhoro zz2: songkhya = check(contains(&msg, "--req0"), "large tree missing list first req", &bodlano pass, &bodlano total);
       }
     }
   }

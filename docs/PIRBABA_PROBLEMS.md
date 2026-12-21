@@ -792,3 +792,31 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   robustness script accepts 125 for the three named
   invalid-UTF8 cases only, documented in-script.
 - Agents: 1 (CI wiring).
+
+## CL43 — `pirbaba build` does not refresh vendor/ on path-dep change (Step 10)
+
+- Observed repeatedly (Steps 9–10 bench/fuzz harnesses):
+  editing a path dependency's `src/lib.prr` and running
+  `pirbaba build` in the consumer either builds against
+  the stale `vendor/<dep>/` copy or fails with a checksum
+  mismatch; the only reliable refresh is `rm -rf vendor
+  pirbaba.lock && pirbaba fetch` (run_tests.sh does this)
+  or manually copying the file into vendor/ and clearing
+  `.pirbaba-cache`.
+- Expected: build detects path-dep content change and
+  re-vendors (or names the stale file + the refresh
+  command). Same diagnostic family as CL40/CL41.
+- Severity: medium (silent stale-code builds are worse
+  than loud failures; bench numbers can silently measure
+  the old library). Version: released Pirbaba 0.12.0.
+  Agents: 1-2.
+
+## CL16/CL37 update (Step 10) — one more std-internal dependency
+
+- The overlay-aware env/tty cache (Step 10 perf) also
+  calls std-internal `env_i_overlay_find` to validate the
+  cache against overlay entries, alongside the existing
+  `env_i_get` use. A public ptr/len env lookup + overlay
+  query (CL16) and a cached env snapshot (CL39) would
+  remove both internal dependencies; until then a std
+  rename in 0.13 can break the library build.

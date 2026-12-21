@@ -1,7 +1,8 @@
 # Release 1.0 gates — pirbaba-clap
 
-Status: Step 9 audit (2026-12-21), package 0.9.0 is the
-API-freeze candidate. **Verdict: NOT_READY for 1.0.**
+Status: Step 9 audit, Step 10 burn-down (2026-12-21),
+package 0.10.0 is the API-freeze candidate.
+**Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
 
@@ -123,20 +124,40 @@ language features; new forms only ever additive):
   CI installs latest Pirbaba unpinned today — pin or
   matrix before 1.0 so a compiler release cannot
   silently change the verdict.
+  *(Step 10 D, 2026-12-21: floor half done — CI now
+  fails loudly if installed Pirbaba < 0.12 and prints
+  the version, deliberately with no upper pin so a
+  0.13 re-pin is never blocked by the workflow.
+  Recommendation for the 1.0 release itself: pin CI to
+  the exact Pirbaba release 1.0 is verified against
+  (floor + tested ceiling = that release), and add a
+  second non-blocking latest job so the next compiler
+  release is visible before it becomes the pin. The
+  re-verification itself remains open until that
+  release exists.)*
 
 ## Library-side gates
 
 - [ ] Fuzz tail at a user-set bar (recommend >= 98%
   exact on the Step 8 seeds/trees, residue itemised by
   family; dynamic completion 100% on its harness).
-  Step 9 (harder trees): 96.1% same-seeds, 95.6%
-  expansion, dynamic 52/52.
+  Step 10: **3000/3000 exact** on same, expansion and
+  fresh seed sets (harder Step 9 trees), dynamic 52/52.
+  The measured bar is met; the box stays open until
+  the user sets/accepts the bar. Measured trees/seeds
+  only — not universal parity.
 - [ ] Perf at a user-set bar or explicitly accepted
-  (Step 9: parse-reuse 5.7x, help 3.3x, error 1.9x vs
-  real clap on the Step 9 bench tree; binary 733 KB vs
-  1.27 MB). Allocation-and-leak
+  (Step 10 merged-tree bench: parse 2.85x, parse-reuse
+  2.89x, help 1.87x, bash-gen 2.25x, error 1.41x vs
+  real clap; demo binary 737,280 B vs Rust 1,270,816 B).
+  Allocation-and-leak
   per parse fixed or documented for long-running
   re-parsers.
+  *(Step 10 D: leak half documented with measurements,
+  not fixed — ~24 KB/parse reusing one Command,
+  ~30 KB/iteration rebuilding it, linear/unbounded;
+  README "Limits (honest)" + GUIDE §11. The perf bar
+  itself is still the user's to set/accept.)*
 - [x] Trap decisions landed in 0.9.0 (command!()
   placeholder documented, from_name fallback removed,
   leaked helpers aliased under `cl_`, legacy aliases
@@ -151,9 +172,18 @@ language features; new forms only ever additive):
   `args()` and Help/Version actions have dedicated
   tests (in-binary 304). Malformed-shape coverage
   beyond the current 18 shapes remains open.
+  *(Step 10 D: 18 -> 58 named shapes, 318 -> 358 total,
+  all passing; see evidence below. Coverage is wider,
+  not exhaustive — new argv families can still be
+  added cheaply in scripts/robustness.sh.)*
 - [ ] Fresh-directory consume from the hosted registry
   (not path dep) in the release checklist; examples
   build from a tracked-only export, recorded.
+  *(Step 10 D: tracked-only export + local-registry-
+  clone consume proven and recorded below; the hosted
+  HTTPS fetch itself is proxy-blocked on the VM and
+  remains the user-side PC check. This box closes only
+  when that PC check is recorded.)*
 
 ## User-side gates
 
@@ -182,13 +212,130 @@ parse/render, Bangla builder-setter parity, universal
 snapshot parity with upstream beyond measured
 trees/seeds.
 
+## Step 10 D evidence (2026-12-21, Pirbaba 0.12.0)
+
+Library-owned gates only; version stays 0.10.0-bound
+(coordinator's release pass owns the bump; this audit
+ran on the 0.9.0 tree, commit 70d1667 export). Verdict
+unchanged: NOT_READY.
+
+1. **Fresh-directory consume.** Tracked-only export
+   (git archive equivalent): `sh scripts/run_tests.sh`
+   with `PIRBABA=~/.local/share/pirbaba/0.12.0/pirbaba`
+   -> `pass=110 fail=0` (8 examples + derive tool +
+   in-binary cases build from the export alone;
+   in-binary `PASS 304/304`). Registry-shape consume:
+   fresh `/tmp` consumer, `PIRBABA_REGISTRY` pointed at
+   the local clone of the hosted registry (read-only;
+   nothing published or edited there),
+   `pirbaba add clap@0.9.0` -> `signature verified
+   clap 0.9.0`, `pirbaba fetch` ok (lockfile checksum
+   `sha256:35150f98...` + Ed25519 signature recorded),
+   `pirbaba build` ok, consumer runs (`Hello World`)
+   and `--help` renders. Registry `clap/0.9.0/src/
+   lib.prr` is byte-identical to this tree's.
+   **Not proven:** the hosted HTTPS fetch from
+   `pirbaba-lang.github.io/pirbaba-registry` (proxy-
+   blocked on this VM) and any consume of a future
+   0.10.0 publish. Those stay user-side (PC check) /
+   release-pass items. Note the fetch prints `source
+   clap 0.9.0 (prebuilt fallback, reason 7)` — CL40
+   still applies; consumption is source-rebuild.
+2. **Malformed-shape coverage.** `scripts/robustness.sh`
+   18 -> 58 named shapes (+300 generated = 358 total),
+   `robust total=358 pass=358 fail=0` locally. New
+   families: degenerate flag spellings (`--=`, `---`,
+   `-=x`), empty `=` values (long/short/count/generate),
+   help/version misuse (`--help=x`, `-hV`, `help bogus`,
+   `help help`, help chains), numeric oddities (float/
+   plus/hex/negative-eq counts), repeats, newline/tab/
+   emoji/RTL/UTF-8 flag spellings, `--` escapes,
+   subcommand misuse (empty/dash/negative/many
+   positionals), argv floods (500 positionals, 200
+   repeated flags). Every shape was probed before
+   adding; all exit 0/2 within the 5 s timeout. The
+   CL42 invalid-UTF8 exit-125 allowance is unchanged
+   and still scoped to `invalid-utf8-*` names only.
+3. **Allocation-and-leak per parse: documented, not
+   fixed.** Consumer in /tmp (path dep on this tree;
+   5-arg tree with append + subcommand,
+   `try_get_matches_from` loop, peak VmHWM polled from
+   `/proc/<pid>/status`, Pirbaba 0.12.0): reusing one
+   Command — 1k parses 21,372 KB, 2k 43,376 KB,
+   5k 116,224 KB, 10k 221,436 KB, 50k 1,164,544 KB
+   (~24 KB/parse, linear); rebuilding the Command per
+   iteration — 10k 295,656 KB, 50k 1,519,592 KB
+   (~30 KB/iteration). Guidance for long-running
+   re-parsers (fork/restart per batch or budget linear
+   growth; no free/reset API) is now in README
+   "Limits (honest)" and GUIDE §11. A fix (entry/token
+   storage reuse) remains library work for a later
+   step; the gate's "fixed or documented" wording is
+   satisfied on the documented side only.
+4. **CI floor check.** `.github/workflows/ci.yml`:
+   after installing latest Pirbaba, a new step parses
+   `pirbaba version`, prints it, and fails the job if
+   < 0.12 (or unparseable). No upper pin, so 0.13
+   re-pin is not blocked. Verified locally: YAML
+   parses; floor logic passes 0.12.0/0.13.0/1.0.0,
+   fails 0.11.0 and garbage. Not yet run on GitHub
+   Actions (coordinator's push proves it). Pin/matrix
+   recommendation for 1.0 recorded under the compiler
+   gate above.
+5. **Docs staleness sweep (TODO-Step10, coordinator's
+   release pass — numbers not rewritten here).**
+   Statements Step 10 will invalidate:
+   - `pirbaba.toml` version 0.9.0; README status block
+     (Step 9 / 0.9.0 / 96.1% / 52/52, lines 10-16),
+     `pirbaba add clap@0.9.0` (README:142), "Package
+     0.9.0 requires Pirbaba >= 0.12" (README:336),
+     README Tests paragraph (CI wording now also has
+     the floor check).
+   - docs/API.md:1,3 / GUIDE.md:1,3 / MIGRATION.md:1,3
+     (Step 9 / 0.9.0 headers); PARITY.md:13 (package
+     0.9.0), PARITY.md:305 (robustness 318 -> 358),
+     PARITY Step 9 movement numbers (2884/3000 96.1%,
+     2868/3000 95.6%, 52/52, 5.7x/3.3x/1.9x, 733,184 B)
+     — historical once a Step 10 movement section
+     lands; do not edit the Step 9 record itself.
+   - CHANGELOG 0.9.0 section is historical; Step 10
+     needs a new heading (in-binary count, robustness
+     358, fuzz/perf numbers if re-measured).
+   - This file: Step 9 audit header, freeze-candidate
+     wording, and the fuzz/perf figures in the library
+     gates above.
+   - docs/PIRBABA_PROBLEMS.md:787 (robustness 315/318)
+     is a dated CI record; leave as history.
+6. **LICENSE/attribution.** LICENSE present: MIT,
+   `Copyright (c) 2026 Pirbaba contributors`, plus an
+   attribution paragraph naming clap
+   (github.com/clap-rs/clap), its contributors'
+   copyright, MIT OR Apache-2.0, and "No clap source
+   code is included in this repository." README lines
+   3-5 and the Licence section say the same.
+   Spot-check: the only `.rs` files are the project's
+   own diff harness (`tools/diff-harness/src/main.rs`,
+   553 lines, consumes upstream clap as a path
+   dependency for comparison) and a 22-line
+   `is_executable` stub written for the offline cache —
+   neither is copied upstream source. `src/lib.prr`
+   (14,177 lines) is Pirbaba, not translated Rust
+   files. `.gitattributes`: `*.prr` marked
+   linguist-detectable, not generated (except the
+   derive example's `generated.prr`) — correct and
+   honest (Linguist does not know Pirbaba yet). No
+   Python files in the tree. No change needed.
+
 ## Verdict
 
 **NOT_READY.** Any one of these is sufficient: (1) CL36
 — the default `use std;` consumer cannot build against
-clap today; (2) measured behavioural divergence from
-upstream is still ~6% on fuzz trees; (3) user-side
-checks (seed backup, PC fetch, real-machine verdict)
-are open. The path is sequenced: 0.9.0 freeze
-candidate, fuzz-tail burn-down, Pirbaba 0.13 re-pin
-re-verifying CL28-CL40, user checks, then the ruling.
+clap today; (2) user-side checks (seed backup, PC
+fetch, real-machine verdict, the ruling itself) are
+open; (3) CL40 prebuilt / CL30 segfault / CL20/CL28/
+CL35 remain compiler-side. Step 10 closed the measured
+fuzz residue (3000/3000 on three seed sets) and the
+library-owned documentation/coverage/floor items; it
+does not move the verdict. The path is sequenced:
+0.10.0 freeze candidate, Pirbaba 0.13 re-pin
+re-verifying CL20-CL43, user checks, then the ruling.

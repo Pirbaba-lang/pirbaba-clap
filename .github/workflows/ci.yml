@@ -19,6 +19,26 @@ jobs:
           PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
           echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
           "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
+      # Step 10 D: floor check, deliberately NOT a pin. CI still
+      # installs latest Pirbaba (so a 0.13 re-pin is never blocked
+      # by this file), but fails loudly if the installer ever
+      # delivers < 0.12, the floor this package requires
+      # (.arg() spelling, stricter borrow checking). A version
+      # above the floor only prints: a new compiler release must
+      # be visible in the log, never silently change the verdict.
+      - name: Pirbaba floor check (>= 0.12, no upper pin)
+        run: |
+          ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p')
+          if [ -z "$ver" ]; then
+            echo "::error::cannot parse Pirbaba version from: $("$PIRBABA_BIN" version)"
+            exit 1
+          fi
+          set -- $ver
+          echo "Pirbaba $1.$2 (floor 0.12, latest unpinned)"
+          if [ "$1" -eq 0 ] && [ "$2" -lt 12 ]; then
+            echo "::error::Pirbaba $1.$2 is below the 0.12 floor pirbaba-clap requires"
+            exit 1
+          fi
       - name: Build examples + cases, run tests
         run: |
           PIRBABA_DEST=$(dirname "$PIRBABA_BIN")

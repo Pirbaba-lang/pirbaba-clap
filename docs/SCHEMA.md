@@ -1,0 +1,363 @@
+# Derive schema reference
+
+`pirbaba-clap-derive schema.toml [-o generated.prr]` turns a
+declarative schema into Pirbaba builder code plus a typed struct,
+free-function accessors and `ArgMatches` getters. Native derive
+(macros over a user struct) is blocked on Pirbaba CL20, so the
+schema is the second source of truth; see `DERIVE_DESIGN.md`.
+
+Step 10 made the schema strict: a bad schema fails at codegen
+with an error naming the key and line, exits nonzero and writes
+no output file, instead of silently generating wrong code or
+panicking at runtime. This file is the full key reference the
+error messages point at.
+
+## File format
+
+A TOML subset, one `key = value` per line:
+
+- Root command keys come first, before any section.
+- Sections: `[[arg]]`, `[[group]]`, `[[subcommand]]`,
+  `[[subcommand.arg]]`, `[[subcommand.group]]`,
+  `[[arg.variant]]`, `[[subcommand.arg.variant]]`, and the
+  shared-group sections `[[shared]]`, `[[shared.arg]]`,
+  `[[shared.group]]`, `[[shared.arg.variant]]`.
+  A subcommand's args/groups follow their `[[subcommand]]`.
+- Values are typed and the type must match the key:
+  - string: `"..."` (escapes `\"`, `\\`, `\n`, `\t`)
+  - boolean: `true` / `false` (unquoted)
+  - integer: `42`, `-1` (unquoted)
+  - string list: `["a", "b"]`
+  - Singular reference/alias keys (`alias`, `visible_alias`,
+    `conflicts`, `requires`, `overrides_with`,
+    `required_unless_present`, `default_value_if`, `use_shared`)
+    accept one string or a string list; a single string may
+    carry comma-separated ids (`conflicts = "a,b"`).
+  - Plural list keys (`aliases`, `visible_aliases`, `defaults`,
+    `defaults_os`, `variants`, `possible`, `args`,
+    `conflicts_with_all`, `requires_all`,
+    `required_unless_present_any`,
+    `required_unless_present_all`) require a list.
+  - Everything else is a string, so `default = 1` and
+    `name = true` are errors, as are `required = "yes"` and
+    `num_args = "two"`.
+- `#` starts a comment outside a quoted string.
+- A key may be defined once per section; duplicates are an
+  error naming both lines (previously first-wins).
+- Empty lists (`aliases = []`) are an error: omit the key
+  instead. (The stored form cannot distinguish `[]` from
+  `[""]`, so both are rejected rather than guessed.)
+- List items may contain commas, newlines and edge spaces;
+  they are escaped in storage (`possible = ["a,b", "c"]`
+  works). Empty items are an error except in `possible`,
+  `defaults` and `defaults_os`, where `""` is a real value.
+- Unknown keys and unknown section headers are errors that
+  point at this file.
+
+## Command keys (root and subcommand)
+
+Root and `[[subcommand]]` accept exactly the same keys
+(Step 10 parity). Root `name` is required; subcommand `name`
+is required and must be an identifier (letters, digits, `-`,
+`_`). `hide` is accepted at the root for parity but hides
+nothing there (it hides a subcommand from help).
+
+| key | type | effect |
+|---|---|---|
+| `name` | string | command name (required) |
+| `version` | string | `--version` value |
+| `long_version` | string | long `--version` text |
+| `author` | string | author line |
+| `about` | string | short help |
+| `long_about` | string | long help |
+| `bin_name` | string | usage bin name (non-empty) |
+| `before_help` / `after_help` | string | help prologue/epilogue |
+| `before_long_help` / `after_long_help` | string | long-help variants |
+| `override_usage` | string | replace the usage line |
+| `help_template` | string | help template |
+| `subcommand_value_name` | string | usage name for `[COMMAND]` |
+| `alias` / `aliases` | string-or-list / list | hidden aliases |
+| `visible_alias` / `visible_aliases` | string-or-list / list | visible aliases |
+| `color` | string | `"auto"`, `"always"` or `"never"` |
+| `propagate_version` | bool | subcommands inherit version |
+| `infer_long_args` | bool | unambiguous long prefixes |
+| `infer_subcommands` | bool | unambiguous subcommand prefixes |
+| `disable_help_flag` | bool | no `-h/--help` |
+| `disable_version_flag` | bool | no `-V/--version` |
+| `disable_help_subcommand` | bool | no `help` subcommand |
+| `arg_required_else_help` | bool | help when no args given |
+| `subcommand_required` | bool | a subcommand is required |
+| `args_conflicts_with_subcommands` | bool | root args vs subcommand |
+| `term_width` / `max_term_width` | int | help width (not negative) |
+| `display_order` | int | help ordering (not negative) |
+| `next_help_heading` | string | heading for following args |
+| `hide` | bool | hide subcommand from help |
+| `use_shared` | string-or-list | shared groups to expand here |
+
+## Arg keys
+
+`[[arg]]`, `[[subcommand.arg]]` and `[[shared.arg]]` share
+keys. `id` is required and must be an identifier; ids must be
+unique within one command, and must not collide with a group
+id in the same command.
+
+### Identity and shape
+
+| key | type | effect |
+|---|---|---|
+| `id` | string | arg id / struct field base (required) |
+| `type` | string | `string` (default), `i64`, `u64`, `f64`, `bool`, `bool_value`, `count`, `os_string`, `path_buf`, `value_enum` |
+| `action` | string | `set`, `append`, `count`, `set_true`, `set_false`; must agree with `type` (`set_true`/`set_false` need `bool`, `count` needs `count`, `append`/`set` reject `bool`/`count`) |
+| `short` | string | exactly one character |
+| `long` | string | long name without `--`; non-empty, no leading `-`, `=` or spaces |
+| `no_long` | bool | suppress the auto-long (short-only arg) |
+| `positional` | bool | positional arg; suppresses auto-long |
+| `index` | int | positional index, at least 1, unique per command |
+| `last` | bool | positional after `--` |
+| `trailing_var_arg` | bool | trailing positional capturing the rest (multi-value) |
+| `value_name` | string | value placeholder (non-empty) |
+| `help` / `long_help` | string | help text |
+| `help_heading` | string | help section heading |
+| `display_order` | int | help ordering (not negative) |
+| `next_line_help` | bool | help on the next line |
+| `hide` | bool | hide from help |
+| `hide_default_value` / `hide_possible_values` | bool | hide parts of help |
+| `hide_env` / `hide_env_values` | bool | hide env in help |
+
+**Auto-long (Step 10, breaking):** when `long` is unspecified
+it defaults to the kebab-case id (`my_arg` → `--my-arg`,
+`myArg` → `--my-arg`), matching clap derive. It does not apply
+when `positional = true`, `no_long = true`, `index` is set,
+`last = true` or `trailing_var_arg = true`. Before Step 10 an
+arg with no `long` silently became positional, and a short-only
+arg stayed short-only; add `positional = true` or
+`no_long = true` to keep those shapes. Duplicate effective
+longs (auto-long included) are an error. `long` combined with
+`positional`/`index`/`last`/`trailing_var_arg`/`no_long`, and
+`short` combined with the positional keys, are errors.
+
+### Values and defaults
+
+| key | type | effect |
+|---|---|---|
+| `required` | bool | value is required |
+| `default` | string | default value (must parse as `type`) |
+| `defaults` | list | default values for multi-value args |
+| `default_os` / `defaults_os` | string / list | OS-string defaults |
+| `default_value_t` | string | typed default (must parse as `type`) |
+| `default_missing_value` | string | value when flag present without one |
+| `default_value_if` | string-or-list | `"cond=value:default"` or `"cond:default"`; `cond` must be a known id in the same command |
+| `possible` | list | allowed values |
+| `variants` | list | `value_enum` variant names (required for that type) |
+| `ignore_case` | bool | case-insensitive possible/variant match |
+| `rename_all` | string | variant casing: `camelCase`, `kebab-case`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `snake_case`, `lower`, `UPPER`, `verbatim` (spelling permissive; `screaming-kebab-case` is an error) |
+| `min` / `max` | int | ranged parser bounds for `i64`/`u64` (both or neither, `min <= max`, `u64` bounds not negative) |
+| `env` | string | environment variable fallback (non-empty) |
+| `value_parser` | string | `string`, `non_empty`, `non_empty_string`, `bool`, `boolish`, `i64`, `u64`, `f64`, `os_string`, `path_buf` |
+| `value_hint` | string | `file`, `dir`, `any_path`, `executable`, `command`, `username`, `hostname`, `url`, `email` |
+| `allow_hyphen_values` | bool | values may start with `-` |
+| `allow_negative_numbers` | bool | negative numbers as values |
+| `require_equals` | bool | `--opt=value` form only |
+| `global` | bool | arg propagates to subcommands |
+| `exclusive` | bool | arg excludes all others |
+
+`required = true` combined with any default, or with
+`exclusive = true`, is an error (the runtime debug-asserts
+both). Default-family values must parse as the arg type:
+`type = "i64"` with `default = "abc"` is a schema error, not
+uncompilable generated code. `bool_value` defaults must be
+`true`/`false`; `count`/`u64` defaults must not be negative.
+
+### Relations
+
+All relation targets are validated at codegen (Step 10): an
+unknown id is a schema error naming the owner, key, target
+and line, not a runtime panic. Scope is the owning command:
+root args/groups for root args, that subcommand's args/groups
+for subcommand args. Targets may name an arg or a group,
+except group membership (`args = [...]`), which must name
+args. Self-references are errors.
+
+| key | type | effect |
+|---|---|---|
+| `conflicts` | string-or-list | conflicts with these ids |
+| `conflicts_with_all` | list | conflicts with all of these |
+| `requires` | string-or-list | requires these ids |
+| `requires_all` | list | requires all of these |
+| `overrides_with` | string-or-list | overrides these ids |
+| `required_unless_present` | string-or-list | required unless present |
+| `required_unless_present_any` | list | required unless any present |
+| `required_unless_present_all` | list | required unless all present |
+| `alias` / `aliases` | string-or-list / list | hidden arg aliases |
+| `visible_alias` / `visible_aliases` | string-or-list / list | visible arg aliases |
+
+### Multi-value args
+
+| key | type | effect |
+|---|---|---|
+| `num_args` | int | exact value count (not negative) |
+| `num_args_min` / `num_args_max` | int | value count range (`min <= max`) |
+| `value_delimiter` | string | exactly one character; splits values |
+
+`num_args` must not combine with `num_args_min`/`num_args_max`.
+Positive counts and `value_delimiter` reject `bool`/`count`
+flags. An arg is **multi-value** when any of these hold:
+`action = "append"`, `trailing_var_arg = true`,
+`value_delimiter` is set, `num_args > 1`, `num_args_max > 1`,
+or `num_args_min` is set without `num_args_max`/`num_args`
+(unbounded). Multi-value args get a `vektor<...>` field and a
+`get_many` accessor holding **all** values (Step 10; before,
+`num_args = 2` generated a scalar field and silently dropped
+every value after the first). `num_args_min` + `num_args_max`
+emit one `num_args_range(min, max)` call.
+
+## Group keys
+
+`[[group]]`, `[[subcommand.group]]`, `[[shared.group]]`:
+
+| key | type | effect |
+|---|---|---|
+| `id` | string | group id (required, identifier, unique in command, no arg-id collision) |
+| `args` | list | member arg ids (required, must exist in the same command) |
+| `required` | bool | one member is required |
+| `multiple` | bool | several members may be present |
+| `conflicts` | string-or-list | conflicts with arg/group ids |
+| `requires` | string-or-list | requires arg/group ids |
+
+## Variant overlays
+
+`[[arg.variant]]` (and subcommand/shared forms) refine one
+`value_enum` variant of the preceding arg: `name` (required,
+the schema variant name), `rename`, `rename_all`, `alias`,
+`aliases`, `visible_alias`, `visible_aliases`, `help`, `hide`.
+Precedence: explicit `rename` > overlay `rename_all` > arg
+`rename_all` > verbatim.
+
+## Shared/flatten arg groups
+
+Define once, expand into the root and/or subcommands:
+
+```toml
+name = "app"
+use_shared = ["common"]
+
+[[shared]]
+name = "common"
+
+[[shared.arg]]
+id = "verbose"
+type = "count"
+short = "v"
+
+[[shared.arg]]
+id = "config"
+type = "path_buf"
+
+[[shared.group]]
+id = "common_group"
+args = ["verbose", "config"]
+
+[[subcommand]]
+name = "add"
+use_shared = ["common"]
+
+[[subcommand.arg]]
+id = "file"
+positional = true
+```
+
+- `use_shared` (string or list) is accepted on the root and
+  on each `[[subcommand]]`. Expansion is physical and happens
+  before validation: shared args/groups become ordinary
+  root/subcommand sections, so all validation (duplicate ids,
+  longs, relation targets) applies per using command. A
+  shared relation may reference another shared arg or an arg
+  of the using command.
+- Order: shared sections first (in `use_shared` order, then
+  definition order), then the command's own args/groups.
+  Variant overlays clone with each use.
+- Field names: root use gives field `verbose`; subcommand
+  use gives `<sub>_verbose` (here `add_verbose`), with the
+  usual `<sub>_present` flag.
+- Errors: unknown shared name, listing one twice in a
+  command, duplicate shared definition name, missing/invalid
+  `name`, a definition with no args/groups, and a definition
+  nobody uses (typo guard).
+- The same group may be used at the root and in several
+  subcommands; duplicate ids only error within one command.
+
+## Generated surface
+
+For root `name = "greet"` (prefix `greet`, struct
+`GreetArgs`):
+
+- `build_greet_command() -> Command`
+- ArgMatches getters `greet_<field>(m, ...)` and, for
+  optional single-value fields, `greet_<field>_present(m)`.
+- Struct `GreetArgs` with one field per arg; subcommand args
+  flatten as `<sub>_<field>` plus `<sub>_present`, and a
+  trailing `subcommand` name field. Structs chunk at 8
+  fields (max 56 flattened fields + `subcommand`).
+- Free-function accessors `greet_args_<field>(&args, ...)`
+  and setters `greet_args_set_<field>(...)`; generated code
+  adds no methods, so it consumes no method-cap headroom.
+- A `String` twin struct/accessors for string-like fields,
+  `greet_parse()` / `greet_try_parse()` /
+  `greet_try_parse_from(...)`, subcommand helpers, and
+  completion/man helpers.
+
+**`_present` fields (Step 10):** every optional single-value
+field — string-like, `i64`/`u64`/`f64`, `bool`, `bool_value`
+and `count` — gets a `<field>_present` field, accessor and
+ArgMatches getter. It is true when the value was supplied on
+the command line or via `env`, and false when absent (so an
+explicit `--level 0` or `--flag` is distinguishable from
+absent, including chunk-straddling fields). Fields that are
+`required` or have a default (`default`, `defaults`,
+`default_os`, `defaults_os`, `default_value_t`) get no
+`_present`; a `default_value_if` conditional default does
+not count as supplied. Multi-value fields get no `_present`
+(the vector length is the presence signal). Adding
+`_present` to bool/numeric fields changed generated struct
+layout and chunking versus Step 9.
+
+## Limits
+
+- **Nested subcommands are not supported** in the schema:
+  `[[subcommand.subcommand]]` is a specific schema error.
+  The library supports nesting; build the nested command
+  with the builder API, or use sibling subcommands. (The
+  derive emitters assume one subcommand level throughout:
+  field prefixes, fill helpers, accessors, twin struct.)
+- Max 56 flattened struct fields (7 chunks of 8) plus the
+  trailing `subcommand` field.
+- Multi-value/append `value_enum` fields hold the raw stored
+  values, not canonicalised per item (single-value fields
+  canonicalise). Multi-value `bool_value` fields are
+  `vektor<nijlekha>` of `"true"`/`"false"`.
+- Multi-value `u64` fill parses values as signed-sized
+  integers; values above the `i64` range are not preserved.
+- `[]` versus `[""]` cannot be distinguished in storage;
+  empty lists are rejected (see File format).
+
+## Step 10 breaking schema changes
+
+- Wrong-typed values now error: `required = "yes"`,
+  `num_args = "two"`, `default = 1`, plural list keys given
+  a single string, empty lists.
+- Duplicate keys error instead of first-wins.
+- Unknown relation/group/`default_value_if` targets error
+  at codegen instead of panicking at runtime.
+- Auto-long: implicit positionals become `--kebab-id`
+  options and short-only args gain a long, unless
+  `positional = true` / `no_long = true` (or `index`,
+  `last`, `trailing_var_arg`) says otherwise.
+- Multi-value args (`num_args > 1` etc.) change field type
+  from scalar to `vektor<...>` and getter to `get_many`.
+- Optional bool/numeric/count fields gain `_present`
+  fields/accessors; generated struct layout changes.
+- `required` + default and `exclusive` + `required` error
+  at codegen instead of debug-asserting at runtime.
+- Unused `[[shared]]` definitions error.
+- `set_false` fields now read absent as `true` (the old
+  generated probe read absent as `false`).
