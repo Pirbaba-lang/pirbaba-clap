@@ -203,14 +203,10 @@ if (cd "$TMP/widepkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/
   check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
 else
   # fallback: inline generated code into main
-  python3 - "$TMP/widepkg" <<'PYEOF2'
-import sys
-d=sys.argv[1]
-gen=open(d+'/generated.prr').read()
-main=open(d+'/main.prr').read().replace('byabohar generated;'+chr(10),'')
-lines=[l for l in gen.splitlines() if not l.startswith('byabohar ')]
-open(d+'/main.prr','w').write(main+chr(10)+chr(10).join(lines)+chr(10))
-PYEOF2
+  # inline generated code into main (shell only, no Python)
+  grep -v '^byabohar generated;$' "$TMP/widepkg/main.prr" > "$TMP/widepkg/main.inline"
+  grep -v '^byabohar ' "$TMP/widepkg/generated.prr" >> "$TMP/widepkg/main.inline"
+  mv "$TMP/widepkg/main.inline" "$TMP/widepkg/main.prr"
   if (cd "$TMP/widepkg" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
     pass=$((pass+1)); echo "ok derive wide schema builds (inlined)"
     check "derive wide runs" 0 "slow" - "$TMP/widepkg/widepkg" -vv --mode slow --no-color
@@ -220,23 +216,28 @@ fi
 
 
 # --- Step 4 B: derive chunked structs (>8 fields) ---
-python3 - "$TMP" <<'PYEOF3'
-import sys
-d=sys.argv[1]
-lines=['name = "big"','version = "1.0"','about = "Big schema"']
-for i in range(1,11):
-    lines += ['[[arg]]',f'id = "f{i}"',f'long = "f{i}"','type = "string"',f'default = "v{i}"']
-lines += ['[[arg]]','id = "num"','long = "num"','type = "i64"','default = "7"',
-          '[[arg]]','id = "tag"','long = "tag"','action = "append"','type = "string"',
-          '[[subcommand]]','name = "run"','about = "Run it"',
-          '[[subcommand.arg]]','id = "file"','required = true','type = "string"']
-open(d+'/big.toml','w').write("\n".join(lines)+"\n")
+# schema generation in shell (no Python in Pirbaba repos)
+{
+  printf 'name = "big"\nversion = "1.0"\nabout = "Big schema"\n'
+  i=1
+  while [ "$i" -le 10 ]; do
+    printf '[[arg]]\nid = "f%s"\nlong = "f%s"\ntype = "string"\ndefault = "v%s"\n' "$i" "$i" "$i"
+    i=$((i+1))
+  done
+  printf '[[arg]]\nid = "num"\nlong = "num"\ntype = "i64"\ndefault = "7"\n'
+  printf '[[arg]]\nid = "tag"\nlong = "tag"\naction = "append"\ntype = "string"\n'
+  printf '[[subcommand]]\nname = "run"\nabout = "Run it"\n'
+  printf '[[subcommand.arg]]\nid = "file"\nrequired = true\ntype = "string"\n'
+} > "$TMP/big.toml"
 # 57 flattened fields: over the 56 chunked capacity
-lines=['name = "huge"']
-for i in range(1,58):
-    lines += ['[[arg]]',f'id = "f{i}"',f'long = "f{i}"','type = "i64"','default = "1"']
-open(d+'/huge.toml','w').write("\n".join(lines)+"\n")
-PYEOF3
+{
+  printf 'name = "huge"\n'
+  i=1
+  while [ "$i" -le 57 ]; do
+    printf '[[arg]]\nid = "f%s"\nlong = "f%s"\ntype = "i64"\ndefault = "1"\n' "$i" "$i"
+    i=$((i+1))
+  done
+} > "$TMP/huge.toml"
 mkdir -p "$TMP/bigpkg"
 if "$DERIVE_TOOL" "$TMP/big.toml" -o "$TMP/bigpkg/generated.prr" >/dev/null 2>&1 \
    && grep -q "BigArgsChunk0" "$TMP/bigpkg/generated.prr" \
@@ -357,6 +358,72 @@ if command -v groff >/dev/null 2>&1; then
     pass=$((pass+1)); echo "ok groff man page"
   else fail=$((fail+1)); echo "FAIL groff man page"; cat "$TMP/groff.err"; fi
 else echo "skip groff man check (groff not installed)"; fi
+
+
+# --- Step 6: COLUMNS end-to-end (stdout redirected, so the
+# COLUMNS path is exercised; terminal-beats-COLUMNS needs a pty)
+if COLUMNS=40 "$DEMO" --help >"$TMP/columns.out" 2>/dev/null \
+   && awk 'length($0) > 42 { bad=1 } END { exit bad }' "$TMP/columns.out"; then
+  pass=$((pass+1)); echo "ok COLUMNS=40 wraps help"
+else fail=$((fail+1)); echo "FAIL COLUMNS=40 wraps help"; cat "$TMP/columns.out"; fi
+if COLUMNS=notanumber "$DEMO" --help >"$TMP/columns2.out" 2>/dev/null \
+   && grep -q "Usage:" "$TMP/columns2.out"; then
+  pass=$((pass+1)); echo "ok bad COLUMNS falls back"
+else fail=$((fail+1)); echo "FAIL bad COLUMNS falls back"; fi
+
+# --- Step 6: derive rename_all (kebab + explicit rename +
+# verbatim overlay + alias/help/hide + default canonicalised)
+cat > "$TMP/rename.toml" <<'EOF2'
+name = "modes"
+version = "1.0"
+[[arg]]
+id = "mode"
+long = "mode"
+type = "value_enum"
+rename_all = "kebab-case"
+variants = ["FastMode", "HTTPServer", "SecretMode"]
+ignore_case = true
+default = "FastMode"
+[[arg.variant]]
+name = "FastMode"
+alias = "turbo"
+help = "Go fast"
+[[arg.variant]]
+name = "HTTPServer"
+rename = "httpd"
+[[arg.variant]]
+name = "SecretMode"
+hide = true
+rename_all = "verbatim"
+EOF2
+if "$DERIVE_TOOL" "$TMP/rename.toml" -o "$TMP/rename.prr" >/dev/null 2>&1 \
+   && grep -q 'variant("fast-mode")' "$TMP/rename.prr" \
+   && grep -q 'variant("httpd")' "$TMP/rename.prr" \
+   && grep -q 'variant("SecretMode")' "$TMP/rename.prr" \
+   && grep -q 'variant_hide("SecretMode")' "$TMP/rename.prr" \
+   && grep -q 'variant_alias("fast-mode", "turbo")' "$TMP/rename.prr" \
+   && grep -q 'default_value("fast-mode")' "$TMP/rename.prr"; then
+  pass=$((pass+1)); echo "ok derive rename_all generates canonical names"
+else fail=$((fail+1)); echo "FAIL derive rename_all generates"; fi
+cat > "$TMP/rename_bad.toml" <<'EOF2'
+name = "bad"
+[[arg]]
+id = "mode"
+long = "mode"
+type = "value_enum"
+rename_all = "screaming-kebab-case"
+variants = ["FastMode"]
+EOF2
+check "derive rename_all screaming-kebab rejected" 1 - "rename_all" "$DERIVE_TOOL" "$TMP/rename_bad.toml"
+cat > "$TMP/rename_bad2.toml" <<'EOF2'
+name = "bad"
+[[arg]]
+id = "mode"
+long = "mode"
+type = "string"
+rename_all = "kebab-case"
+EOF2
+check "derive rename_all non-value_enum rejected" 1 - "rename_all" "$DERIVE_TOOL" "$TMP/rename_bad2.toml"
 
 
 echo "pass=$pass fail=$fail"

@@ -19,7 +19,7 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 trees=""
 dynamic=0
 if [ $# = 0 ]; then
-  trees="demo headings groups override styled"
+  trees="demo headings groups override styled step6"
   dynamic=1
 else
   for a in "$@"; do
@@ -52,7 +52,7 @@ if [ "$dynamic" = 1 ]; then
   FIX="$TMP/fixture"
   mkdir -p "$FIX/beta"
   : >"$FIX/alpha.txt"; : >"$FIX/alpine.md"
-  : >"$FIX/beta/inner.txt"; : >"$FIX/.hidden"
+  : >"$FIX/beta/inner.txt"; : >"$FIX/.hidden"; : >"$FIX/source.prr"
   VT=$(printf '\013')
   NL=$(printf '\nX'); NL=${NL%X}
 
@@ -179,6 +179,26 @@ if [ "$dynamic" = 1 ]; then
   dyn_cb dyn/dir         dyn 2 demo --dir ""
   dyn_cb dyn/eq          dyn 1 demo --eq=
   dyn_cb dyn/help        dyn 2 demo help ""
+
+  # step6 tree: short aliases, custom/static/path completers,
+  # external candidates, display_order 0/ties
+  dyn_cb step6/root-empty   step6 1 demo ""
+  dyn_cb step6/root-dash    step6 1 demo -
+  dyn_cb step6/root-ext     step6 1 demo ext
+  dyn_cb step6/root-r       step6 1 demo r
+  dyn_cb step6/cluster-v    step6 1 demo -v
+  dyn_cb step6/cluster-W    step6 1 demo -W
+  dyn_cb step6/mode-empty   step6 2 demo --mode ""
+  dyn_cb step6/mode-s       step6 2 demo --mode s
+  dyn_cb step6/mode-eq      step6 1 demo --mode=f
+  dyn_cb step6/pick-empty   step6 2 demo --pick ""
+  dyn_cb step6/pick-second  step6 3 demo --pick first-value ""
+  dyn_cb step6/pick-attached step6 1 demo --pick=first-value
+  dyn_cb step6/file-empty   step6 2 demo --file ""
+  dyn_cb step6/file-s       step6 2 demo --file s
+  dyn_cb step6/alias-value  step6 2 demo -O ""
+  dyn_cb step6/hidden-alias step6 2 demo -p ""
+  dyn_cb step6/help-empty   step6 2 demo help ""
 
   # entry protocol: shell resolution, errors, fallthrough
   dyn_run entry/unknown-shell   demo tcsh          - - --

@@ -629,3 +629,53 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   mirroring existing `env_i_get`/`cl_exit` patterns. Fragile:
   internals are not a stable API.
 - Agents: 3–5 (std surface), shared with CL16/CL24.
+
+## CL38 — Array literals capped at 256 elements; no static arrays; arrays not function parameters
+
+- Repro (released 0.11.0, measured Step 6):
+  ```pirbaba
+  byabohar std;
+  kaj mul() -> songkhya {
+    dhoro t: [songkhya; 257] = [0, 1, 2, /* … 257 elements … */];
+    ferot t[0];
+  }
+  ```
+  256 elements compile; 257 fails with
+  `EN: array index out of bounds` pointing at the literal —
+  there is no index expression anywhere near it. Companion
+  gaps in the same family:
+  ```pirbaba
+  sthir T: [songkhya; 3] = [1, 2, 3];   // const error
+  kaj f(t: [songkhya; 3]) -> songkhya { ferot t[0]; }  // type mismatch
+  ```
+- Expected: large constant tables (unicode-width ranges,
+  generated data) as one static/const array, passable to a
+  lookup function; or at minimum a diagnostic naming the
+  256-element cap.
+- Actual: cap is exactly 256 with a misleading diagnostic;
+  no static/const arrays; arrays cannot be parameters, so a
+  table cannot be factored into a shared lookup either.
+- Severity: medium (every library embedding a data table
+  hits it; pirbaba-clap's full unicode-width 0.2.3 table
+  needed 7 chunked 255-element literals with duplicated
+  binary-search code per chunk, rebuilt on every call).
+- Workaround: chunk tables into ≤255-element literals behind
+  range dispatch (Step 6 width table, exhaustively verified
+  against unicode-width 0.2.3, 0 differing codepoints).
+- Agents: 5–10 (compiler table sizing + const arrays),
+  shared triage with CL36's fixed-table family.
+
+## CL36 update (Step 6) — headroom is now exactly zero
+
+- pirbaba-clap 0.5.0 sits exactly at the impl-method cap:
+  adding **one** more method (Step 6
+  `Command::next_display_order`) breaks the build with the
+  same misleading `syntax error` at an unrelated `}`.
+  Removing it restores the build. All Step 6 API
+  (next_display_order, get_matches_mut,
+  try_get_matches_from_mut, custom completers, static
+  candidates, PathCompleter, short aliases) therefore ships
+  as free functions (`clap_*`), not methods. This is now
+  the single largest API-shape constraint on the library:
+  upstream method-shaped surface cannot be mirrored until
+  the cap lifts.

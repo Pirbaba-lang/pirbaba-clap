@@ -7,11 +7,15 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 5 (package 0.5.0) — exactness beyond measured
-trees (committed harness 75/75 byte-identical), upstream
+**Status: Step 6 (package 0.6.0, signed in the hosted
+registry) — custom dynamic completers / static candidates /
+PathCompleter / external subcommand candidates, short aliases,
+PARTIAL residue (ErrorKind kinds, COLUMNS/term_width,
+display_order, `_mut` aliases, derive `rename_all`, full
+unicode-width 0.2.3 table), on top of Steps 1+2+3+4+5
+(committed harness byte-identical on measured trees, upstream
 dynamic-completion protocol, derive depth, OsString residue,
-value_parser! macro, sequence-width opt-in, registry publish,
-on top of Steps 1+2+3+4.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
+value_parser! macro, sequence-width opt-in).** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
 DONE / PARTIAL / MISSING matrix and
 [docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for the derive
 story.
@@ -114,7 +118,7 @@ then `pirbaba fetch && pirbaba build`. Examples:
 (`--generate bash|zsh|fish|elvish|powershell|man`), and
 [examples/derive](examples/derive/main.prr) (schema codegen).
 
-## What works (Steps 1+2+3+4+5, tested)
+## What works (Steps 1+2+3+4+5+6, tested)
 
 - **Builder core**: `Command`/`Arg`/`ArgMatches`, long/short
   flags, `--opt=value`, attached/combined shorts, positionals,
@@ -266,10 +270,16 @@ snapshot-parity claim beyond measured trees/features.
 
 Byte-identical to clap_complete/clap_mangen only on the
 measured harness trees above. Width default is per-char
-(clap parity), an approximation of unicode-width, not the
-full table; sequence width is opt-in (Step 5).
-Missing: native derive (CL20), `*_mut` entry variants,
-custom dynamic completer API. Secondary API is free
+(clap parity) with the full unicode-width 0.2.3 table
+(Step 6); sequence width is opt-in (Step 5).
+Missing: native derive (CL20), literal-token `arg!` (CL28),
+zero-arg `command!()` (CL35). Step 6 API (custom completers,
+static candidates, PathCompleter, external candidates, short
+aliases, `next_display_order`, `*_mut` entry variants) is free
+functions `clap_*`, not methods: the library is exactly at
+released Pirbaba's ~512 total impl-method cap (CL36), so new
+method-shaped API cannot be added until the cap lifts.
+Secondary API is free
 functions, not methods, because released Pirbaba caps total
 impl methods at ~512 including std (CL36). `.arg()` is still
 blocked — latest Pirbaba release is 0.11.0 (CL11), so

@@ -8,6 +8,11 @@
 use clap::builder::{PossibleValue, PossibleValuesParser, Styles};
 use clap::{Arg, ArgAction, ArgGroup, ColorChoice, Command, ValueHint};
 use clap_complete::aot::{generate, Bash, Elvish, Fish, PowerShell, Zsh};
+use clap_complete::engine::{
+    ArgValueCandidates, ArgValueCompleter, CompletionCandidate, PathCompleter,
+    SubcommandCandidates, ValueCompleter,
+};
+use std::ffi::OsStr;
 use std::io::Write;
 
 fn demo() -> Command {
@@ -346,6 +351,121 @@ fn dyn_tree() -> Command {
         )
 }
 
+struct PairCompleter;
+impl ValueCompleter for PairCompleter {
+    fn complete(&self, _current: &OsStr) -> Vec<CompletionCandidate> {
+        vec![CompletionCandidate::new("first-value")]
+    }
+    fn complete_at(&self, arg_index: usize, _current: &OsStr) -> Vec<CompletionCandidate> {
+        if arg_index == 0 {
+            vec![
+                CompletionCandidate::new("first-value").help(Some("First".into())),
+                CompletionCandidate::new("shared"),
+            ]
+        } else {
+            vec![
+                CompletionCandidate::new("second-value"),
+                CompletionCandidate::new("shared"),
+            ]
+        }
+    }
+}
+
+// Step 6 tree: visible/hidden short aliases, display_order 0
+// and ties, next_display_order reseed, num_args exact/min
+// invocation rendering, static candidates, lazy completer,
+// PathCompleter filter, external subcommand candidates.
+fn step6_tree() -> Command {
+    let mut cmd = Command::new("demo")
+        .version("1.2.3")
+        .about("Step6 app")
+        .allow_external_subcommands(true)
+        .add(SubcommandCandidates::new(|| {
+            vec![
+                CompletionCandidate::new("ext-one").help(Some("External one".into())),
+                CompletionCandidate::new("run"),
+                CompletionCandidate::new("ext-two"),
+            ]
+        }))
+        .arg(
+            Arg::new("verbose")
+                .short('v')
+                .long("verbose")
+                .action(ArgAction::Count)
+                .visible_short_alias('W')
+                .short_alias('x')
+                .display_order(0)
+                .help("Verbose output"),
+        )
+        .arg(
+            Arg::new("output")
+                .short('o')
+                .long("output")
+                .visible_alias("out")
+                .visible_short_alias('O')
+                .short_alias('p')
+                .value_name("FILE")
+                .help("Output file"),
+        )
+        .arg(
+            Arg::new("pair")
+                .long("pair")
+                .value_name("PAIR")
+                .num_args(2)
+                .help("Pair values"),
+        )
+        .arg(
+            Arg::new("many")
+                .long("many")
+                .value_name("MANY")
+                .num_args(3..)
+                .help("Many values"),
+        )
+        .arg(
+            Arg::new("mode")
+                .long("mode")
+                .value_name("MODE")
+                .add(ArgValueCandidates::new(|| {
+                    vec![
+                        CompletionCandidate::new("fast").help(Some("Go fast".into())),
+                        CompletionCandidate::new("slow"),
+                        CompletionCandidate::new("shared"),
+                        CompletionCandidate::new("shared"),
+                    ]
+                }))
+                .help("Mode"),
+        )
+        .arg(
+            Arg::new("pick")
+                .long("pick")
+                .value_name("PICK")
+                .num_args(2)
+                .add(ArgValueCompleter::new(PairCompleter))
+                .help("Pick two"),
+        )
+        .arg(
+            Arg::new("file")
+                .long("file")
+                .value_name("FILE")
+                .add(ArgValueCompleter::new(PathCompleter::any().filter(|p| {
+                    p.is_dir()
+                        || p.extension().map(|e| e == "prr").unwrap_or(false)
+                })))
+                .help("Source file"),
+        );
+    cmd = cmd.next_display_order(10);
+    cmd = cmd
+        .arg(
+            Arg::new("late")
+                .long("late")
+                .action(ArgAction::SetTrue)
+                .help("Late flag"),
+        )
+        .subcommand(Command::new("run").about("Run it").display_order(0))
+        .subcommand(Command::new("aaa").about("Aaa"));
+    cmd
+}
+
 fn tree(name: &str) -> Command {
     match name {
         "demo" => demo(),
@@ -354,6 +474,7 @@ fn tree(name: &str) -> Command {
         "groups" => groups(),
         "override" => override_tree(),
         "styled" => styled(),
+        "step6" => step6_tree(),
         _ => panic!("unknown tree {name}"),
     }
 }

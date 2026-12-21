@@ -16,6 +16,32 @@
 // also carries a String twin struct (<Pascal>ArgsEn, append
 // fields stay vektor<nijlekha>: vektor<String> storage is
 // shallow on 0.11.0, CL25) and subcommand name helpers.
+//
+// Step 6 derive rename_all (value_enum only, transform lives in
+// this tool; the library is untouched): an [[arg]] /
+// [[subcommand.arg]] with type = "value_enum" may carry
+// rename_all = "<style>" where style is one of camelCase,
+// kebab-case, PascalCase, SCREAMING_SNAKE_CASE, snake_case,
+// lower, UPPER, verbatim (spelling is permissive: case, "_" and
+// "-" are ignored, and kebab/camel/pascal/snake/SCREAMING_SNAKE
+// abbreviations work; anything else, e.g. screaming_kebab, is an
+// error). Absent rename_all the variant names are emitted
+// verbatim, exactly as before. Per-variant overlays parent to
+// the most recent arg: [[arg.variant]] after a root [[arg]],
+// [[subcommand.arg.variant]] after a [[subcommand.arg]].
+// Overlay keys: name = "Ident" (required, must appear in the
+// parent arg's variants list), rename = "explicit" (canonical
+// name, bypasses the transform), rename_all = "<style>"
+// (per-variant override), alias / aliases / visible_alias /
+// visible_aliases (string or string list), help = "...",
+// hide = true/false. Canonical precedence: rename > overlay
+// rename_all > arg rename_all > verbatim; rename together with
+// overlay rename_all is an error. Defaults (default, defaults,
+// default_os, defaults_os, default_missing_value and the
+// default side of default_value_if) may name a variant by its
+// ident, its canonical name or an alias and are emitted as the
+// canonical name (case-insensitively when ignore_case is set);
+// env values are not transformed.
 byabohar std;
 byabohar clap;
 
@@ -26,6 +52,17 @@ sthir SEC_GROUP: songkhya = 2;
 sthir SEC_SUB: songkhya = 3;
 sthir SEC_SUBARG: songkhya = 4;
 sthir SEC_SUBGROUP: songkhya = 5;
+sthir SEC_ARG_VARIANT: songkhya = 6;
+sthir SEC_SUBARG_VARIANT: songkhya = 7;
+// rename_all casing style codes (Step 6)
+sthir CASE_VERBATIM: songkhya = 0;
+sthir CASE_CAMEL: songkhya = 1;
+sthir CASE_KEBAB: songkhya = 2;
+sthir CASE_PASCAL: songkhya = 3;
+sthir CASE_SCREAMING: songkhya = 4;
+sthir CASE_SNAKE: songkhya = 5;
+sthir CASE_LOWER: songkhya = 6;
+sthir CASE_UPPER: songkhya = 7;
 
 // ---- byte helpers ----
 kaj b_at(s: &nijlekha, i: songkhya) -> songkhya { ferot nijlekha_bait_e(s, i); }
@@ -354,6 +391,30 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
     jodi lekha_mil(key, "requires") { ferot sotto; }
     ferot mittha;
   }
+  jodi kind == SEC_ARG_VARIANT {
+    jodi lekha_mil(key, "name") { ferot sotto; }
+    jodi lekha_mil(key, "rename") { ferot sotto; }
+    jodi lekha_mil(key, "rename_all") { ferot sotto; }
+    jodi lekha_mil(key, "alias") { ferot sotto; }
+    jodi lekha_mil(key, "aliases") { ferot sotto; }
+    jodi lekha_mil(key, "visible_alias") { ferot sotto; }
+    jodi lekha_mil(key, "visible_aliases") { ferot sotto; }
+    jodi lekha_mil(key, "help") { ferot sotto; }
+    jodi lekha_mil(key, "hide") { ferot sotto; }
+    ferot mittha;
+  }
+  jodi kind == SEC_SUBARG_VARIANT {
+    jodi lekha_mil(key, "name") { ferot sotto; }
+    jodi lekha_mil(key, "rename") { ferot sotto; }
+    jodi lekha_mil(key, "rename_all") { ferot sotto; }
+    jodi lekha_mil(key, "alias") { ferot sotto; }
+    jodi lekha_mil(key, "aliases") { ferot sotto; }
+    jodi lekha_mil(key, "visible_alias") { ferot sotto; }
+    jodi lekha_mil(key, "visible_aliases") { ferot sotto; }
+    jodi lekha_mil(key, "help") { ferot sotto; }
+    jodi lekha_mil(key, "hide") { ferot sotto; }
+    ferot mittha;
+  }
   // arg kinds
   jodi lekha_mil(key, "id") { ferot sotto; }
   jodi lekha_mil(key, "type") { ferot sotto; }
@@ -370,6 +431,7 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
   jodi lekha_mil(key, "defaults_os") { ferot sotto; }
   jodi lekha_mil(key, "variants") { ferot sotto; }
   jodi lekha_mil(key, "ignore_case") { ferot sotto; }
+  jodi lekha_mil(key, "rename_all") { ferot sotto; }
   jodi lekha_mil(key, "default_missing_value") { ferot sotto; }
   jodi lekha_mil(key, "default_value_if") { ferot sotto; }
   jodi lekha_mil(key, "min") { ferot sotto; }
@@ -587,6 +649,7 @@ kaj schema_error(line: songkhya, msg: &lekha) -> songkhya {
 kaj parse_schema(text: &nijlekha, sc: &bodlano Schema) -> songkhya {
   dhoro bodlano cur_sec: songkhya = 0;
   dhoro bodlano cur_sub: songkhya = 0 - 1;
+  dhoro bodlano cur_arg: songkhya = 0 - 1;
   dhoro bodlano line_no: songkhya = 0;
   dhoro bodlano pos: songkhya = 0;
   dhoro total: songkhya = nijlekha_doirgho(text);
@@ -606,7 +669,24 @@ kaj parse_schema(text: &nijlekha, sc: &bodlano Schema) -> songkhya {
     jodi nijlekha_doirgho(&line) == 0 { dhoro r: songkhya = nijlekha_shuru(&bodlano line); choluk; }
     jodi b_at(&line, 0) == 35 { dhoro r: songkhya = nijlekha_shuru(&bodlano line); choluk; }
     jodi starts_with(&line, "[[") {
-      jodi lekha_mil(&line, "[[arg]]") { cur_sec = sc_add_sec(sc, SEC_ARG, 0 - 1); }
+      jodi lekha_mil(&line, "[[arg]]") {
+        cur_sec = sc_add_sec(sc, SEC_ARG, 0 - 1);
+        cur_arg = cur_sec;
+      }
+      nahole jodi lekha_mil(&line, "[[arg.variant]]") {
+        jodi cur_arg < 0 { ferot schema_error(line_no, "arg.variant before any arg"); }
+        jodi sc_sec_kind(sc, cur_arg) != SEC_ARG {
+          ferot schema_error(line_no, "arg.variant parent is not a root arg (use subcommand.arg.variant after a subcommand arg)");
+        }
+        cur_sec = sc_add_sec(sc, SEC_ARG_VARIANT, cur_arg);
+      }
+      nahole jodi lekha_mil(&line, "[[subcommand.arg.variant]]") {
+        jodi cur_arg < 0 { ferot schema_error(line_no, "subcommand.arg.variant before any subcommand arg"); }
+        jodi sc_sec_kind(sc, cur_arg) != SEC_SUBARG {
+          ferot schema_error(line_no, "subcommand.arg.variant parent is not a subcommand arg (use arg.variant after a root arg)");
+        }
+        cur_sec = sc_add_sec(sc, SEC_SUBARG_VARIANT, cur_arg);
+      }
       nahole jodi lekha_mil(&line, "[[group]]") { cur_sec = sc_add_sec(sc, SEC_GROUP, 0 - 1); }
       nahole jodi lekha_mil(&line, "[[subcommand]]") {
         cur_sec = sc_add_sec(sc, SEC_SUB, 0 - 1);
@@ -615,6 +695,7 @@ kaj parse_schema(text: &nijlekha, sc: &bodlano Schema) -> songkhya {
       nahole jodi lekha_mil(&line, "[[subcommand.arg]]") {
         jodi cur_sub < 0 { ferot schema_error(line_no, "subcommand.arg before any subcommand"); }
         cur_sec = sc_add_sec(sc, SEC_SUBARG, cur_sub);
+        cur_arg = cur_sec;
       }
       nahole jodi lekha_mil(&line, "[[subcommand.group]]") {
         jodi cur_sub < 0 { ferot schema_error(line_no, "subcommand.group before any subcommand"); }
@@ -769,6 +850,347 @@ kaj pascal(s: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   ferot 0;
 }
 
+// ---- derive rename_all: casing transform (Step 6) ----
+// heck 0.5 style segmentation, written fresh (pascal() above is
+// the struct-name helper, not heck): split on non-alphanumeric
+// bytes (leading/trailing separators fold away); a boundary
+// falls after a lowercase-mode byte before an uppercase byte
+// (digits inherit the current mode, so Mode2Fast = Mode2|Fast
+// and A1B is one word) and before an uppercase byte followed by
+// a lowercase byte when the previous mode is uppercase (acronym
+// boundary: XMLParser = XML|Parser, ABc = A|Bc). Rendering:
+// kebab lower joined "-", snake lower joined "_", screaming
+// upper joined "_", Pascal Capitalize each word (first byte
+// upper, rest lower: HTTPServer -> HttpServer), camel first
+// word lower then Capitalize, lower/UPPER are snake/screaming
+// with the "_" stripped, verbatim is the identity.
+kaj is_upper_byte(b: songkhya) -> bul {
+  jodi b >= 65 { jodi b <= 90 { ferot sotto; } }
+  ferot mittha;
+}
+kaj is_lower_byte(b: songkhya) -> bul {
+  jodi b >= 97 { jodi b <= 122 { ferot sotto; } }
+  ferot mittha;
+}
+kaj is_digit_byte(b: songkhya) -> bul {
+  jodi b >= 48 { jodi b <= 57 { ferot sotto; } }
+  ferot mittha;
+}
+kaj is_alnum_byte(b: songkhya) -> bul {
+  jodi is_upper_byte(b) { ferot sotto; }
+  jodi is_lower_byte(b) { ferot sotto; }
+  jodi is_digit_byte(b) { ferot sotto; }
+  ferot mittha;
+}
+kaj upper_byte(b: songkhya) -> songkhya {
+  jodi is_lower_byte(b) { ferot b - 32; }
+  ferot b;
+}
+kaj lower_byte(b: songkhya) -> songkhya {
+  jodi b >= 65 { jodi b <= 90 { ferot b + 32; } }
+  ferot b;
+}
+kaj veq(a: &nijlekha, b: &nijlekha) -> bul {
+  jodi nijlekha_doirgho(a) != nijlekha_doirgho(b) { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(a) {
+    jodi b_at(a, i) != b_at(b, i) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj veq_ci(a: &nijlekha, b: &nijlekha) -> bul {
+  jodi nijlekha_doirgho(a) != nijlekha_doirgho(b) { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(a) {
+    jodi lower_byte(b_at(a, i)) != lower_byte(b_at(b, i)) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj veq_maybe_ci(a: &nijlekha, b: &nijlekha, ci: songkhya) -> bul {
+  jodi ci == 1 { ferot veq_ci(a, b); }
+  ferot veq(a, b);
+}
+// Permissive style-name parsing: "_" and "-" are stripped and
+// the rest lowercased, so kebab, kebab_case, KebabCase and
+// SCREAMING_SNAKE all parse. Unknown styles (including
+// screaming_kebab) return 0 - 1.
+kaj casing_style_code(s: &nijlekha) -> songkhya {
+  dhoro bodlano norm: nijlekha = nijlekha_notun();
+  dhoro ns: songkhya = nijlekha_shuru(&bodlano norm);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(s) {
+    dhoro b: songkhya = b_at(s, i);
+    jodi b == 95 { i = i + 1; choluk; }
+    jodi b == 45 { i = i + 1; choluk; }
+    dhoro ok: bul = bait_jog(&bodlano norm, lower_byte(b));
+    i = i + 1;
+  }
+  jodi lekha_mil(&norm, "verbatim") { ferot CASE_VERBATIM; }
+  jodi lekha_mil(&norm, "camelcase") { ferot CASE_CAMEL; }
+  jodi lekha_mil(&norm, "camel") { ferot CASE_CAMEL; }
+  jodi lekha_mil(&norm, "kebabcase") { ferot CASE_KEBAB; }
+  jodi lekha_mil(&norm, "kebab") { ferot CASE_KEBAB; }
+  jodi lekha_mil(&norm, "pascalcase") { ferot CASE_PASCAL; }
+  jodi lekha_mil(&norm, "pascal") { ferot CASE_PASCAL; }
+  jodi lekha_mil(&norm, "screamingsnakecase") { ferot CASE_SCREAMING; }
+  jodi lekha_mil(&norm, "screamingsnake") { ferot CASE_SCREAMING; }
+  jodi lekha_mil(&norm, "snakecase") { ferot CASE_SNAKE; }
+  jodi lekha_mil(&norm, "snake") { ferot CASE_SNAKE; }
+  jodi lekha_mil(&norm, "lower") { ferot CASE_LOWER; }
+  jodi lekha_mil(&norm, "upper") { ferot CASE_UPPER; }
+  ferot 0 - 1;
+}
+kaj casing_transform(code: songkhya, src: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  jodi code == CASE_VERBATIM {
+    dhoro d: songkhya = nij_dup(src, out);
+    ferot 0;
+  }
+  dhoro bodlano starts: vektor<songkhya> = vektor_notun::<songkhya>();
+  dhoro ss: songkhya = vektor_shuru(&bodlano starts);
+  dhoro bodlano lens: vektor<songkhya> = vektor_notun::<songkhya>();
+  dhoro ls: songkhya = vektor_shuru(&bodlano lens);
+  dhoro bodlano in_word: songkhya = 0;
+  dhoro bodlano word_start: songkhya = 0;
+  dhoro bodlano prev_mode: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(src) {
+    dhoro b: songkhya = b_at(src, i);
+    jodi is_alnum_byte(b) == mittha {
+      jodi in_word == 1 {
+        dhoro p1: songkhya = vektor_dhokao(&bodlano starts, word_start);
+        dhoro p2: songkhya = vektor_dhokao(&bodlano lens, i - word_start);
+        in_word = 0;
+      }
+    } nahole jodi in_word == 0 {
+      in_word = 1;
+      word_start = i;
+      prev_mode = 0;
+      jodi is_upper_byte(b) { prev_mode = 1; }
+    } nahole {
+      dhoro bodlano boundary: songkhya = 0;
+      jodi is_upper_byte(b) {
+        jodi prev_mode == 0 { boundary = 1; }
+        nahole jodi i + 1 < nijlekha_doirgho(src) {
+          jodi is_lower_byte(b_at(src, i + 1)) { boundary = 1; }
+        }
+      }
+      jodi boundary == 1 {
+        dhoro p1: songkhya = vektor_dhokao(&bodlano starts, word_start);
+        dhoro p2: songkhya = vektor_dhokao(&bodlano lens, i - word_start);
+        word_start = i;
+        prev_mode = 1;
+      } nahole {
+        jodi is_upper_byte(b) { prev_mode = 1; }
+        jodi is_lower_byte(b) { prev_mode = 0; }
+      }
+    }
+    i = i + 1;
+  }
+  jodi in_word == 1 {
+    dhoro p1: songkhya = vektor_dhokao(&bodlano starts, word_start);
+    dhoro p2: songkhya = vektor_dhokao(&bodlano lens, nijlekha_doirgho(src) - word_start);
+  }
+  dhoro bodlano w: songkhya = 0;
+  jotokkhon w < vektor_doirgho(&starts) {
+    dhoro bodlano wstart: songkhya = 0;
+    dhoro bodlano wlen: songkhya = 0;
+    dhoro g1: bul = vektor_nao_dhar(&starts, w, &bodlano wstart);
+    dhoro g2: bul = vektor_nao_dhar(&lens, w, &bodlano wlen);
+    jodi w > 0 {
+      jodi code == CASE_KEBAB { dhoro ok: bul = bait_jog(out, 45); }
+      jodi code == CASE_SNAKE { dhoro ok: bul = bait_jog(out, 95); }
+      jodi code == CASE_SCREAMING { dhoro ok: bul = bait_jog(out, 95); }
+    }
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < wlen {
+      dhoro b: songkhya = b_at(src, wstart + j);
+      dhoro bodlano ob: songkhya = lower_byte(b);
+      jodi code == CASE_SCREAMING { ob = upper_byte(b); }
+      jodi code == CASE_UPPER { ob = upper_byte(b); }
+      jodi code == CASE_PASCAL {
+        jodi j == 0 { ob = upper_byte(b); }
+      }
+      jodi code == CASE_CAMEL {
+        jodi w > 0 {
+          jodi j == 0 { ob = upper_byte(b); }
+        }
+      }
+      dhoro ok: bul = bait_jog(out, ob);
+      j = j + 1;
+    }
+    w = w + 1;
+  }
+  ferot 0;
+}
+kaj is_value_enum_arg(sc: &Schema, sec: songkhya) -> bul {
+  dhoro bodlano t: nijlekha = nijlekha_notun();
+  dhoro ts: songkhya = nijlekha_shuru(&bodlano t);
+  jodi sc_get(sc, sec, "type", &bodlano t) {
+    jodi lekha_mil(&t, "value_enum") { ferot sotto; }
+  }
+  ferot mittha;
+}
+// Overlay section ([[arg.variant]] / [[subcommand.arg.variant]])
+// parented to arg sec whose name is ident; 0 - 1 when none.
+kaj variant_overlay_sec(sc: &Schema, sec: songkhya, ident: &nijlekha) -> songkhya {
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, s);
+    dhoro bodlano is_overlay: songkhya = 0;
+    jodi kind == SEC_ARG_VARIANT { is_overlay = 1; }
+    jodi kind == SEC_SUBARG_VARIANT { is_overlay = 1; }
+    jodi is_overlay == 1 {
+      jodi sc_sec_parent(sc, s) == sec {
+        dhoro bodlano nm: nijlekha = nijlekha_notun();
+        dhoro nms: songkhya = nijlekha_shuru(&bodlano nm);
+        jodi sc_get(sc, s, "name", &bodlano nm) {
+          jodi veq(&nm, ident) { ferot s; }
+        }
+        dhoro r: songkhya = nijlekha_shuru(&bodlano nm);
+      }
+    }
+    s = s + 1;
+  }
+  ferot 0 - 1;
+}
+// Effective transform for one variant: 0 - 2 when an overlay
+// rename bypasses the transform, a CASE_* code otherwise
+// (CASE_VERBATIM when no rename_all applies), 0 - 1 for an
+// unknown style. Precedence: rename > overlay rename_all >
+// arg rename_all > verbatim.
+kaj variant_effective_code(sc: &Schema, sec: songkhya, ident: &nijlekha) -> songkhya {
+  dhoro overlay: songkhya = variant_overlay_sec(sc, sec, ident);
+  jodi overlay >= 0 {
+    jodi sc_has(sc, overlay, "rename") { ferot 0 - 2; }
+  }
+  dhoro bodlano style: nijlekha = nijlekha_notun();
+  dhoro sts: songkhya = nijlekha_shuru(&bodlano style);
+  dhoro bodlano has_style: songkhya = 0;
+  jodi overlay >= 0 {
+    jodi sc_get(sc, overlay, "rename_all", &bodlano style) { has_style = 1; }
+  }
+  jodi has_style == 0 {
+    jodi sc_get(sc, sec, "rename_all", &bodlano style) { has_style = 1; }
+  }
+  jodi has_style == 0 { ferot CASE_VERBATIM; }
+  ferot casing_style_code(&style);
+}
+// Canonical (emitted) name for one variant ident of arg sec.
+// Returns 1 only for an unknown style (validation reports it
+// first; emission then falls back to the ident).
+kaj canonical_variant(sc: &Schema, sec: songkhya, ident: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro overlay: songkhya = variant_overlay_sec(sc, sec, ident);
+  jodi overlay >= 0 {
+    jodi sc_get(sc, overlay, "rename", out) { ferot 0; }
+  }
+  dhoro bodlano style: nijlekha = nijlekha_notun();
+  dhoro sts: songkhya = nijlekha_shuru(&bodlano style);
+  dhoro bodlano has_style: songkhya = 0;
+  jodi overlay >= 0 {
+    jodi sc_get(sc, overlay, "rename_all", &bodlano style) { has_style = 1; }
+  }
+  jodi has_style == 0 {
+    jodi sc_get(sc, sec, "rename_all", &bodlano style) { has_style = 1; }
+  }
+  jodi has_style == 0 {
+    dhoro d: songkhya = nij_dup(ident, out);
+    ferot 0;
+  }
+  dhoro code: songkhya = casing_style_code(&style);
+  jodi code < 0 {
+    dhoro d: songkhya = nij_dup(ident, out);
+    ferot 1;
+  }
+  ferot casing_transform(code, ident, out);
+}
+kaj alias_key_match(sc: &Schema, osec: songkhya, key: &lekha, value: &nijlekha, ci: songkhya) -> bul {
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  jodi sc_get(sc, osec, key, &bodlano v) == mittha { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < list_count(&v) {
+    dhoro bodlano item: nijlekha = nijlekha_notun();
+    dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+    jodi list_at(&v, i, &bodlano item) {
+      jodi nijlekha_doirgho(&item) > 0 {
+        jodi veq_maybe_ci(&item, value, ci) { ferot sotto; }
+      }
+    }
+    dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj variant_alias_match(sc: &Schema, osec: songkhya, value: &nijlekha, ci: songkhya) -> bul {
+  jodi alias_key_match(sc, osec, "alias", value, ci) { ferot sotto; }
+  jodi alias_key_match(sc, osec, "aliases", value, ci) { ferot sotto; }
+  jodi alias_key_match(sc, osec, "visible_alias", value, ci) { ferot sotto; }
+  jodi alias_key_match(sc, osec, "visible_aliases", value, ci) { ferot sotto; }
+  ferot mittha;
+}
+// Canonicalise a default-family value for arg sec: a value_enum
+// default may name a variant by ident, canonical name or alias
+// (case-insensitively under ignore_case) and is emitted as the
+// canonical name. Non-value_enum values pass through verbatim.
+// Returns mittha when a value_enum value names no variant
+// (validation turns that into a schema error; out then holds
+// the value unchanged).
+kaj canonical_default(sc: &Schema, sec: songkhya, value: &nijlekha, out: &bodlano nijlekha) -> bul {
+  jodi is_value_enum_arg(sc, sec) == mittha {
+    dhoro d: songkhya = nij_dup(value, out);
+    ferot sotto;
+  }
+  dhoro bodlano ci: songkhya = 0;
+  jodi sc_get_bool(sc, sec, "ignore_case") { ci = 1; }
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  dhoro vg: bul = sc_get(sc, sec, "variants", &bodlano v);
+  dhoro bodlano pass: songkhya = 0;
+  jotokkhon pass < 3 {
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < list_count(&v) {
+      dhoro bodlano item: nijlekha = nijlekha_notun();
+      dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+      dhoro got: bul = list_at(&v, i, &bodlano item);
+      jodi nijlekha_doirgho(&item) > 0 {
+        jodi pass == 0 {
+          jodi veq_maybe_ci(&item, value, ci) {
+            dhoro cr: songkhya = canonical_variant(sc, sec, &item, out);
+            ferot sotto;
+          }
+        }
+        jodi pass == 1 {
+          dhoro bodlano canon: nijlekha = nijlekha_notun();
+          dhoro cns: songkhya = nijlekha_shuru(&bodlano canon);
+          dhoro cr: songkhya = canonical_variant(sc, sec, &item, &bodlano canon);
+          jodi veq_maybe_ci(&canon, value, ci) {
+            dhoro d: songkhya = nij_dup(&canon, out);
+            ferot sotto;
+          }
+          dhoro r: songkhya = nijlekha_shuru(&bodlano canon);
+        }
+        jodi pass == 2 {
+          dhoro overlay: songkhya = variant_overlay_sec(sc, sec, &item);
+          jodi overlay >= 0 {
+            jodi variant_alias_match(sc, overlay, value, ci) {
+              dhoro cr: songkhya = canonical_variant(sc, sec, &item, out);
+              ferot sotto;
+            }
+          }
+        }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+      i = i + 1;
+    }
+    pass = pass + 1;
+  }
+  dhoro d: songkhya = nij_dup(value, out);
+  ferot mittha;
+}
+
 // ---- builder emission ----
 kaj arg_type(sc: &Schema, sec: songkhya, out: &bodlano nijlekha) -> songkhya {
   dhoro z: songkhya = nijlekha_khali(out);
@@ -827,6 +1249,17 @@ kaj emit_line_str(sc: &Schema, sec: songkhya, key_method: &lekha, var: &nijlekha
   dhoro bodlano v: nijlekha = nijlekha_notun();
   dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
   jodi sc_get_nij(sc, sec, &key_buf, &bodlano v) {
+    // Step 6: default-family values on a value_enum arg are
+    // emitted as the canonical variant name
+    dhoro bodlano ev: nijlekha = nijlekha_notun();
+    dhoro evs: songkhya = nijlekha_shuru(&bodlano ev);
+    dhoro evd: songkhya = nij_dup(&v, &bodlano ev);
+    jodi lekha_mil(&key_buf, "default") {
+      dhoro cok: bul = canonical_default(sc, sec, &v, &bodlano ev);
+    }
+    jodi lekha_mil(&key_buf, "default_missing_value") {
+      dhoro cok: bul = canonical_default(sc, sec, &v, &bodlano ev);
+    }
     dhoro a: songkhya = emit(out, "  ");
     dhoro b: songkhya = emit_nij(out, var);
     dhoro c: songkhya = emit(out, " = ");
@@ -834,8 +1267,9 @@ kaj emit_line_str(sc: &Schema, sec: songkhya, key_method: &lekha, var: &nijlekha
     dhoro e: songkhya = emit(out, ".");
     dhoro f: songkhya = emit_nij(out, &method_buf);
     dhoro g: songkhya = emit(out, "(");
-    dhoro h: songkhya = emit_str_lit(out, &v);
+    dhoro h: songkhya = emit_str_lit(out, &ev);
     dhoro k: songkhya = emit(out, ");\n");
+    dhoro rev: songkhya = nijlekha_shuru(&bodlano ev);
   }
   dhoro r: songkhya = nijlekha_shuru(&bodlano v);
   ferot 0;
@@ -928,6 +1362,14 @@ kaj emit_line_list(sc: &Schema, sec: songkhya, key_method: &lekha, var: &nijlekh
       dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
       jodi list_at(&v, i, &bodlano item) {
         jodi nijlekha_doirgho(&item) > 0 {
+          // Step 6: defaults items on a value_enum arg are
+          // emitted as canonical variant names
+          dhoro bodlano ev: nijlekha = nijlekha_notun();
+          dhoro evs: songkhya = nijlekha_shuru(&bodlano ev);
+          dhoro evd: songkhya = nij_dup(&item, &bodlano ev);
+          jodi lekha_mil(&key_buf, "defaults") {
+            dhoro cok: bul = canonical_default(sc, sec, &item, &bodlano ev);
+          }
           dhoro a: songkhya = emit(out, "  ");
           dhoro b: songkhya = emit_nij(out, var);
           dhoro c: songkhya = emit(out, " = ");
@@ -935,8 +1377,9 @@ kaj emit_line_list(sc: &Schema, sec: songkhya, key_method: &lekha, var: &nijlekh
           dhoro e: songkhya = emit(out, ".");
           dhoro f: songkhya = emit_nij(out, &method_buf);
           dhoro g: songkhya = emit(out, "(");
-          dhoro h: songkhya = emit_str_lit(out, &item);
+          dhoro h: songkhya = emit_str_lit(out, &ev);
           dhoro k: songkhya = emit(out, ");\n");
+          dhoro rev: songkhya = nijlekha_shuru(&bodlano ev);
         }
       }
       dhoro r: songkhya = nijlekha_shuru(&bodlano item);
@@ -953,10 +1396,13 @@ kaj emit_os_defaults(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano n
   dhoro bodlano v: nijlekha = nijlekha_notun();
   dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
   jodi sc_get(sc, sec, "default_os", &bodlano v) {
+    dhoro bodlano cv: nijlekha = nijlekha_notun();
+    dhoro cvs: songkhya = nijlekha_shuru(&bodlano cv);
+    dhoro cok: bul = canonical_default(sc, sec, &v, &bodlano cv);
     dhoro a: songkhya = emit(out, "  dhoro bodlano ");
     dhoro b: songkhya = emit_nij(out, var);
     dhoro c: songkhya = emit(out, "_os: OsString = OsString::from_lekha(");
-    dhoro d: songkhya = emit_str_lit(out, &v);
+    dhoro d: songkhya = emit_str_lit(out, &cv);
     dhoro e: songkhya = emit(out, ");\n  ");
     dhoro f: songkhya = emit_nij(out, var);
     dhoro g: songkhya = emit(out, " = ");
@@ -972,12 +1418,15 @@ kaj emit_os_defaults(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano n
       dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
       jodi list_at(&v, i, &bodlano item) {
         jodi nijlekha_doirgho(&item) > 0 {
+          dhoro bodlano cv: nijlekha = nijlekha_notun();
+          dhoro cvs: songkhya = nijlekha_shuru(&bodlano cv);
+          dhoro cok: bul = canonical_default(sc, sec, &item, &bodlano cv);
           dhoro a: songkhya = emit(out, "  dhoro bodlano ");
           dhoro b: songkhya = emit_nij(out, var);
           dhoro c: songkhya = emit(out, "_os");
           dhoro c2: songkhya = jog_num(out, i);
           dhoro d: songkhya = emit(out, ": OsString = OsString::from_lekha(");
-          dhoro e: songkhya = emit_str_lit(out, &item);
+          dhoro e: songkhya = emit_str_lit(out, &cv);
           dhoro f: songkhya = emit(out, ");\n  ");
           dhoro g: songkhya = emit_nij(out, var);
           dhoro h: songkhya = emit(out, " = clap_arg_default_value_os_add(&bodlano ");
@@ -995,8 +1444,51 @@ kaj emit_os_defaults(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano n
   }
   ferot 0;
 }
+// One overlay alias key -> variant_alias/variant_visible_alias
+// lines keyed by the CANONICAL variant name (the runtime
+// ensure-by-name would otherwise create a bogus variant).
+// key_code: 0 alias, 1 aliases, 2 visible_alias,
+// 3 visible_aliases (6-argument-word cap, CL14: &lekha is 2).
+kaj emit_variant_alias_key(sc: &Schema, osec: songkhya, key_code: songkhya, var: &nijlekha, canon: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  dhoro bodlano got: songkhya = 0;
+  jodi key_code == 0 { jodi sc_get(sc, osec, "alias", &bodlano v) { got = 1; } }
+  jodi key_code == 1 { jodi sc_get(sc, osec, "aliases", &bodlano v) { got = 1; } }
+  jodi key_code == 2 { jodi sc_get(sc, osec, "visible_alias", &bodlano v) { got = 1; } }
+  jodi key_code == 3 { jodi sc_get(sc, osec, "visible_aliases", &bodlano v) { got = 1; } }
+  jodi got == 1 {
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < list_count(&v) {
+      dhoro bodlano item: nijlekha = nijlekha_notun();
+      dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+      jodi list_at(&v, i, &bodlano item) {
+        jodi nijlekha_doirgho(&item) > 0 {
+          dhoro a: songkhya = emit(out, "  ");
+          dhoro b: songkhya = emit_nij(out, var);
+          dhoro c: songkhya = emit(out, "_ve = ");
+          dhoro d: songkhya = emit_nij(out, var);
+          dhoro e: songkhya = emit(out, "_ve.");
+          jodi key_code < 2 { dhoro f: songkhya = emit(out, "variant_alias"); }
+          nahole { dhoro f: songkhya = emit(out, "variant_visible_alias"); }
+          dhoro g: songkhya = emit(out, "(");
+          dhoro h: songkhya = emit_str_lit(out, canon);
+          dhoro k: songkhya = emit(out, ", ");
+          dhoro l: songkhya = emit_str_lit(out, &item);
+          dhoro m2: songkhya = emit(out, ");\n");
+        }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+      i = i + 1;
+    }
+  }
+  ferot 0;
+}
 // variants + ignore_case (Step 5 B): ValueEnum temp named after
-// the arg var (<var>_ve), enum named after the arg id.
+// the arg var (<var>_ve), enum named after the arg id. Step 6:
+// each variant emits its canonical name (rename_all transform /
+// overlay rename), then overlay help/hide/alias lines keyed by
+// that canonical name; ignore_case still comes after.
 kaj emit_value_enum(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano id: nijlekha = nijlekha_notun();
   dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
@@ -1018,13 +1510,47 @@ kaj emit_value_enum(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano ni
     dhoro iis: songkhya = nijlekha_shuru(&bodlano item);
     jodi list_at(&v, i, &bodlano item) {
       jodi nijlekha_doirgho(&item) > 0 {
+        dhoro bodlano canon: nijlekha = nijlekha_notun();
+        dhoro cns: songkhya = nijlekha_shuru(&bodlano canon);
+        dhoro cr: songkhya = canonical_variant(sc, sec, &item, &bodlano canon);
         dhoro a2: songkhya = emit(out, "  ");
         dhoro b2: songkhya = emit_nij(out, var);
         dhoro c2: songkhya = emit(out, "_ve = ");
         dhoro d2: songkhya = emit_nij(out, var);
         dhoro e2: songkhya = emit(out, "_ve.variant(");
-        dhoro f2: songkhya = emit_str_lit(out, &item);
+        dhoro f2: songkhya = emit_str_lit(out, &canon);
         dhoro g2: songkhya = emit(out, ");\n");
+        dhoro overlay: songkhya = variant_overlay_sec(sc, sec, &item);
+        jodi overlay >= 0 {
+          dhoro bodlano vhelp: nijlekha = nijlekha_notun();
+          dhoro vhs: songkhya = nijlekha_shuru(&bodlano vhelp);
+          jodi sc_get(sc, overlay, "help", &bodlano vhelp) {
+            dhoro h1: songkhya = emit(out, "  ");
+            dhoro h2: songkhya = emit_nij(out, var);
+            dhoro h3: songkhya = emit(out, "_ve = ");
+            dhoro h4: songkhya = emit_nij(out, var);
+            dhoro h5: songkhya = emit(out, "_ve.variant_help(");
+            dhoro h6: songkhya = emit_str_lit(out, &canon);
+            dhoro h7: songkhya = emit(out, ", ");
+            dhoro h8: songkhya = emit_str_lit(out, &vhelp);
+            dhoro h9: songkhya = emit(out, ");\n");
+          }
+          jodi sc_get_bool(sc, overlay, "hide") {
+            dhoro h1: songkhya = emit(out, "  ");
+            dhoro h2: songkhya = emit_nij(out, var);
+            dhoro h3: songkhya = emit(out, "_ve = ");
+            dhoro h4: songkhya = emit_nij(out, var);
+            dhoro h5: songkhya = emit(out, "_ve.variant_hide(");
+            dhoro h6: songkhya = emit_str_lit(out, &canon);
+            dhoro h9: songkhya = emit(out, ");\n");
+          }
+          dhoro ak1: songkhya = emit_variant_alias_key(sc, overlay, 0, var, &canon, out);
+          dhoro ak2: songkhya = emit_variant_alias_key(sc, overlay, 1, var, &canon, out);
+          dhoro ak3: songkhya = emit_variant_alias_key(sc, overlay, 2, var, &canon, out);
+          dhoro ak4: songkhya = emit_variant_alias_key(sc, overlay, 3, var, &canon, out);
+          dhoro rh: songkhya = nijlekha_shuru(&bodlano vhelp);
+        }
+        dhoro rc: songkhya = nijlekha_shuru(&bodlano canon);
       }
     }
     dhoro r: songkhya = nijlekha_shuru(&bodlano item);
@@ -1083,6 +1609,10 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
         dhoro bodlano dflt: nijlekha = nijlekha_notun();
         dhoro ds: songkhya = nijlekha_shuru(&bodlano dflt);
         dhoro dr: songkhya = slice_into(&item, colon + 1, nijlekha_doirgho(&item) - colon - 1, &bodlano dflt);
+        // Step 6: the default side canonicalises on value_enum
+        dhoro bodlano cdflt: nijlekha = nijlekha_notun();
+        dhoro cds: songkhya = nijlekha_shuru(&bodlano cdflt);
+        dhoro cok: bul = canonical_default(sc, sec, &dflt, &bodlano cdflt);
         dhoro a: songkhya = emit(out, "  ");
         dhoro b: songkhya = emit_nij(out, var);
         dhoro c: songkhya = emit(out, " = ");
@@ -1090,7 +1620,7 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
         dhoro e: songkhya = emit(out, ".default_value_if(");
         dhoro f: songkhya = emit_str_lit(out, &cond);
         dhoro g: songkhya = emit(out, ", ");
-        dhoro h: songkhya = emit_str_lit(out, &dflt);
+        dhoro h: songkhya = emit_str_lit(out, &cdflt);
         dhoro k2: songkhya = emit(out, ");\n");
         dhoro r: songkhya = nijlekha_shuru(&bodlano cond);
         dhoro r2: songkhya = nijlekha_shuru(&bodlano dflt);
@@ -1671,10 +2201,7 @@ kaj cand_chunk(k: songkhya, mid: &lekha, b: &nijlekha, out: &bodlano nijlekha) -
 kaj arg_error(id: &nijlekha, suffix_msg: &lekha) -> songkhya {
   ferot field_error("error: schema: arg '", id, suffix_msg);
 }
-kaj lower_byte(b: songkhya) -> songkhya {
-  jodi b >= 65 { jodi b <= 90 { ferot b + 32; } }
-  ferot b;
-}
+// lower_byte lives with the casing helpers above (Step 6).
 kaj nij_eq_ci(a: &nijlekha, b: &nijlekha) -> bul {
   jodi nijlekha_doirgho(a) != nijlekha_doirgho(b) { ferot mittha; }
   dhoro bodlano i: songkhya = 0;
@@ -1684,11 +2211,203 @@ kaj nij_eq_ci(a: &nijlekha, b: &nijlekha) -> bul {
   }
   ferot sotto;
 }
+// ---- rename_all validation helpers (Step 6) ----
+kaj style_error(id: &nijlekha, style: &nijlekha) -> songkhya {
+  dhoro bodlano msg: nijlekha = nijlekha_notun();
+  dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+  dhoro a: bul = lekha_jog(&bodlano msg, "error: schema: arg '");
+  dhoro b: songkhya = emit_nij(&bodlano msg, id);
+  dhoro c: bul = lekha_jog(&bodlano msg, "': unknown rename_all style '");
+  dhoro d: songkhya = emit_nij(&bodlano msg, style);
+  dhoro e: bul = lekha_jog(&bodlano msg, "'; valid styles: camelCase, kebab-case, PascalCase, SCREAMING_SNAKE_CASE, snake_case, lower, UPPER, verbatim");
+  dhoro f: songkhya = err_print(&msg);
+  dhoro g: songkhya = bhul_chhapao_line("");
+  dhoro z: songkhya = nijlekha_shuru(&bodlano msg);
+  ferot 1;
+}
+// arg '<id>': <mid>'<value>'<suffix>
+kaj arg_value_error(id: &nijlekha, mid: &lekha, value: &nijlekha, suffix: &lekha) -> songkhya {
+  dhoro bodlano msg: nijlekha = nijlekha_notun();
+  dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+  dhoro a: bul = lekha_jog(&bodlano msg, "error: schema: arg '");
+  dhoro b: songkhya = emit_nij(&bodlano msg, id);
+  dhoro c: bul = lekha_jog(&bodlano msg, "': ");
+  dhoro d: bul = lekha_jog(&bodlano msg, mid);
+  dhoro e: bul = lekha_jog(&bodlano msg, "'");
+  dhoro f: songkhya = emit_nij(&bodlano msg, value);
+  dhoro g: bul = lekha_jog(&bodlano msg, "'");
+  dhoro h: bul = lekha_jog(&bodlano msg, suffix);
+  dhoro k: songkhya = err_print(&msg);
+  dhoro l: songkhya = bhul_chhapao_line("");
+  dhoro z: songkhya = nijlekha_shuru(&bodlano msg);
+  ferot 1;
+}
+kaj overlay_count(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, s);
+    dhoro bodlano is_overlay: songkhya = 0;
+    jodi kind == SEC_ARG_VARIANT { is_overlay = 1; }
+    jodi kind == SEC_SUBARG_VARIANT { is_overlay = 1; }
+    jodi is_overlay == 1 {
+      jodi sc_sec_parent(sc, s) == sec { n = n + 1; }
+    }
+    s = s + 1;
+  }
+  ferot n;
+}
+// A transformed ident must be ASCII [A-Za-z0-9_-] with at least
+// one alphanumeric byte (no such check when verbatim/rename).
+kaj transformed_ident_ok(ident: &nijlekha) -> bul {
+  dhoro bodlano has_alnum: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(ident) {
+    dhoro b: songkhya = b_at(ident, i);
+    jodi is_alnum_byte(b) { has_alnum = 1; }
+    nahole jodi b == 95 { i = i; }
+    nahole jodi b == 45 { i = i; }
+    nahole { ferot mittha; }
+    i = i + 1;
+  }
+  jodi has_alnum == 1 { ferot sotto; }
+  ferot mittha;
+}
+kaj check_alias_key_empty(sc: &Schema, osec: songkhya, key: &lekha, id: &nijlekha) -> songkhya {
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  jodi sc_get(sc, osec, key, &bodlano v) == mittha { ferot 0; }
+  jodi nijlekha_doirgho(&v) == 0 {
+    ferot arg_error(id, "': variant alias must not be empty");
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < list_count(&v) {
+    dhoro bodlano item: nijlekha = nijlekha_notun();
+    dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+    dhoro got: bul = list_at(&v, i, &bodlano item);
+    jodi nijlekha_doirgho(&item) == 0 {
+      ferot arg_error(id, "': variant alias must not be empty");
+    }
+    dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+    i = i + 1;
+  }
+  ferot 0;
+}
+// Alias items of one overlay key must not collide with any
+// canonical name or any alias seen so far (case-insensitively
+// under ignore_case); survivors are appended to aliases (a
+// newline-joined buffer: alias items never contain "," or a
+// newline, the stored-list separators).
+// osec_ci = osec * 2 + ci and key_code 0 alias, 1 aliases,
+// 2 visible_alias, 3 visible_aliases (6-argument-word cap,
+// CL14: &lekha counts as 2).
+kaj alias_collision_key(sc: &Schema, osec_ci: songkhya, key_code: songkhya, id: &nijlekha, canons: &vektor<nijlekha>, aliases: &bodlano nijlekha) -> songkhya {
+  dhoro osec: songkhya = osec_ci / 2;
+  dhoro ci: songkhya = osec_ci % 2;
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  dhoro bodlano got: songkhya = 0;
+  jodi key_code == 0 { jodi sc_get(sc, osec, "alias", &bodlano v) { got = 1; } }
+  jodi key_code == 1 { jodi sc_get(sc, osec, "aliases", &bodlano v) { got = 1; } }
+  jodi key_code == 2 { jodi sc_get(sc, osec, "visible_alias", &bodlano v) { got = 1; } }
+  jodi key_code == 3 { jodi sc_get(sc, osec, "visible_aliases", &bodlano v) { got = 1; } }
+  jodi got == 0 { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < list_count(&v) {
+    dhoro bodlano item: nijlekha = nijlekha_notun();
+    dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+    dhoro got: bul = list_at(&v, i, &bodlano item);
+    jodi nijlekha_doirgho(&item) > 0 {
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < vektor_doirgho(canons) {
+        dhoro bodlano other: nijlekha = nijlekha_notun();
+        dhoro os: songkhya = nijlekha_shuru(&bodlano other);
+        dhoro got2: bul = vektor_nao_dhar(canons, j, &bodlano other);
+        jodi veq_maybe_ci(&item, &other, ci) {
+          ferot arg_value_error(id, "variant alias ", &item, " collides with a canonical variant name");
+        }
+        dhoro r: songkhya = nijlekha_shuru(&bodlano other);
+        j = j + 1;
+      }
+      j = 0;
+      jotokkhon j < list_count(aliases) {
+        dhoro bodlano other: nijlekha = nijlekha_notun();
+        dhoro os: songkhya = nijlekha_shuru(&bodlano other);
+        dhoro got2: bul = list_at(aliases, j, &bodlano other);
+        jodi veq_maybe_ci(&item, &other, ci) {
+          ferot arg_value_error(id, "variant alias ", &item, " collides with another variant alias");
+        }
+        dhoro r: songkhya = nijlekha_shuru(&bodlano other);
+        j = j + 1;
+      }
+      jodi nijlekha_doirgho(aliases) > 0 {
+        dhoro sep: bul = bait_jog(aliases, 10);
+      }
+      dhoro app: bul = nijlekha_jora_porishor(aliases, &item, 0, nijlekha_doirgho(&item));
+    }
+    dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+    i = i + 1;
+  }
+  ferot 0;
+}
+// One default-family value must name a variant by ident,
+// canonical name or alias (Step 6 extension of the Step 5 B
+// default check).
+kaj validate_default_value(sc: &Schema, sec: songkhya, id: &nijlekha, value: &nijlekha, what: &lekha) -> songkhya {
+  dhoro bodlano canon: nijlekha = nijlekha_notun();
+  dhoro cns: songkhya = nijlekha_shuru(&bodlano canon);
+  jodi canonical_default(sc, sec, value, &bodlano canon) { ferot 0; }
+  dhoro bodlano msg: nijlekha = nijlekha_notun();
+  dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+  dhoro a: bul = lekha_jog(&bodlano msg, "error: schema: arg '");
+  dhoro b: songkhya = emit_nij(&bodlano msg, id);
+  dhoro c: bul = lekha_jog(&bodlano msg, "': ");
+  dhoro d: bul = lekha_jog(&bodlano msg, what);
+  dhoro e: bul = lekha_jog(&bodlano msg, " value is not one of the variants (ident, canonical name or alias): '");
+  dhoro f: songkhya = emit_nij(&bodlano msg, value);
+  dhoro g: bul = lekha_jog(&bodlano msg, "'");
+  dhoro h: songkhya = err_print(&msg);
+  dhoro k: songkhya = bhul_chhapao_line("");
+  dhoro z: songkhya = nijlekha_shuru(&bodlano msg);
+  ferot 1;
+}
+kaj validate_default_key(sc: &Schema, sec: songkhya, id: &nijlekha, key: &lekha) -> songkhya {
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  jodi sc_get(sc, sec, key, &bodlano v) == mittha { ferot 0; }
+  ferot validate_default_value(sc, sec, id, &v, key);
+}
+kaj validate_default_list_key(sc: &Schema, sec: songkhya, id: &nijlekha, key: &lekha) -> songkhya {
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  jodi sc_get(sc, sec, key, &bodlano v) == mittha { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < list_count(&v) {
+    dhoro bodlano item: nijlekha = nijlekha_notun();
+    dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+    dhoro got: bul = list_at(&v, i, &bodlano item);
+    jodi validate_default_value(sc, sec, id, &item, key) != 0 { ferot 1; }
+    dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+    i = i + 1;
+  }
+  ferot 0;
+}
+
 // variants/default_os/min/max/ignore_case cross-key validation
 // (Step 5 B). Clear schema errors only; upstream-legal combos
 // (required + default, ignore_case + possible) stay legal.
+// Step 6 adds rename_all / variant-overlay validation here.
 kaj validate_arg_extras(sc: &Schema, sec: songkhya, id: &nijlekha, t: &nijlekha) -> songkhya {
   dhoro has_variants: bul = sc_has(sc, sec, "variants");
+  // Step 6: rename_all and variant overlays are value_enum only
+  jodi lekha_mil(t, "value_enum") == mittha {
+    jodi sc_has(sc, sec, "rename_all") {
+      ferot arg_error(id, "': rename_all requires type = \"value_enum\"");
+    }
+    jodi overlay_count(sc, sec) > 0 {
+      ferot arg_error(id, "': variant overlay requires type = \"value_enum\"");
+    }
+  }
   jodi lekha_mil(t, "value_enum") {
     jodi has_variants == mittha {
       ferot arg_error(id, "': type value_enum requires variants = [\"a\", ...]");
@@ -1724,29 +2443,196 @@ kaj validate_arg_extras(sc: &Schema, sec: songkhya, id: &nijlekha, t: &nijlekha)
     jodi sc_has(sc, sec, "possible") {
       ferot arg_error(id, "': variants and possible both set; use variants with type value_enum, or possible alone");
     }
-    // default / default_os must name a variant (upstream
-    // debug-asserts this at build time)
-    dhoro bodlano dflt: nijlekha = nijlekha_notun();
-    dhoro ds: songkhya = nijlekha_shuru(&bodlano dflt);
-    dhoro bodlano has_dflt: songkhya = 0;
-    jodi sc_get(sc, sec, "default", &bodlano dflt) { has_dflt = 1; }
-    nahole jodi sc_get(sc, sec, "default_os", &bodlano dflt) { has_dflt = 1; }
-    jodi has_dflt == 1 {
-      dhoro bodlano found: songkhya = 0;
+    // Step 6: arg rename_all style must be known
+    dhoro bodlano style: nijlekha = nijlekha_notun();
+    dhoro sts: songkhya = nijlekha_shuru(&bodlano style);
+    jodi sc_get(sc, sec, "rename_all", &bodlano style) {
+      jodi casing_style_code(&style) < 0 {
+        ferot style_error(id, &style);
+      }
+    }
+    // Step 6: per-variant overlays parented to this arg
+    dhoro bodlano osec: songkhya = 1;
+    jotokkhon osec < sc_sec_count(sc) {
+      dhoro okind: songkhya = sc_sec_kind(sc, osec);
+      dhoro bodlano is_overlay: songkhya = 0;
+      jodi okind == SEC_ARG_VARIANT { is_overlay = 1; }
+      jodi okind == SEC_SUBARG_VARIANT { is_overlay = 1; }
+      jodi is_overlay == 1 {
+        jodi sc_sec_parent(sc, osec) == sec {
+          dhoro bodlano nm: nijlekha = nijlekha_notun();
+          dhoro nms: songkhya = nijlekha_shuru(&bodlano nm);
+          jodi sc_get(sc, osec, "name", &bodlano nm) == mittha {
+            ferot arg_error(id, "': variant overlay is missing name = \"Ident\"");
+          }
+          dhoro bodlano in_variants: songkhya = 0;
+          i = 0;
+          jotokkhon i < list_count(&v) {
+            dhoro bodlano item: nijlekha = nijlekha_notun();
+            dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+            dhoro got: bul = list_at(&v, i, &bodlano item);
+            jodi nij_eq(&item, &nm) { in_variants = 1; }
+            dhoro z: songkhya = nijlekha_shuru(&bodlano item);
+            i = i + 1;
+          }
+          jodi in_variants == 0 {
+            ferot arg_value_error(id, "variant overlay name ", &nm, " is not in the variants list");
+          }
+          dhoro bodlano earlier: songkhya = 1;
+          jotokkhon earlier < osec {
+            dhoro ekind: songkhya = sc_sec_kind(sc, earlier);
+            dhoro bodlano e_overlay: songkhya = 0;
+            jodi ekind == SEC_ARG_VARIANT { e_overlay = 1; }
+            jodi ekind == SEC_SUBARG_VARIANT { e_overlay = 1; }
+            jodi e_overlay == 1 {
+              jodi sc_sec_parent(sc, earlier) == sec {
+                dhoro bodlano enm: nijlekha = nijlekha_notun();
+                dhoro enms: songkhya = nijlekha_shuru(&bodlano enm);
+                jodi sc_get(sc, earlier, "name", &bodlano enm) {
+                  jodi nij_eq(&enm, &nm) {
+                    ferot arg_value_error(id, "duplicate variant overlay for ", &nm, "");
+                  }
+                }
+                dhoro r: songkhya = nijlekha_shuru(&bodlano enm);
+              }
+            }
+            earlier = earlier + 1;
+          }
+          jodi sc_has(sc, osec, "rename") {
+            jodi sc_has(sc, osec, "rename_all") {
+              ferot arg_value_error(id, "variant overlay for ", &nm, " sets both rename and rename_all; pick one");
+            }
+            dhoro bodlano ren: nijlekha = nijlekha_notun();
+            dhoro rens: songkhya = nijlekha_shuru(&bodlano ren);
+            dhoro rg: bul = sc_get(sc, osec, "rename", &bodlano ren);
+            jodi nijlekha_doirgho(&ren) == 0 {
+              ferot arg_value_error(id, "variant overlay rename for ", &nm, " must not be empty");
+            }
+            dhoro r: songkhya = nijlekha_shuru(&bodlano ren);
+          }
+          dhoro bodlano ostyle: nijlekha = nijlekha_notun();
+          dhoro osts: songkhya = nijlekha_shuru(&bodlano ostyle);
+          jodi sc_get(sc, osec, "rename_all", &bodlano ostyle) {
+            jodi casing_style_code(&ostyle) < 0 {
+              ferot style_error(id, &ostyle);
+            }
+          }
+          dhoro r2: songkhya = nijlekha_shuru(&bodlano ostyle);
+          jodi sc_has(sc, osec, "hide") {
+            dhoro bodlano hv: nijlekha = nijlekha_notun();
+            dhoro hvs: songkhya = nijlekha_shuru(&bodlano hv);
+            dhoro hg: bul = sc_get(sc, osec, "hide", &bodlano hv);
+            dhoro bodlano hv_ok: songkhya = 0;
+            jodi lekha_mil(&hv, "true") { hv_ok = 1; }
+            jodi lekha_mil(&hv, "false") { hv_ok = 1; }
+            jodi hv_ok == 0 {
+              ferot arg_value_error(id, "variant overlay hide for ", &nm, " must be true or false");
+            }
+            dhoro r3: songkhya = nijlekha_shuru(&bodlano hv);
+          }
+          jodi check_alias_key_empty(sc, osec, "alias", id) != 0 { ferot 1; }
+          jodi check_alias_key_empty(sc, osec, "aliases", id) != 0 { ferot 1; }
+          jodi check_alias_key_empty(sc, osec, "visible_alias", id) != 0 { ferot 1; }
+          jodi check_alias_key_empty(sc, osec, "visible_aliases", id) != 0 { ferot 1; }
+          dhoro r4: songkhya = nijlekha_shuru(&bodlano nm);
+        }
+      }
+      osec = osec + 1;
+    }
+    // Step 6: canonical names (post-transform duplicates and
+    // empty names are errors; collision checks are
+    // case-insensitive under ignore_case)
+    dhoro bodlano ci: songkhya = 0;
+    jodi sc_get_bool(sc, sec, "ignore_case") { ci = 1; }
+    dhoro bodlano canons: vektor<nijlekha> = vektor_notun::<nijlekha>();
+    dhoro cns: songkhya = vektor_shuru(&bodlano canons);
+    i = 0;
+    jotokkhon i < list_count(&v) {
+      dhoro bodlano item: nijlekha = nijlekha_notun();
+      dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+      dhoro got: bul = list_at(&v, i, &bodlano item);
+      dhoro eff: songkhya = variant_effective_code(sc, sec, &item);
+      jodi eff >= 1 {
+        jodi transformed_ident_ok(&item) == mittha {
+          ferot arg_value_error(id, "variant ", &item, " cannot be rename_all-transformed: ident must be ASCII letters, digits, - or _ with at least one alphanumeric");
+        }
+      }
+      dhoro bodlano canon: nijlekha = nijlekha_notun();
+      dhoro cans: songkhya = nijlekha_shuru(&bodlano canon);
+      dhoro cr: songkhya = canonical_variant(sc, sec, &item, &bodlano canon);
+      jodi nijlekha_doirgho(&canon) == 0 {
+        ferot arg_value_error(id, "variant ", &item, " has an empty canonical name after rename_all");
+      }
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < vektor_doirgho(&canons) {
+        dhoro bodlano other: nijlekha = nijlekha_notun();
+        dhoro os: songkhya = nijlekha_shuru(&bodlano other);
+        dhoro got2: bul = vektor_nao_dhar(&canons, j, &bodlano other);
+        jodi veq_maybe_ci(&canon, &other, ci) {
+          ferot arg_value_error(id, "duplicate canonical variant name ", &canon, " after rename_all transform");
+        }
+        dhoro z: songkhya = nijlekha_shuru(&bodlano other);
+        j = j + 1;
+      }
+      dhoro p: songkhya = push_name(&bodlano canons, &canon);
+      dhoro r: songkhya = nijlekha_shuru(&bodlano canon);
+      dhoro r2: songkhya = nijlekha_shuru(&bodlano item);
+      i = i + 1;
+    }
+    // Step 6: aliases must not collide with canonical names or
+    // with each other
+    dhoro bodlano aliases_seen: nijlekha = nijlekha_notun();
+    dhoro ass: songkhya = nijlekha_shuru(&bodlano aliases_seen);
+    i = 0;
+    jotokkhon i < list_count(&v) {
+      dhoro bodlano item: nijlekha = nijlekha_notun();
+      dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+      dhoro got: bul = list_at(&v, i, &bodlano item);
+      dhoro overlay: songkhya = variant_overlay_sec(sc, sec, &item);
+      jodi overlay >= 0 {
+        dhoro osec_ci: songkhya = overlay * 2 + ci;
+        jodi alias_collision_key(sc, osec_ci, 0, id, &canons, &bodlano aliases_seen) != 0 { ferot 1; }
+        jodi alias_collision_key(sc, osec_ci, 1, id, &canons, &bodlano aliases_seen) != 0 { ferot 1; }
+        jodi alias_collision_key(sc, osec_ci, 2, id, &canons, &bodlano aliases_seen) != 0 { ferot 1; }
+        jodi alias_collision_key(sc, osec_ci, 3, id, &canons, &bodlano aliases_seen) != 0 { ferot 1; }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+      i = i + 1;
+    }
+    // Default family must name a variant by ident, canonical
+    // name or alias (upstream debug-asserts the singular form
+    // at build time; Step 6 extends this to defaults,
+    // defaults_os, default_missing_value and the default side
+    // of default_value_if)
+    jodi validate_default_key(sc, sec, id, "default") != 0 { ferot 1; }
+    jodi validate_default_key(sc, sec, id, "default_os") != 0 { ferot 1; }
+    jodi validate_default_key(sc, sec, id, "default_missing_value") != 0 { ferot 1; }
+    jodi validate_default_list_key(sc, sec, id, "defaults") != 0 { ferot 1; }
+    jodi validate_default_list_key(sc, sec, id, "defaults_os") != 0 { ferot 1; }
+    dhoro bodlano dv: nijlekha = nijlekha_notun();
+    dhoro dvs: songkhya = nijlekha_shuru(&bodlano dv);
+    jodi sc_get(sc, sec, "default_value_if", &bodlano dv) {
       i = 0;
-      jotokkhon i < list_count(&v) {
+      jotokkhon i < list_count(&dv) {
         dhoro bodlano item: nijlekha = nijlekha_notun();
         dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
-        dhoro got: bul = list_at(&v, i, &bodlano item);
-        jodi nij_eq(&item, &dflt) { found = 1; }
-        jodi sc_get_bool(sc, sec, "ignore_case") {
-          jodi nij_eq_ci(&item, &dflt) { found = 1; }
+        dhoro got: bul = list_at(&dv, i, &bodlano item);
+        dhoro bodlano colon: songkhya = 0 - 1;
+        dhoro bodlano k: songkhya = 0;
+        jotokkhon k < nijlekha_doirgho(&item) {
+          jodi b_at(&item, k) == 58 { colon = k; k = nijlekha_doirgho(&item); }
+          nahole { k = k + 1; }
         }
-        dhoro z: songkhya = nijlekha_shuru(&bodlano item);
+        jodi colon < 0 {
+          ferot arg_error(id, "': default_value_if items must look like \"cond=value:default\"");
+        }
+        dhoro bodlano dflt: nijlekha = nijlekha_notun();
+        dhoro ds: songkhya = nijlekha_shuru(&bodlano dflt);
+        dhoro dr: songkhya = slice_into(&item, colon + 1, nijlekha_doirgho(&item) - colon - 1, &bodlano dflt);
+        jodi validate_default_value(sc, sec, id, &dflt, "default_value_if") != 0 { ferot 1; }
+        dhoro r: songkhya = nijlekha_shuru(&bodlano dflt);
+        dhoro r2: songkhya = nijlekha_shuru(&bodlano item);
         i = i + 1;
-      }
-      jodi found == 0 {
-        ferot arg_error(id, "': default value is not one of the variants");
       }
     }
   } nahole jodi has_variants {
@@ -2222,6 +3108,10 @@ kaj emit_new_local(sc: &Schema, sec: songkhya, pfx: &nijlekha, out: &bodlano nij
     jodi sc_get(sc, sec, "default", &bodlano dflt) { has_dflt = 1; }
     nahole jodi sc_get(sc, sec, "default_os", &bodlano dflt) { has_dflt = 1; }
     jodi has_dflt == 1 {
+      // Step 6: struct/twin init holds the canonical name
+      dhoro bodlano cdflt: nijlekha = nijlekha_notun();
+      dhoro cds: songkhya = nijlekha_shuru(&bodlano cdflt);
+      dhoro cok: bul = canonical_default(sc, sec, &dflt, &bodlano cdflt);
       dhoro m2: songkhya = emit(out, "  dhoro f_");
       dhoro n: songkhya = emit_nij(out, pfx);
       dhoro o: songkhya = emit_nij(out, &sid);
@@ -2230,7 +3120,7 @@ kaj emit_new_local(sc: &Schema, sec: songkhya, pfx: &nijlekha, out: &bodlano nij
       dhoro q: songkhya = emit_nij(out, pfx);
       dhoro r: songkhya = emit_nij(out, &sid);
       dhoro s2: songkhya = emit(out, ", ");
-      dhoro t2: songkhya = emit_str_lit(out, &dflt);
+      dhoro t2: songkhya = emit_str_lit(out, &cdflt);
       dhoro u: songkhya = emit(out, ");\n");
     }
     ferot 0;

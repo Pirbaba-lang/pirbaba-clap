@@ -97,6 +97,61 @@ kaj tree_dyn() -> Command {
   dhoro bodlano s3a0: Arg = sub3.arg_new("flag").long("flag").action_set_true().help("Flag");
   ferot cmd;
 }
+
+kaj completer_pair(ctx: songkhya) -> songkhya {
+  jodi clap_completer_arg_index(ctx) == 0 {
+    dhoro bodlano c0: CompletionCandidate = clap_candidate_new("first-value");
+    dhoro h0: songkhya = clap_candidate_help(&bodlano c0, "First");
+    dhoro p0: songkhya = clap_completer_push(ctx, &c0);
+    dhoro p1: songkhya = clap_completer_push_value(ctx, "shared");
+  } nahole {
+    dhoro p0: songkhya = clap_completer_push_value(ctx, "second-value");
+    dhoro p1: songkhya = clap_completer_push_value(ctx, "shared");
+  }
+  ferot 0;
+}
+kaj tree_step6() -> Command {
+  // mirrors step6_tree() in ../src/main.rs (Step 6 tree)
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.2.3").about("Step6 app")
+    .allow_external_subcommands(sotto);
+  dhoro bodlano e0: CompletionCandidate = clap_candidate_new("ext-one");
+  dhoro eh0: songkhya = clap_candidate_help(&bodlano e0, "External one");
+  dhoro ep0: songkhya = clap_command_add_sub_candidate(&bodlano cmd, &e0);
+  dhoro bodlano e1: CompletionCandidate = clap_candidate_new("run");
+  dhoro ep1: songkhya = clap_command_add_sub_candidate(&bodlano cmd, &e1);
+  dhoro bodlano e2: CompletionCandidate = clap_candidate_new("ext-two");
+  dhoro ep2: songkhya = clap_command_add_sub_candidate(&bodlano cmd, &e2);
+  dhoro bodlano a0: Arg = cmd.arg_new("verbose").short("v").long("verbose").action_count()
+    .display_order(0).help("Verbose output");
+  dhoro sa0: songkhya = clap_arg_visible_short_alias(&bodlano a0, 87);
+  dhoro sa1: songkhya = clap_arg_short_alias(&bodlano a0, 120);
+  dhoro bodlano a1: Arg = cmd.arg_new("output").short("o").long("output").visible_alias("out")
+    .value_name("FILE").help("Output file");
+  dhoro sa2: songkhya = clap_arg_visible_short_alias(&bodlano a1, 79);
+  dhoro sa3: songkhya = clap_arg_short_alias(&bodlano a1, 112);
+  dhoro bodlano a2: Arg = cmd.arg_new("pair").long("pair").value_name("PAIR").num_args(2).help("Pair values");
+  dhoro bodlano a3: Arg = cmd.arg_new("many").long("many").value_name("MANY").num_args_min(3).help("Many values");
+  dhoro bodlano a4: Arg = cmd.arg_new("mode").long("mode").value_name("MODE").help("Mode");
+  dhoro bodlano c0: CompletionCandidate = clap_candidate_new("fast");
+  dhoro ch0: songkhya = clap_candidate_help(&bodlano c0, "Go fast");
+  dhoro cp0: songkhya = clap_arg_add_candidate(&bodlano a4, &c0);
+  dhoro bodlano c1: CompletionCandidate = clap_candidate_new("slow");
+  dhoro cp1: songkhya = clap_arg_add_candidate(&bodlano a4, &c1);
+  dhoro bodlano c2: CompletionCandidate = clap_candidate_new("shared");
+  dhoro cp2: songkhya = clap_arg_add_candidate(&bodlano a4, &c2);
+  dhoro bodlano c3: CompletionCandidate = clap_candidate_new("shared");
+  dhoro cp3: songkhya = clap_arg_add_candidate(&bodlano a4, &c3);
+  dhoro bodlano a5: Arg = cmd.arg_new("pick").long("pick").value_name("PICK").num_args(2).help("Pick two");
+  dhoro vc0: songkhya = clap_arg_value_completer(&bodlano a5, completer_pair);
+  dhoro bodlano a6: Arg = cmd.arg_new("file").long("file").value_name("FILE").help("Source file");
+  dhoro pc0: songkhya = clap_arg_path_completer(&bodlano a6, CLAP_HINT_ANY_PATH);
+  dhoro pc1: songkhya = clap_arg_path_extension(&bodlano a6, "prr");
+  dhoro nd0: Command = clap_next_display_order(&bodlano cmd, 10);
+  dhoro bodlano a7: Arg = cmd.arg_new("late").long("late").action_set_true().help("Late flag");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("run").about("Run it").display_order(0);
+  dhoro bodlano sub1: Command = cmd.subcommand_new("aaa").about("Aaa");
+  ferot cmd;
+}
 kaj argv_notun() -> vektor<nijlekha> {
   dhoro bodlano v: vektor<nijlekha> = vektor_notun::<nijlekha>();
   dhoro a: songkhya = vektor_shuru(&bodlano v);
@@ -129,6 +184,7 @@ kaj mul() -> songkhya {
   jodi lekha_mil(&dyn_tree_name, "override") { dyn_cmd = tree_override(); }
   jodi lekha_mil(&dyn_tree_name, "styled") { dyn_cmd = tree_styled(); }
   jodi lekha_mil(&dyn_tree_name, "dyn") { dyn_cmd = tree_dyn(); }
+  jodi lekha_mil(&dyn_tree_name, "step6") { dyn_cmd = tree_step6(); }
   dhoro bodlano dyn_bin: nijlekha = nijlekha_notun();
   dhoro db0: songkhya = nijlekha_shuru(&bodlano dyn_bin);
   dhoro db1: songkhya = env_or("CLAP_DIFF_BIN", "demo", &bodlano dyn_bin);
@@ -143,6 +199,7 @@ kaj mul() -> songkhya {
   jodi jukti_mil(1, "override") { cmd = tree_override(); }
   jodi jukti_mil(1, "styled") { cmd = tree_styled(); }
   jodi jukti_mil(1, "dyn") { cmd = tree_dyn(); }
+  jodi jukti_mil(1, "step6") { cmd = tree_step6(); }
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
   jodi jukti_mil(2, "help") {

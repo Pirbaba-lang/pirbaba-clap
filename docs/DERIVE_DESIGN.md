@@ -103,6 +103,33 @@ without variants — exit 1, clear messages, CI-tested).
 Native derive remains blocked: CL20 is not in a released
 compiler (latest v0.11.0 at Step 5 ship), so it is not faked.
 
+Step 6 shipped derive `rename_all`: a `type = "value_enum"` arg
+may carry `rename_all = "<style>"` (`camelCase`, `kebab-case`,
+`PascalCase`, `SCREAMING_SNAKE_CASE`, `snake_case`, `lower`,
+`UPPER`, `verbatim`; spelling permissive, unknown styles such
+as `screaming_kebab` are errors) and per-variant overlay
+sections `[[arg.variant]]` / `[[subcommand.arg.variant]]`
+parented to the most recent arg, with `name` (required, an
+ident from `variants`), `rename`, `rename_all`, `alias` /
+`aliases` / `visible_alias` / `visible_aliases`, `help` and
+`hide`. The transform lives entirely in the derive tool (heck
+0.5 segmentation; zero library changes), canonical precedence
+is rename > overlay `rename_all` > arg `rename_all` > verbatim,
+and absent `rename_all` the emitted names are verbatim exactly
+as before. Overlay help/hide/alias lines are emitted keyed by
+the canonical name, and default-family values (`default`,
+`defaults`, `default_os`, `defaults_os`,
+`default_missing_value`, the default side of
+`default_value_if`, plus struct/twin init) may name a variant
+by ident, canonical name or alias and are emitted canonical
+(case-insensitively under `ignore_case`; env values are not
+transformed). Validation rejects unknown styles, `rename_all`
+or overlays on non-`value_enum` args, unknown/duplicate/missing
+overlay names, `rename` + overlay `rename_all`, empty
+rename/alias/canonical names, non-bool `hide`, post-transform
+duplicate canonical names, alias collisions, non-ASCII
+transformed idents, and defaults naming no variant.
+
 Limits, honestly: the schema is a second source of truth beside
 the program. The generated struct is `nijlekha`-canonical with
 a `String` twin (CL1/CL12; `_string` getters remain), subcommand

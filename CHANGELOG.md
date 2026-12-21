@@ -1,5 +1,86 @@
 # Changelog
 
+## 0.6.0 — Step 6 (2026-12-21)
+
+All Step 6 directions A–E, on released Pirbaba 0.11.0
+(0.12 not released at ship — latest release still v0.11.0,
+2026-12-20; re-pin checklist in `docs/REPIN_0_12.md`;
+`.arg()` still blocked by CL11). Published to the hosted
+registry **signed** with the project Ed25519 key (owner
+ruling: the GUI signing key is the project/org key;
+`keys/clap-signing.pub` in the registry records it).
+
+- **A Custom completers / short aliases / external
+  candidates**: `clap_arg_value_completer` (lazy fn with
+  `arg_index` = position within the current occurrence),
+  `clap_arg_add_candidate` (static list, prefix-filtered,
+  order preserved), `clap_arg_path_completer` +
+  `clap_arg_path_extension`, `clap_command_add_sub_candidate`
+  / `clap_command_subcommand_completer` (external candidates,
+  gated by `allow_external_subcommands`), candidate
+  help/id/tag/display_order/hide. Upstream strict-exclusive
+  priority: custom > static > possible values > value-hint
+  path; lazy output not prefix-filtered; no-id candidates
+  never dedup; unset candidate order sorts before explicit
+  0; external names equal to a real subcommand are offered
+  twice and form their own tag group (measured upstream).
+  Short aliases `clap_arg_short_alias` /
+  `clap_arg_visible_short_alias`: parse like primary incl.
+  hidden, help suffix visible-short then visible-long
+  (short + long help), man ignores, dynamic recognises
+  visible only when a primary short exists, AOT per-shell
+  ordering measured byte-exact. All Step 6 API is free
+  functions: the library is exactly at released Pirbaba's
+  ~512 impl-method cap (CL36 update — one more method
+  breaks the build).
+- **B Native derive / literal `arg!` / zero-arg
+  `command!()`**: re-verified blocked on 0.11.0
+  (CL20/CL28/CL30 segfault/CL35); documented, not faked.
+- **C PARTIAL residue**: full unicode-width 0.2.3 per-char
+  table (chunked literals, CL38; exhaustively verified 0
+  differing codepoints, corpus tests in-repo, VS16 emoji
+  upgrade in sequence mode); derive `rename_all` (exact
+  CasingStyle set, heck segmentation, per-variant overlay,
+  defaults canonicalised; absent = verbatim, documented
+  deviation from upstream kebab default);
+  `clap_get_matches_mut` / `clap_try_get_matches_from_mut`
+  honest aliases + re-parse state tests; ErrorKind all 17
+  upstream kinds (typed/custom/ranged/boolish =
+  ValueValidation, possible-values/strict-bool/empty =
+  InvalidValue, num-args WrongNumberOfValues/TooFewValues/
+  TooManyValues split, legacy constants kept as aliases,
+  value-name repetition in invocation rendering,
+  MissingSubcommand split from arg_required_else_help);
+  display_order upstream-exact (explicit 0 ≠ unset, shared
+  counter, explicit consumes slot, positionals neither get
+  nor consume, alphabetical tie-break,
+  `clap_next_display_order`); COLUMNS/term_width upstream
+  semantics (explicit 0 = no wrap and ignores max,
+  terminal > COLUMNS strict parse > 100, max caps
+  terminal/COLUMNS/default) + shell tests; dynamic corners
+  measured bug-compatible on the harness.
+- **D Signing + publish**: signed clap 0.6.0 in the hosted
+  registry (source-only; prebuilt `.prlib` still blocked by
+  compiler caps, tested only in a throwaway registry copy).
+  Consumer verification: correct pinned key passes,
+  wrong key and tampered tree rejected (local clone; hosted
+  client fetch from this VM is proxy-blocked, PC check owed).
+- **E Hygiene**: version 0.6.0, docs current, zero `.py`
+  and no `python3` heredocs in `scripts/run_tests.sh`
+  (rewritten in shell), `.gitattributes` linguist marks
+  verified, fresh-directory consume check.
+- **Exactness**: diff harness expanded with a `step6` tree
+  (short aliases, display_order 0/ties/next_display_order,
+  num_args invocation, static/lazy/path completers,
+  external candidates): static **90/90 byte-identical**
+  (6 trees × 15 outputs, grand diff 0; step6 tree alone
+  went 40 → 0), dynamic **372/372 byte-exact**
+  (287 Step 5 + 85 step6 contexts). Measured trees only,
+  not a universal snapshot-parity claim.
+- New problem **CL38** (array literals capped at 256
+  elements with a misleading diagnostic; no static arrays;
+  arrays not function parameters) + CL36 worsening update.
+
 ## 0.5.0 — Step 5 (2026-12-21)
 
 All six Step 5 directions, on released Pirbaba 0.11.0
