@@ -1,12 +1,21 @@
-# pirbaba-clap API reference (Step 10)
+# pirbaba-clap API reference (Step 11)
 
-Complete public surface of `src/lib.prr` at package 0.10.0
-(requires Pirbaba >= 0.12): **413 methods + 79 free
-functions + 4 macros + 89 constants** (452 names;
-`scripts/check_api_docs.sh` enforces missing=0).
+Complete public surface of `src/lib.prr` at package 0.11.0
+(requires Pirbaba >= 0.12): **413 methods + 90 free
+functions + 4 macros + 89 constants** (463 names per
+`scripts/check_api_docs.sh`, which enforces missing=0;
+Step 11 added 11 arena names, no methods — CL36
+headroom untouched).
 Thread-safety: **not thread-safe / not reentrant** — the
 library keeps process-global state (colour/locale/dynamic
-completion/last-matches). Handles are raw word buffers;
+completion/last-matches). Measured Step 11: concurrent
+parse/render of separate Commands usually works but is
+unsupported; per-Command locale demonstrably bleeds
+across threads (~10-20% wrong-locale renders at 9
+threads). Sharing one Command across threads is not
+prevented by the type system (`&Command` is Sync) —
+don't. Serialize all clap calls behind a mutex, or use
+one process per parse. Handles are raw word buffers;
 forging a handle is undefined behaviour. Dynamic
 completion is triggered by the `COMPLETE` env var via
 `complete_env`. Semver policy: docs/RELEASE_1_0_GATES.md. Signatures are copied as written in source;
@@ -686,3 +695,36 @@ prefixes applies to the English forms only.
 | `clap_vec_word_copy(v: &vektor<songkhya>, i: songkhya, out: &bodlano songkhya) -> bul` | Word-element version of the above. |
 
 | `get_value_enum_string(id, out: &bodlano String) -> bul` | Canonical variant name into a String (Step 7). |
+
+## Arena reset for re-parsers (Step 11, opt-in)
+
+Long-running processes that parse in a loop leak per parse by
+default (nothing is reclaimed). The arena bounds that: build
+the `Command` first, then `clap_arena_begin()` once and
+`clap_arena_reset()` after each parse (copy out any values you
+keep first). All clap-owned storage for the epoch (matches,
+errors, tokens, scratch) bump-allocates in retained 64 KiB
+chunks that reset rewinds for reuse. Handles allocated inside
+an epoch — `ArgMatches`, `ClapError`, a `Command` built inside,
+builder mutations of a pre-existing handle — are invalid after
+reset/end and must not be read (use-after-reset is undefined,
+like reading a freed handle). A `Command` built before
+`begin` survives every reset. Caller-owned `nijlekha`/`vektor`
+out-params are std allocations outside the arena
+(`nijlekha_mukto` as usual). One process-global arena, not
+thread-safe, like the rest of the library. Chunks are retained
+at the epoch's peak footprint, not returned to the OS.
+
+| Function | Semantics |
+|---|---|
+| `clap_arena_begin() -> songkhya` | Start an epoch. 1 if newly begun, 0 if already on (nested begin is a no-op). |
+| `clap_arena_reset() -> songkhya` | Rewind the epoch; arena stays on for the next parse. 0, or -1 if off. Fresh/double reset is a harmless no-op. |
+| `clap_arena_end() -> songkhya` | Rewind and switch off (later allocations are plain `boraddo` again). 0, or -1 if already off. |
+| `clap_arena_used() -> songkhya` | Bytes bump-allocated in the current epoch (0 after begin/reset/end and when off). |
+| `clap_arena_shuru() -> songkhya` | Banglish alias of `clap_arena_begin`. |
+| `clap_arena_khali() -> songkhya` | Banglish alias of `clap_arena_reset`. |
+| `clap_arena_shesh() -> songkhya` | Banglish alias of `clap_arena_end`. |
+| `clap_arena_byabohrito() -> songkhya` | Banglish alias of `clap_arena_used`. |
+| `ক্ল্যাপ_অ্যারেনা_শুরু() -> সংখ্যা` | Bangla alias of `clap_arena_begin`. |
+| `ক্ল্যাপ_অ্যারেনা_খালি() -> সংখ্যা` | Bangla alias of `clap_arena_reset`. |
+| `ক্ল্যাপ_অ্যারেনা_শেষ() -> সংখ্যা` | Bangla alias of `clap_arena_end`. |

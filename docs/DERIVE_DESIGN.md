@@ -222,14 +222,47 @@ exit nonzero, no output file):
   implicit positionals and short-only args change shape.
 - Subcommand key parity: root and `[[subcommand]]` accept
   the same command keys.
-- Nested subcommands remain unsupported (documented limit in
-  SCHEMA.md): `[[subcommand.subcommand]]` is a specific
-  schema error. The emitters assume one subcommand level
-  (field prefixes, fill helpers, accessors, twin struct), so
-  full support is a refactor, not a slice; the library
-  itself supports nesting via the builder API.
+- Nested subcommands were unsupported at Step 10
+  (`[[subcommand.subcommand]]` was a specific schema error);
+  Step 11 below lifts that.
 - `docs/SCHEMA.md` is the full key reference; unknown-key
   and unknown-section errors point at it.
 
+Generated code remains free functions/accessors only; no
+method-cap headroom is consumed.
+
+## Step 11: nested subcommands
+
+`parent = "<name>"` on a `[[subcommand]]` hangs it under
+that subcommand instead of the root (name reference, the
+`use_shared` precedent; forward references allowed, the
+referenced name must be unique, depth at most 16). Full
+reference: the Nested subcommands section of
+[SCHEMA.md](SCHEMA.md).
+
+How it fits the existing emitters: after shared expansion,
+`resolve_nested` validates the tree (unknown / ambiguous
+parent, cycles with the chain spelled out, depth, duplicate
+names at the same level — errors name the key and line) and
+rewrites the schema depth-first with real parent section
+pointers, consuming the `parent` keys. Every emitter then
+works off the parent pointers: the flattened prefix is the
+sanitised ancestor path (`add_remote`), so fields, accessors,
+ArgMatches getters, fill helpers, the twin struct and name
+helpers extend by path with no per-level special cases. A
+subcommand with children gains a `<path>_subcommand`
+chosen-child name field beside `<path>_present`, mirroring
+the root's trailing `subcommand`. Build emission and
+`from_matches` recurse over the tree (chunked fill helpers
+are per chunk × path; the chosen child name is compared from
+a local, never borrowed two levels deep, CL23).
+
+Compatibility: a schema without `parent` is copied verbatim
+through resolution and generates byte-identical output to
+Step 10 (drift-checked). The only behavioural change for
+existing schemas is diagnostic: duplicate subcommand names
+at the same level now error early with the definition line
+instead of surfacing as a generated-field collision, and
+`[[subcommand.subcommand]]` now points at `parent = "..."`.
 Generated code remains free functions/accessors only; no
 method-cap headroom is consumed.

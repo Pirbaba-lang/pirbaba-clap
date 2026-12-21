@@ -90,3 +90,24 @@ type = "string"
 # positional must say so explicitly.
 positional = true
 
+# Step 11: nested subcommand. parent names the enclosing
+# [[subcommand]]; fields flatten by ancestor path
+# (add_remote_url, add_remote_present, add_subcommand).
+[[subcommand]]
+name = "remote"
+parent = "add"
+about = "Add a remote"
+
+[[subcommand.arg]]
+id = "url"
+help = "Remote URL"
+required = true
+type = "string"
+positional = true
+
+[[subcommand.arg]]
+id = "force"
+long = "force"
+help = "Force the remote add"
+type = "bool"
+

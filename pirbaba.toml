@@ -1,6 +1,6 @@
 [package]
 name = "clap"
-version = "0.10.0"
+version = "0.11.0"
 description = "clap 4 CLI argument parser clone in Pirbaba; trilingual API"
 license = "MIT"
 entry = "src/lib.prr"

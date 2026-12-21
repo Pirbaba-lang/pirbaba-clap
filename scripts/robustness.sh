@@ -96,6 +96,41 @@ run flood-pos-500 $D -n World $flood_pos
 flood_flag=""; i=1; while [ $i -le 200 ]; do flood_flag="$flood_flag -d"; i=$((i+1)); done
 # shellcheck disable=SC2086 # deliberate word splitting
 run flood-flag-200 $D -n World $flood_flag
+# Step 11 D: consumer-hardening shapes (probed on Pirbaba
+# 0.12.0 example binaries before adding, all exit 0/2 in
+# <30ms): -- chains, 10k short storm, near-MAX_ARG_STRLEN
+# value, repeat/unknown/help floods, subcommand positional
+# flood, missing value after flag flood, Unicode flood.
+# In-process-only extremes (1MB values, 10k positionals,
+# deep nesting, threads) cannot be expressed via exec argv
+# and are covered by consumer stress, not this script.
+dd_chain=""; i=1; while [ $i -le 500 ]; do dd_chain="$dd_chain --"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run dd-chain-500 $D -n World $dd_chain
+run short-storm-10k $D "-$(head -c 10000 /dev/zero | tr '\0' 'd')" -n World
+run val-120k $D -n "$(head -c 120000 /dev/zero | tr '\0' 'a')"
+repeat_name=""; i=1; while [ $i -le 2000 ]; do repeat_name="$repeat_name -n x"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run repeat-name-2000 $D $repeat_name
+repeat_count=""; i=1; while [ $i -le 2000 ]; do repeat_count="$repeat_count -c 1"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run repeat-count-2000 $D -n W $repeat_count
+unknown_flood=""; i=1; while [ $i -le 2000 ]; do unknown_flood="$unknown_flood --bogus"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run unknown-flood-2000 $D $unknown_flood
+help_flood=""; i=1; while [ $i -le 1000 ]; do help_flood="$help_flood --bogus --help"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run help-flood-1000 $D $help_flood
+sub_pos=""; i=1; while [ $i -le 5000 ]; do sub_pos="$sub_pos f"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run sub-pos-flood-5000 $S add $sub_pos
+gen_repeat=""; i=1; while [ $i -le 500 ]; do gen_repeat="$gen_repeat --generate bash"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run gen-repeat-500 $G $gen_repeat
+flag_flood=""; i=1; while [ $i -le 100 ]; do flag_flood="$flag_flood -d"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run missing-val-after-flood $D $flag_flood --name
+run unicode-flood $D -n "$(head -c 30000 /dev/zero | tr '\0' 'a' | sed 's/a/é/g')"
 i=1; while [ $i -le 300 ]; do
   run "rand$i" $D --name "v$i" --count $((i % 7)) -d
   i=$((i+1))

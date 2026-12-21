@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.11.0 — Step 11 (2026-12-21)
+
+All Step 11 directions A–E on **Pirbaba 0.12.0** (0.13 not
+released at ship time; checked at start, mid-step and
+before push — latest is still 0.12.0). Requires Pirbaba
+>= 0.12. Signed in the hosted registry with the project
+Ed25519 key. 1.0 verdict still NOT_READY
+(docs/RELEASE_1_0_GATES.md); version stays 0.x until the
+user rules 1.0.
+
+Breaking (named, pre-1.0 minor):
+- Derive diagnostics only: duplicate same-level
+  subcommand names now error early with line (was a
+  generated-field collision); the
+  `[[subcommand.subcommand]]` error now points at
+  `parent = "<name>"`. No schema-format break; schemas
+  without `parent` generate byte-identical output.
+- No library API/output break: arena is opt-in and
+  default behaviour is unchanged.
+
+- **A Leak fix**: opt-in arena epoch
+  (`clap_arena_begin/reset/end/used` + Banglish/Bangla
+  aliases, free functions only). Flat peak RSS measured
+  to 50k re-parses with reset per iteration (reuse
+  ~11.5 MB flat vs 179 MB without on that tree;
+  rebuild/subcommand/error/help loops likewise flat).
+  Use-after-reset documented as contract violation.
+- **B Derive nested subcommands**: `parent = "<name>"`
+  on `[[subcommand]]` (forward refs, depth max 16,
+  path-flattened fields/accessors, unknown/ambiguous/
+  cyclic parent validation). Example gains
+  `add remote <url>`.
+- **C Fuzz/perf bars evidence**: 7 new trees (styled
+  colour, env/default, infer/alias, external+global,
+  multicall, custom validators, ArgGroup webs)
+  **3757/4200 exact (89.5%)**, expansion 1883/2100 —
+  Step 10's 3000/3000 does not generalise to these
+  shapes; residue families itemised in
+  RELEASE_1_0_GATES.md/PARITY.md. Fix worker stopped by
+  an execution-risk flag before any edit; fixes await
+  the user's plain-words go-ahead. Perf evidence
+  (rebuild-per-iteration): medium parse 5.37x / help
+  2.96x / error 3.73x / bash 3.37x, large 9.24x / 4.73x
+  / 5.84x / 2.41x vs real clap.
+- **D Consumer hardening**: thread proof (separate
+  Commands usually work, unsupported; locale bleeds
+  ~10-20% wrong-locale at 9 threads; shared Command
+  not type-prevented), 1000-arg/300-subcommand stress,
+  deep nesting (main thread 5000 OK; thread recursion
+  segfaults/hangs ~depth 550 — new problem CL44),
+  pathological argv bounded. Robustness 358 -> 369.
+- **E Release**: 0.11.0, signed registry publish + live
+  verify + consumer smoke, zero Python in repo,
+  API-docs check green (names=463). In-binary 313 ->
+  391 (78 arena checks, 0 changed).
+
 ## 0.10.0 — Step 10 (2026-12-21)
 
 All Step 10 directions A–E on **Pirbaba 0.12.0** (0.13 not

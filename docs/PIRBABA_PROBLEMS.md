@@ -820,3 +820,21 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   query (CL16) and a cached env snapshot (CL39) would
   remove both internal dependencies; until then a std
   rename in 0.13 can break the library build.
+
+## CL44 — thread stack overflow segfaults/hangs, no guard page (Step 11)
+
+- Observed (consumer stress, Pirbaba 0.12.0): recursive
+  parse of a deeply nested subcommand tree inside a
+  `thread_spawn` thread (256 KiB stack) works to depth
+  ~540, segfaults (exit 139) at ~560, and hangs spinning
+  at 580-800 instead of trapping cleanly. Same tree on
+  the main thread parses to depth 5000. Build phase is
+  fine; it is parse recursion (~470 B/level).
+- Expected: stack overflow traps cleanly (guard page /
+  stack check) with a diagnostic, never silent
+  corruption or an infinite spin. Any recursive consumer
+  code in a thread hits this, not just clap.
+- Severity: medium-high (hang/corruption vs clean
+  error). Library mitigation today: documented depth
+  guidance (~500 in threads). Version: released
+  Pirbaba 0.12.0. Agents: 2-3.

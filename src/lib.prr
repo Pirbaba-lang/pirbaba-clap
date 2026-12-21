@@ -331,11 +331,148 @@ shorashori kaj cl_b(p: songkhya, i: songkhya) -> songkhya {
 shorashori kaj cl_bset(p: songkhya, i: songkhya, v: songkhya) -> songkhya {
   onirapod { ferot lekho8(p, i, v); }
 }
+// ---- Step 11: opt-in arena for long-running re-parsers ----
+// Every clap-owned allocation (word buffers, string dups,
+// growable-array storage) funnels through cl_arena_alloc.
+// With the arena off (the default) it is exactly boraddo and
+// nothing is ever reclaimed, as before: parse-once CLIs pay
+// nothing. With the arena on, allocations bump inside retained
+// 64 KiB chunks (larger requests get an exact-size chunk) and
+// clap_arena_reset() rewinds every chunk, so the next parse
+// reuses the same memory instead of leaking ~KBs per parse.
+// There is deliberately no per-handle free: handles are shared
+// (an ArgMatches borrows Arg ids, subcommand matches nest,
+// scratch/token storage is orphaned by design), so ownership
+// of individual buffers is ambiguous; the epoch is the unit
+// of teardown. Contract: build the Command BEFORE
+// clap_arena_begin() (it then survives every reset; the few
+// parse-time writes into it -- usage prefix, bin name,
+// injected globals -- are persistent-allocated, see
+// cl_set_dup_persistent / cl_arr_push_persistent). Anything
+// allocated inside an epoch (ArgMatches, ClapError, a Command
+// built inside, builder mutations of a pre-existing handle)
+// is invalid after reset/end and must not be read; reset of a
+// fresh arena and double reset are harmless no-ops. Chunks are
+// retained at the epoch's peak footprint for reuse; they are
+// not returned to the OS. nijlekha/vektor values the caller
+// owns (out-params) are std allocations outside the arena:
+// free them with nijlekha_mukto as usual. Not thread-safe,
+// like the rest of the library (process-global state).
+// Chunk layout (words): 0 next chunk, 1 data capacity bytes,
+// 2 used bytes, 3 reserved; data follows at +32 bytes.
+static mut CL_ARENA_ON: i64 = 0;
+static mut CL_ARENA_HEAD: i64 = 0;
+static mut CL_ARENA_CUR: i64 = 0;
+kaj cl_arena_on() -> songkhya { onirapod { ferot CL_ARENA_ON; } }
+kaj cl_arena_alloc(bytes: songkhya) -> songkhya {
+  jodi bytes < 0 { ferot 0; }
+  jodi bytes > 4611686018427387904 { ferot 0; }
+  dhoro bodlano want: songkhya = (bytes + 15) / 16 * 16;
+  jodi want < 16 { want = 16; }
+  jodi cl_arena_on() == 0 { ferot boraddo(want); }
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_ARENA_CUR; }
+  jotokkhon chunk != 0 {
+    jodi cl_w(chunk, 2) + want <= cl_w(chunk, 1) {
+      dhoro ptr: songkhya = chunk + 32 + cl_w(chunk, 2);
+      dhoro z: songkhya = cl_wset(chunk, 2, cl_w(chunk, 2) + want);
+      onirapod { CL_ARENA_CUR = chunk; }
+      // zeroed contract, same as boraddo (cl_buf_notun relies
+      // on it); reused chunk memory holds the last epoch
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i * 8 < want {
+        dhoro zz: songkhya = cl_wset(ptr, i, 0);
+        i = i + 1;
+      }
+      ferot ptr;
+    }
+    chunk = cl_w(chunk, 0);
+  }
+  // no retained chunk fits: append a new one at the tail
+  dhoro bodlano cap: songkhya = 65536;
+  jodi want > cap { cap = want; }
+  dhoro fresh: songkhya = boraddo(cap + 32);
+  jodi fresh == 0 { ferot 0; }
+  dhoro z1: songkhya = cl_wset(fresh, 1, cap);
+  dhoro bodlano head: songkhya = 0;
+  onirapod { head = CL_ARENA_HEAD; }
+  jodi head == 0 {
+    onirapod { CL_ARENA_HEAD = fresh; }
+  } nahole {
+    dhoro bodlano tail: songkhya = head;
+    jotokkhon cl_w(tail, 0) != 0 { tail = cl_w(tail, 0); }
+    dhoro z2: songkhya = cl_wset(tail, 0, fresh);
+  }
+  onirapod { CL_ARENA_CUR = fresh; }
+  dhoro z3: songkhya = cl_wset(fresh, 2, want);
+  ferot fresh + 32;
+}
+kaj cl_arena_rewind() -> songkhya {
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_ARENA_HEAD; CL_ARENA_CUR = CL_ARENA_HEAD; }
+  jotokkhon chunk != 0 {
+    dhoro z: songkhya = cl_wset(chunk, 2, 0);
+    chunk = cl_w(chunk, 0);
+  }
+  // process globals that point into the epoch (last matches,
+  // remaining tokens, styles of an epoch-built command) must
+  // not dangle into memory the next epoch overwrites
+  dhoro a: songkhya = cl_last_matches_bosao(0);
+  dhoro b: songkhya = cl_rem_bosao(0, 0);
+  dhoro c: songkhya = cl_styles_bosao(0);
+  ferot 0;
+}
+// Public arena API (free functions; CL36 method cap).
+// clap_arena_begin: start an epoch; 1 if newly begun, 0 if
+// already on (nested begin is a no-op, there is one arena).
+kaj clap_arena_begin() -> songkhya {
+  jodi cl_arena_on() == 1 { ferot 0; }
+  onirapod { CL_ARENA_ON = 1; }
+  dhoro z: songkhya = cl_arena_rewind();
+  ferot 1;
+}
+// clap_arena_reset: rewind the epoch, arena stays on for the
+// next parse; 0 on success, -1 if the arena is off. Handles
+// from the epoch are invalid afterwards (see contract above).
+kaj clap_arena_reset() -> songkhya {
+  jodi cl_arena_on() == 0 { ferot 0 - 1; }
+  ferot cl_arena_rewind();
+}
+// clap_arena_end: rewind and switch off; later allocations
+// are plain boraddo again. 0 on success, -1 if already off.
+// Retained chunks stay for the next begin (peak footprint).
+kaj clap_arena_end() -> songkhya {
+  jodi cl_arena_on() == 0 { ferot 0 - 1; }
+  dhoro z: songkhya = cl_arena_rewind();
+  onirapod { CL_ARENA_ON = 0; }
+  ferot 0;
+}
+// clap_arena_used: bytes bump-allocated in the current epoch
+// (0 right after begin/reset/end; also 0 when off).
+kaj clap_arena_used() -> songkhya {
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_ARENA_HEAD; }
+  jotokkhon chunk != 0 {
+    total = total + cl_w(chunk, 2);
+    chunk = cl_w(chunk, 0);
+  }
+  ferot total;
+}
+kaj clap_arena_shuru() -> songkhya { ferot clap_arena_begin(); }
+kaj clap_arena_khali() -> songkhya { ferot clap_arena_reset(); }
+kaj clap_arena_shesh() -> songkhya { ferot clap_arena_end(); }
+kaj clap_arena_byabohrito() -> songkhya { ferot clap_arena_used(); }
+কাজ ক্ল্যাপ_অ্যারেনা_শুরু() -> সংখ্যা { ফেরত clap_arena_begin(); }
+কাজ ক্ল্যাপ_অ্যারেনা_খালি() -> সংখ্যা { ফেরত clap_arena_reset(); }
+কাজ ক্ল্যাপ_অ্যারেনা_শেষ() -> সংখ্যা { ফেরত clap_arena_end(); }
 kaj cl_buf_notun(words: songkhya) -> songkhya {
   // Step 8 B: boraddo guarantees zeroed memory (std/alloc.prr:
   // reused free blocks are zeroed, fresh brk pages are kernel
   // zero), so the old per-word zero loop was double work.
-  ferot boraddo(words * 8);
+  // Step 11: cl_arena_alloc keeps the zeroed contract in both
+  // modes (plain boraddo when the arena is off).
+  ferot cl_arena_alloc(words * 8);
 }
 // Step 10 perf: scratch buffers sized from the actual tree
 // instead of fixed 512/256 words (~52KB of zeroed allocation
@@ -392,7 +529,7 @@ kaj cl_man_visited_scratch(cmd: songkhya) -> songkhya {
 }
 kaj cl_dup(p: songkhya, len: songkhya) -> songkhya {
   // Step 7 C: memcpy, not a byte loop (parse/help hot path).
-  dhoro buf: songkhya = boraddo(len + 1);
+  dhoro buf: songkhya = cl_arena_alloc(len + 1);
   jodi buf == 0 { ferot 0; }
   jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(buf, p, len); } }
   dhoro z2: songkhya = cl_bset(buf, len, 0);
@@ -420,6 +557,25 @@ kaj cl_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
 }
 kaj cl_ptr_eq_lekha(p: songkhya, len: songkhya, s: &lekha) -> bul {
   ferot cl_ptr_eq(p, len, cl_lekha_ptr(s), s.doirgho());
+}
+// Step 11: persistent dup for the few parse-time writes into a
+// pre-existing Command buffer (usage prefix, bin name). These
+// must survive an arena reset, so they bypass the arena; the
+// idempotent check means a steady-state re-parse allocates
+// nothing here (before, every subcommand parse leaked the
+// overwritten dup). A changed value leaks the old dup once --
+// bounded by distinct values, not by parse count.
+kaj cl_set_dup_persistent(buf: songkhya, pidx: songkhya, lidx: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  jodi cl_w(buf, pidx) != 0 {
+    jodi cl_ptr_eq(cl_w(buf, pidx), cl_w(buf, lidx), p, len) { ferot buf; }
+  }
+  dhoro dup: songkhya = boraddo(len + 1);
+  jodi dup == 0 { ferot buf; }
+  jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(dup, p, len); } }
+  dhoro z0: songkhya = cl_bset(dup, len, 0);
+  dhoro z: songkhya = cl_wset(buf, pidx, dup);
+  dhoro z2: songkhya = cl_wset(buf, lidx, len);
+  ferot buf;
 }
 // append ptr/len bytes to a nijlekha
 kaj cl_nij_ptr(s: &nijlekha) -> songkhya {
@@ -903,13 +1059,18 @@ kaj lekhar_prostho_krom(s: &lekha) -> songkhya { ferot clap_str_width_seq(s); }
 kaj clap_char_width(cp: songkhya) -> songkhya { ferot cl_cp_width(cp); }
 kaj lekhar_prostho(s: &lekha) -> songkhya { ferot clap_str_width(s); }
 // growable word-array push: arr stored at buf[pidx], count nidx, cap cidx
-kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
+// persistent=1: grow storage bypasses the arena. Only for
+// parse-time mutation of a pre-existing Command (injected
+// globals), whose array must survive an arena reset.
+kaj cl_arr_push_mode(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya, persistent: songkhya) -> songkhya {
   dhoro bodlano n: songkhya = cl_w(buf, nidx);
   dhoro bodlano cap: songkhya = cl_w(buf, cidx);
   jodi n >= cap {
     dhoro bodlano ncap: songkhya = cap * 2;
     jodi ncap < 8 { ncap = 8; }
-    dhoro np: songkhya = boraddo(ncap * 8);
+    dhoro bodlano np: songkhya = 0;
+    jodi persistent == 1 { np = boraddo(ncap * 8); }
+    nahole { np = cl_arena_alloc(ncap * 8); }
     jodi np == 0 { ferot 0 - 1; }
     // Step 9 perf: bulk copy on grow
     jodi n > 0 { onirapod { dhoro mc: songkhya = memkopi(np, cl_w(buf, pidx), n * 8); } }
@@ -919,6 +1080,12 @@ kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v
   dhoro z4: songkhya = cl_wset(cl_w(buf, pidx), n, v);
   dhoro z5: songkhya = cl_wset(buf, nidx, n + 1);
   ferot n;
+}
+kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
+  ferot cl_arr_push_mode(buf, pidx, nidx, cidx, v, 0);
+}
+kaj cl_arr_push_persistent(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
+  ferot cl_arr_push_mode(buf, pidx, nidx, cidx, v, 1);
 }
 kaj cl_exit(code: songkhya) -> songkhya {
   onirapod { dhoro r: songkhya = systemcall(60, code, 0, 0); }
@@ -1236,9 +1403,12 @@ kaj cl_triple_contains(buf: songkhya, pidx: songkhya, p: songkhya, len: songkhya
 // ---- Step 4: possible-value metadata (help/hide/aliases) ----
 kaj cl_poss_count(jarg: songkhya) -> songkhya { ferot cl_w(jarg, 15) / 2; }
 kaj cl_poss_meta_ensure(jarg: songkhya) -> songkhya {
+  // Step 11: persistent grow -- render/parse paths lazily
+  // ensure this on a pre-existing Arg, so the meta array must
+  // survive an arena reset like injected globals do
   dhoro want: songkhya = cl_poss_count(jarg) * 4;
   jotokkhon cl_w(jarg, 75) < want {
-    dhoro a: songkhya = cl_arr_push(jarg, 74, 75, 76, 0);
+    dhoro a: songkhya = cl_arr_push_persistent(jarg, 74, 75, 76, 0);
   }
   ferot 0;
 }
@@ -3305,7 +3475,10 @@ kaj cl_jaro(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkhya {
   dhoro bodlano jbuf: songkhya = 0;
   onirapod { jbuf = CL_JARO_BUF; }
   jodi jbuf == 0 {
-    jbuf = cl_buf_notun(256);
+    // Step 11: persistent, bypassing the arena -- this scratch
+    // is cached in a global across parses, so an arena reset
+    // must not let the next epoch allocate over it
+    jbuf = boraddo(256 * 8);
     onirapod { CL_JARO_BUF = jbuf; }
   }
   dhoro a_match: songkhya = jbuf;
@@ -3582,6 +3755,12 @@ kaj cl_error_buf(kind: songkhya, msg: &bodlano nijlekha, code: songkhya, to_stde
   dhoro z3: songkhya = cl_wset(buf, 2, nijlekha_doirgho(msg));
   dhoro z4: songkhya = cl_wset(buf, 3, code);
   dhoro z5: songkhya = cl_wset(buf, 4, to_stderr);
+  // Step 11: every caller is done with msg here (audited: all
+  // 28 call sites return/store the error and never touch msg
+  // again), so free the render buffer instead of leaking a
+  // help/error-sized nijlekha per failed parse. The dup above
+  // is the copy the ClapError owns.
+  dhoro fr: songkhya = nijlekha_mukto(msg);
   ferot buf;
 }
 kaj cl_help_tail(cmd: songkhya, msg: &bodlano nijlekha) -> songkhya {
@@ -6157,8 +6336,8 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
   dhoro rs: songkhya = cl_required_spelling(parent, &bodlano out);
   dhoro b: songkhya = cl_jog(&bodlano out, " ");
   dhoro c: songkhya = cl_jog_ptr(&bodlano out, cl_w(sub, 0), cl_w(sub, 1));
-  dhoro z: songkhya = cl_wset(sub, 14, cl_dup(cl_nij_ptr(&out), nijlekha_doirgho(&out)));
-  dhoro z2: songkhya = cl_wset(sub, 15, nijlekha_doirgho(&out));
+  dhoro z: songkhya = cl_set_dup_persistent(sub, 14, 15, cl_nij_ptr(&out), nijlekha_doirgho(&out));
+  dhoro z2: songkhya = 0;
   dhoro fr: songkhya = nijlekha_mukto(&bodlano out);
   // version display name in slots 87/88: parent-sub hyphen chain
   dhoro bodlano vout: nijlekha = nijlekha_notun();
@@ -6170,8 +6349,8 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
   }
   dhoro vb: songkhya = cl_jog(&bodlano vout, "-");
   dhoro vc2: songkhya = cl_jog_ptr(&bodlano vout, cl_w(sub, 0), cl_w(sub, 1));
-  dhoro vz: songkhya = cl_wset(sub, 87, cl_dup(cl_nij_ptr(&vout), nijlekha_doirgho(&vout)));
-  dhoro vz2: songkhya = cl_wset(sub, 88, nijlekha_doirgho(&vout));
+  dhoro vz: songkhya = cl_set_dup_persistent(sub, 87, 88, cl_nij_ptr(&vout), nijlekha_doirgho(&vout));
+  dhoro vz2: songkhya = 0;
   dhoro vfr: songkhya = nijlekha_mukto(&bodlano vout);
   dhoro bodlano pout: nijlekha = nijlekha_notun();
   dhoro ps0: songkhya = nijlekha_shuru(&bodlano pout);
@@ -6184,8 +6363,8 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
   }
   dhoro pb: songkhya = cl_jog(&bodlano pout, " ");
   dhoro pc: songkhya = cl_jog_ptr(&bodlano pout, cl_w(sub, 0), cl_w(sub, 1));
-  dhoro pz: songkhya = cl_wset(sub, 89, cl_dup(cl_nij_ptr(&pout), nijlekha_doirgho(&pout)));
-  dhoro pz2: songkhya = cl_wset(sub, 90, nijlekha_doirgho(&pout));
+  dhoro pz: songkhya = cl_set_dup_persistent(sub, 89, 90, cl_nij_ptr(&pout), nijlekha_doirgho(&pout));
+  dhoro pz2: songkhya = 0;
   dhoro pfr: songkhya = nijlekha_mukto(&bodlano pout);
   ferot 0;
 }
@@ -6519,7 +6698,7 @@ kaj cl_inject_globals(parent: songkhya, sub: songkhya) -> songkhya {
       jodi cl_find_arg_id(sub, cl_w(jarg, 0), cl_w(jarg, 1)) == 0 {
         // bypass registration: the global arg keeps its parent
         // owner/display order (Step 6 C)
-        dhoro z: songkhya = cl_arr_push(sub, 8, 9, 10, jarg);
+        dhoro z: songkhya = cl_arr_push_persistent(sub, 8, 9, 10, jarg);
       }
     }
     i = i + 1;
@@ -6704,7 +6883,7 @@ kaj cl_debug_assert(cmd: songkhya) -> songkhya {
         jodi sc == cl_w(b, 4) { clash = 1; }
         jodi cl_arg_has_short_alias(b, sc, 0) { clash = 1; }
         jodi clash == 1 {
-          dhoro one: songkhya = boraddo(4);
+          dhoro one: songkhya = cl_arena_alloc(4);
           dhoro b0: songkhya = cl_bset(one, 0, 45);
           dhoro b1: songkhya = cl_bset(one, 1, sc);
           dhoro b2: songkhya = cl_bset(one, 2, 0);
@@ -6714,7 +6893,7 @@ kaj cl_debug_assert(cmd: songkhya) -> songkhya {
       }
       jodi cl_w(a, 4) != 0 {
         jodi cl_w(a, 4) == cl_w(b, 4) {
-          dhoro one: songkhya = boraddo(4);
+          dhoro one: songkhya = cl_arena_alloc(4);
           dhoro b0: songkhya = cl_bset(one, 0, 45);
           dhoro b1: songkhya = cl_bset(one, 1, cl_w(a, 4));
           dhoro b2: songkhya = cl_bset(one, 2, 0);
@@ -7155,7 +7334,7 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya) -> folafol<ArgMatch
                       }
                     }
                   }
-                  dhoro one: songkhya = boraddo(4);
+                  dhoro one: songkhya = cl_arena_alloc(4);
                   dhoro b0: songkhya = cl_bset(one, 0, 45);
                   dhoro b1: songkhya = cl_bset(one, 1, c);
                   dhoro b2: songkhya = cl_bset(one, 2, 0);
@@ -7671,12 +7850,12 @@ kaj cl_entry_parse_inner(cmd: songkhya, toks: songkhya) -> folafol<ArgMatches, C
                 jodi cl_token_n(toks) > 2 {
                   dhoro ep: songkhya = cl_token_p(toks, 2);
                   dhoro el: songkhya = cl_token_l(toks, 2);
-                  dhoro zb0: songkhya = cl_wset(target, 16, cl_dup(cl_w(target, 0), cl_w(target, 1)));
-                  dhoro zb1: songkhya = cl_wset(target, 17, cl_w(target, 1));
+                  dhoro zb0: songkhya = cl_set_dup_persistent(target, 16, 17, cl_w(target, 0), cl_w(target, 1));
+                  dhoro zb1: songkhya = 0;
                   ferot bhul(ClapError { st: cl_invalid_sub_error(target, ep, el) });
                 }
-                dhoro zb2: songkhya = cl_wset(target, 16, cl_dup(cl_w(target, 0), cl_w(target, 1)));
-                dhoro zb3: songkhya = cl_wset(target, 17, cl_w(target, 1));
+                dhoro zb2: songkhya = cl_set_dup_persistent(target, 16, 17, cl_w(target, 0), cl_w(target, 1));
+                dhoro zb3: songkhya = 0;
                 ferot bhul(ClapError { st: cl_help_error(target) });
               }
               ferot bhul(ClapError { st: cl_invalid_sub_error(cmd, tp, tl) });
@@ -7688,8 +7867,8 @@ kaj cl_entry_parse_inner(cmd: songkhya, toks: songkhya) -> folafol<ArgMatches, C
       }
       jodi sub > 0 {
         // busybox-style: argv[0] basename selects the applet
-        dhoro zb: songkhya = cl_wset(sub, 16, cl_dup(p + base, len - base));
-        dhoro zb2: songkhya = cl_wset(sub, 17, len - base);
+        dhoro zb: songkhya = cl_set_dup_persistent(sub, 16, 17, p + base, len - base);
+        dhoro zb2: songkhya = 0;
         dhoro zi: songkhya = cl_inject_globals(cmd, sub);
         dhoro r: folafol<ArgMatches, ClapError> = cl_parse(sub, toks, 1);
         milao r {
@@ -7734,15 +7913,24 @@ kaj cl_entry_parse_inner(cmd: songkhya, toks: songkhya) -> folafol<ArgMatches, C
 
 // ---- entry points ----
 kaj cl_tokens_from_vec(argv: &vektor<nijlekha>) -> songkhya {
+  // Step 11: token bytes are cl_dup copies (arena-owned in an
+  // epoch), not borrows into a leaked nijlekha per token; the
+  // scratch nijlekha is reused and freed. Token lifetime is
+  // unchanged: entries/errors dup what they keep, and the
+  // remaining-tokens global is cleared by arena reset.
   dhoro toks: songkhya = cl_tokens_notun();
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano s: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano s);
-  jotokkhon cl_vec_str_copy(argv, i, &bodlano s) {
-    dhoro z: songkhya = cl_token_push(toks, cl_nij_ptr(&s), nijlekha_doirgho(&s));
-    dhoro r: songkhya = nijlekha_shuru(&bodlano s);
-    i = i + 1;
+  dhoro bodlano more: songkhya = 1;
+  jotokkhon more == 1 {
+    dhoro kh: songkhya = nijlekha_khali(&bodlano s);
+    jodi cl_vec_str_copy(argv, i, &bodlano s) {
+      dhoro z: songkhya = cl_token_push(toks, cl_dup(cl_nij_ptr(&s), nijlekha_doirgho(&s)), nijlekha_doirgho(&s));
+      i = i + 1;
+    } nahole { more = 0; }
   }
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano s);
   ferot toks;
 }
 kaj cl_tokens_from_argv() -> songkhya {
@@ -7752,9 +7940,9 @@ kaj cl_tokens_from_argv() -> songkhya {
   dhoro s0: songkhya = nijlekha_shuru(&bodlano s);
   jotokkhon i < juktisomuho_gona() {
     jodi jukti_nokol(i, &bodlano s) {
-      dhoro z: songkhya = cl_token_push(toks, cl_nij_ptr(&s), nijlekha_doirgho(&s));
+      dhoro z: songkhya = cl_token_push(toks, cl_dup(cl_nij_ptr(&s), nijlekha_doirgho(&s)), nijlekha_doirgho(&s));
     }
-    dhoro r: songkhya = nijlekha_shuru(&bodlano s);
+    dhoro r: songkhya = nijlekha_mukto(&bodlano s);
     i = i + 1;
   }
   ferot toks;
@@ -13661,7 +13849,7 @@ kaj cl_dyn_completer_default(out: &bodlano nijlekha) -> songkhya {
   jodi comps > 1 { absolutise = 1; }
   jodi len > 0 { jodi cl_b(p, 0) == 47 { absolutise = 0; } }
   jodi absolutise == 1 {
-    dhoro buf: songkhya = boraddo(4096);
+    dhoro buf: songkhya = cl_arena_alloc(4096);
     dhoro bodlano r: songkhya = 0;
     onirapod { r = systemcall(79, buf, 4096, 0); }
     jodi r > 0 {

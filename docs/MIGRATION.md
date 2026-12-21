@@ -1,6 +1,6 @@
-# Migrating from Rust clap 4 to pirbaba-clap (Step 10)
+# Migrating from Rust clap 4 to pirbaba-clap (Step 11)
 
-pirbaba-clap 0.10.0 is a behaviour/API-shape clone of clap
+pirbaba-clap 0.11.0 is a behaviour/API-shape clone of clap
 4.6.10 in Pirbaba. Most builder code transliterates
 mechanically; the differences below are the ones that will
 actually bite. Parity status per row (DONE/PARTIAL/MISSING,

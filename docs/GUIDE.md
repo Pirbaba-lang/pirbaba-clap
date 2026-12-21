@@ -1,6 +1,6 @@
-# pirbaba-clap guide (Step 10)
+# pirbaba-clap guide (Step 11)
 
-A task-oriented tour of pirbaba-clap 0.10.0 (clap 4.6 clone in
+A task-oriented tour of pirbaba-clap 0.11.0 (clap 4.6 clone in
 Pirbaba). Reference: [API.md](API.md). Coming from Rust clap:
 [MIGRATION.md](MIGRATION.md). Honest parity matrix:
 [PARITY.md](PARITY.md). Examples in `examples/` are built and
@@ -427,9 +427,18 @@ introspected `Arg` mutates the registered one. There is no
 convention, everything else in API.md is public surface.
 
 Re-parsing in a long-running process leaks memory per
-parse (measured Step 10 on Pirbaba 0.12.0: ~24 KB/parse
-reusing one `Command`, ~30 KB/iteration rebuilding it;
-50,000 parses ≈ 1.16 GB peak RSS). Parse-once CLIs are
-unaffected; daemons/REPLs should fork/restart per batch
-or budget for linear growth — no free/reset API exists
-yet. Numbers and method: README "Limits (honest)".
+parse by default (measured Step 10 on Pirbaba 0.12.0:
+~24 KB/parse reusing one `Command`, ~30 KB/iteration
+rebuilding it; 50,000 parses ≈ 1.16 GB peak RSS).
+Parse-once CLIs are unaffected. Daemons/REPLs should use
+the Step 11 arena: build the `Command`, call
+`clap_arena_begin()` once, `clap_arena_reset()` after each
+parse (copy out kept values first), `clap_arena_end()`
+when done. Epoch handles (`ArgMatches`/`ClapError`, a
+`Command` built inside the epoch) are invalid after reset;
+the pre-built `Command` survives. Caller-owned `nijlekha`
+out-params are outside the arena. Measured flat at
+50,000 parses with reset (~11.5 MB peak RSS, root /
+subcommand / error / help / rebuild loops) vs linear
+growth without. Numbers and method: README "Limits
+(honest)"; API: docs/API.md "Arena reset for re-parsers".

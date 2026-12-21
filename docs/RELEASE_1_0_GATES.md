@@ -1,7 +1,8 @@
 # Release 1.0 gates — pirbaba-clap
 
-Status: Step 9 audit, Step 10 burn-down (2026-12-21),
-package 0.10.0 is the API-freeze candidate.
+Status: Step 9 audit, Step 10 burn-down, Step 11
+evidence pack (2026-12-21), package 0.11.0 is the
+API-freeze candidate.
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
@@ -143,21 +144,40 @@ language features; new forms only ever additive):
   family; dynamic completion 100% on its harness).
   Step 10: **3000/3000 exact** on same, expansion and
   fresh seed sets (harder Step 9 trees), dynamic 52/52.
-  The measured bar is met; the box stays open until
-  the user sets/accepts the bar. Measured trees/seeds
-  only — not universal parity.
+  *(Step 11 widened evidence: 7 new trees — styled
+  colour, env/default webs, infer/alias, external+
+  global, multicall, custom validators, ArgGroup webs
+  — **3757/4200 exact (89.5%)**, expansion 1883/2100,
+  byte-exact stdout/stderr/exit + matches dump. A
+  >=98% bar on the widened set is **not met**; top
+  families: external-subcommand matches ids (~168),
+  required-group subcommand usage `[OPTIONS]` (~70),
+  multicall argv0 `.exe`/empty (83), `help` absent
+  from suggestion pool (~40), styled possible-value
+  names (30), group-conflict subject/list,
+  allow-hyphen capture, f64 `nan`/`infinity` literals,
+  dump ordering/index. Fix worker stopped by an
+  execution-risk flag before any edit; fixes await the
+  user's plain-words go-ahead. The user sets/accepts
+  the bar against both measurements.)*
+  Measured trees/seeds only — not universal parity.
 - [ ] Perf at a user-set bar or explicitly accepted
   (Step 10 merged-tree bench: parse 2.85x, parse-reuse
   2.89x, help 1.87x, bash-gen 2.25x, error 1.41x vs
   real clap; demo binary 737,280 B vs Rust 1,270,816 B).
-  Allocation-and-leak
-  per parse fixed or documented for long-running
-  re-parsers.
-  *(Step 10 D: leak half documented with measurements,
-  not fixed — ~24 KB/parse reusing one Command,
-  ~30 KB/iteration rebuilding it, linear/unbounded;
-  README "Limits (honest)" + GUIDE §11. The perf bar
-  itself is still the user's to set/accept.)*
+  *(Step 11, rebuild-per-iteration method — includes
+  tree construction, NOT comparable to Step 10 reuse
+  numbers: medium tree parse 5.37x / help 2.96x /
+  error 3.73x / bash 3.37x; large tree 9.24x / 4.73x /
+  5.84x / 2.41x; harness binary 782,336 B vs Rust
+  1,400,408 B. Pin one method before the ruling.
+  Suggested bar: <=3x medium, <=5x large under the
+  pinned method, or explicit acceptance with numbers.
+  Not met under the rebuild method.)*
+  Allocation-and-leak per parse: **fixed Step 11**
+  (opt-in arena epoch, flat peak RSS measured to 50k
+  re-parses with reset per iteration; default behaviour
+  unchanged). Perf bar itself still the user's.
 - [x] Trap decisions landed in 0.9.0 (command!()
   placeholder documented, from_name fallback removed,
   leaked helpers aliased under `cl_`, legacy aliases

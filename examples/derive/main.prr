@@ -14,6 +14,19 @@ byabohar generated;
 // same greet_args_<field> getters work flat or chunked.
 kaj mul() -> songkhya {
   dhoro bodlano args: GreetArgs = greet_parse();
+  // Step 11: nested dispatch (greet add remote <url>).
+  jodi greet_args_add_remote_present(&args) {
+    dhoro bodlano url: nijlekha = nijlekha_notun();
+    dhoro us: songkhya = nijlekha_shuru(&bodlano url);
+    dhoro got_url: bul = greet_args_add_remote_url(&args, &bodlano url);
+    dhoro a: songkhya = chhapao("add remote ");
+    dhoro b: songkhya = nijlekha_chhapao(&url);
+    jodi greet_args_add_remote_force(&args) {
+      dhoro f: songkhya = chhapao(" (forced)");
+    }
+    dhoro d: songkhya = chhapao_line("");
+    ferot 0;
+  }
   jodi greet_args_add_present(&args) {
     dhoro bodlano file: nijlekha = nijlekha_notun();
     dhoro fs: songkhya = nijlekha_shuru(&bodlano file);

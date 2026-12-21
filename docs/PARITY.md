@@ -10,7 +10,7 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.10.0 (requires Pirbaba >= 0.12), signed in the
+Package 0.11.0 (requires Pirbaba >= 0.12), signed in the
 hosted registry (see Step 10 movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
@@ -445,15 +445,78 @@ reusing one Command, linear), fresh-directory consume
 proven except hosted HTTPS (PC check owed). Verdict
 still NOT_READY (RELEASE_1_0_GATES.md).
 
-## Proposed Step 11 gates (user chooses)
+## Step 11 movement (2026-12-21, package 0.11.0)
 
-1. **Pirbaba 0.13 re-pin** when it lands: verify
-   CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41/CL42 by
-   repro, implement unblocks, prebuilt retry.
-2. **1.0 ruling**: Pirbaba-shaped freeze vs
+Pirbaba 0.13 had not landed at ship time (latest
+0.12.0, checked start/mid/before push); Step 11 shipped
+on 0.12.0 plainly. Native derive (CL20), literal
+`arg!` (CL28), zero-arg `command!()` (CL35), prebuilt
+`.prlib` (CL40) remain compiler-blocked.
+
+**A leak fix**: opt-in arena epoch
+(`clap_arena_begin/reset/end/used`, Banglish
+`clap_arena_shuru/khali/shesh/byabohrito`, Bangla
+`ক্ল্যাপ_অ্যারেনা_শুরু/খালি/শেষ`; free functions only,
+no methods). Default off = unchanged behaviour.
+Measured flat peak RSS to 50k re-parses with reset per
+iteration (reuse ~11.5 MB flat vs 179 MB without on
+that tree; rebuild-inside-epoch, subcommand, error and
+help loops likewise flat). Use-after-reset is a
+documented contract violation. In-binary 313 -> 391.
+
+**B derive nested subcommands**: `parent = "<name>"`
+on `[[subcommand]]`, forward refs, depth max 16,
+path-flattened fields/accessors per level, validation
+(unknown/ambiguous/cyclic parent, duplicate same-level
+names). Schemas without `parent` generate
+byte-identical output to Step 10. No schema break;
+diagnostic-only changes named in CHANGELOG.
+
+**C fuzz/perf bars evidence**: 7 new trees (styled
+colour, env/default webs, infer/alias, external+global,
+multicall, custom validators, ArgGroup webs), seeded,
+byte-exact stdout/stderr/exit + matches dump:
+**3757/4200 exact (89.5%)**, expansion 1883/2100.
+Step 10's 3000/3000 does not generalise to these
+shapes. Residue families itemised in
+RELEASE_1_0_GATES.md (external-subcommand matches ids
+~168, required-group subcommand usage ~70, multicall
+argv0 .exe/empty 83, `help` absent from suggestion
+pool ~40, styled possible-value names 30, group
+conflict subject, allow-hyphen capture, f64 nan/
+infinity literals, dump ordering). The fix worker was
+stopped by an execution-risk flag before any edit;
+fixes await the user's plain-words go-ahead — not
+routed around. Perf (rebuild-per-iteration method,
+not comparable to Step 10 reuse numbers): medium tree
+parse 5.37x / help 2.96x / error 3.73x / bash 3.37x,
+large 9.24x / 4.73x / 5.84x / 2.41x vs real clap;
+binary 782,336 B vs Rust 1,400,408 B (harness program).
+
+**D consumer hardening**: separate-Command concurrent
+parse/render usually works, unsupported; locale bleeds
+across threads (~10-20% wrong-locale at 9 threads);
+shared Command not type-prevented. 1000 args + 300
+subcommands works (parse-all quadratic ~0.5 s/parse;
+help/completions linear-ish); deep nesting to 5000 on
+main thread OK, in a thread parse recursion segfaults/
+hangs at depth ~550 (CL44, 256 KiB thread stack, no
+guard page). Pathological argv bounded. Robustness
+358 -> 369.
+
+**E release**: 0.11.0 signed registry publish + live
+verify + consumer smoke, zero Python, API-docs green.
+
+## Proposed Step 12 gates (user chooses)
+
+1. **Fuzz divergence fixes** (Step 11 families above)
+   — needs the user's plain-words go-ahead naming that
+   work after the execution-risk flag.
+2. **Pirbaba 0.13 re-pin** when it lands: verify
+   CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41/CL42/CL43/
+   CL44 by repro, implement unblocks, prebuilt retry.
+3. **1.0 ruling**: Pirbaba-shaped freeze vs
    upstream-complete (RELEASE_1_0_GATES.md fork),
    fuzz/perf bars, prebuilt required or not.
-3. **Leak fix**: free/reset API for long-running
-   re-parsers (measured ~24 KB/parse, documented).
-4. **Close-out**: freeze at 0.10.0 until 0.13 / 1.0
+4. **Close-out**: freeze at 0.11.0 until 0.13 / 1.0
    ruling.

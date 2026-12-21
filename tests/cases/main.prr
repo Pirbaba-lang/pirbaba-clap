@@ -2545,6 +2545,232 @@ kaj mul() -> songkhya {
       }
     }
   }
+  {
+    // Step 11: arena reset for long-running re-parsers.
+    // Command built before begin survives resets; matches /
+    // errors from an epoch are not read after reset (contract).
+    dhoro e0: songkhya = clap_arena_end();
+    dhoro z0: songkhya = check(clap_arena_reset() == 0 - 1, "arena reset while off is -1", &bodlano pass, &bodlano total);
+    dhoro z0b: songkhya = check(clap_arena_end() == 0 - 1, "arena end while off is -1", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd: Command = build_cmd();
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "tool");
+    dhoro p1: songkhya = push(&bodlano argv, "--name");
+    dhoro p2: songkhya = push(&bodlano argv, "World");
+    dhoro p3: songkhya = push(&bodlano argv, "-t");
+    dhoro p4: songkhya = push(&bodlano argv, "alpha");
+    dhoro z1: songkhya = check(clap_arena_begin() == 1, "arena begin", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(clap_arena_begin() == 0, "arena nested begin is no-op", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(clap_arena_used() == 0, "arena fresh used 0", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(clap_arena_reset() == 0, "arena reset of fresh arena", &bodlano pass, &bodlano total);
+    dhoro z5: songkhya = check(clap_arena_reset() == 0, "arena double reset", &bodlano pass, &bodlano total);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < 5 {
+      dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+      milao r {
+        thik(m) => {
+          dhoro bodlano val: nijlekha = nijlekha_notun();
+          dhoro v0: songkhya = nijlekha_shuru(&bodlano val);
+          dhoro got: bul = m.get_one("name", &bodlano val);
+          dhoro zz: songkhya = check(lekha_mil(&val, "World"), "arena re-parse value", &bodlano pass, &bodlano total);
+          dhoro zz2: songkhya = check(m.get_many_count("tag") == 1, "arena re-parse append", &bodlano pass, &bodlano total);
+          dhoro fr: songkhya = nijlekha_mukto(&bodlano val);
+        }
+        bhul(e) => { dhoro zz: songkhya = check(mittha, "arena re-parse should succeed", &bodlano pass, &bodlano total); }
+      }
+      dhoro zu: songkhya = check(clap_arena_used() > 0, "arena used grows in epoch", &bodlano pass, &bodlano total);
+      dhoro zr: songkhya = check(clap_arena_reset() == 0, "arena reset each iteration", &bodlano pass, &bodlano total);
+      dhoro zu2: songkhya = check(clap_arena_used() == 0, "arena used 0 after reset", &bodlano pass, &bodlano total);
+      i = i + 1;
+    }
+    // subcommand parse + reset + re-parse (usage prefix and
+    // injected globals are persistent across the reset)
+    dhoro bodlano sargv: vektor<nijlekha> = argv_notun();
+    dhoro s0: songkhya = push(&bodlano sargv, "tool");
+    dhoro s1: songkhya = push(&bodlano sargv, "--name");
+    dhoro s2: songkhya = push(&bodlano sargv, "World");
+    dhoro s3: songkhya = push(&bodlano sargv, "add");
+    dhoro s4: songkhya = push(&bodlano sargv, "file.txt");
+    i = 0;
+    jotokkhon i < 3 {
+      dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&sargv);
+      milao r {
+        thik(m) => {
+          dhoro bodlano sn: nijlekha = nijlekha_notun();
+          dhoro sn0: songkhya = nijlekha_shuru(&bodlano sn);
+          dhoro has: bul = m.subcommand_name(&bodlano sn);
+          dhoro zz: songkhya = check(lekha_mil(&sn, "add"), "arena subcommand re-parse", &bodlano pass, &bodlano total);
+          dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+          dhoro bodlano fv: nijlekha = nijlekha_notun();
+          dhoro fv0: songkhya = nijlekha_shuru(&bodlano fv);
+          dhoro fgot: bul = sm.get_one("file", &bodlano fv);
+          dhoro zz2: songkhya = check(lekha_mil(&fv, "file.txt"), "arena subcommand file value", &bodlano pass, &bodlano total);
+          dhoro fr: songkhya = nijlekha_mukto(&bodlano sn);
+          dhoro fr2: songkhya = nijlekha_mukto(&bodlano fv);
+        }
+        bhul(e) => { dhoro zz: songkhya = check(mittha, "arena subcommand should succeed", &bodlano pass, &bodlano total); }
+      }
+      dhoro zr: songkhya = clap_arena_reset();
+      i = i + 1;
+    }
+    // help render after reset still works on the same Command
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro zh: songkhya = check(contains(&help, "Usage: tool"), "arena help after reset", &bodlano pass, &bodlano total);
+    dhoro hfr: songkhya = nijlekha_mukto(&bodlano help);
+    dhoro zhr: songkhya = clap_arena_reset();
+    // error + help epochs, then a good parse again
+    dhoro bodlano eargv: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano eargv, "tool");
+    dhoro q1: songkhya = push(&bodlano eargv, "--naem");
+    dhoro q2: songkhya = push(&bodlano eargv, "World");
+    dhoro re: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&eargv);
+    milao re {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "arena unknown arg should error", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro zz: songkhya = check(e.kind() == CLAP_ERR_UNKNOWN_ARGUMENT, "arena unknown arg kind", &bodlano pass, &bodlano total); }
+    }
+    dhoro zer: songkhya = clap_arena_reset();
+    dhoro bodlano hargv: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano hargv, "tool");
+    dhoro w1: songkhya = push(&bodlano hargv, "--help");
+    dhoro rh: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&hargv);
+    milao rh {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "arena help should be error kind", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro zz: songkhya = check(e.kind() == CLAP_ERR_DISPLAY_HELP, "arena help kind", &bodlano pass, &bodlano total); }
+    }
+    dhoro zhr2: songkhya = clap_arena_reset();
+    dhoro rg: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao rg {
+      thik(m) => { dhoro zz: songkhya = check(m.get_many_count("tag") == 1, "arena good parse after errors", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "arena good parse after errors should succeed", &bodlano pass, &bodlano total); }
+    }
+    dhoro zgr: songkhya = clap_arena_reset();
+    dhoro ze: songkhya = check(clap_arena_end() == 0, "arena end", &bodlano pass, &bodlano total);
+    dhoro ze2: songkhya = check(clap_arena_end() == 0 - 1, "arena double end is -1", &bodlano pass, &bodlano total);
+    // parse after end (default mode) still works
+    dhoro rd: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao rd {
+      thik(m) => { dhoro zz: songkhya = check(m.get_many_count("tag") == 1, "parse after arena end", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "parse after arena end should succeed", &bodlano pass, &bodlano total); }
+    }
+  }
+  {
+    // Step 11: global-arg injection inside an epoch must not
+    // dangle after reset (persistent grow), Banglish + Bangla
+    // alias round trips, rebuild-inside-epoch, >64KiB epoch.
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0");
+    dhoro bodlano gv: Arg = cmd.arg_new("verbose").long("verbose").action_set_true().global(sotto);
+    dhoro bodlano sub: Command = cmd.subcommand_new("add");
+    dhoro bodlano sf: Arg = sub.arg_new("file").required(sotto);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "tool");
+    dhoro p1: songkhya = push(&bodlano argv, "add");
+    dhoro p2: songkhya = push(&bodlano argv, "file.txt");
+    dhoro p3: songkhya = push(&bodlano argv, "--verbose");
+    dhoro zb: songkhya = check(clap_arena_shuru() == 1, "arena banglish shuru", &bodlano pass, &bodlano total);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < 3 {
+      dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+      milao r {
+        thik(m) => {
+          dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+          dhoro zz: songkhya = check(sm.get_flag("verbose"), "arena global injected survives reset", &bodlano pass, &bodlano total);
+        }
+        bhul(e) => { dhoro zz: songkhya = check(mittha, "arena global parse should succeed", &bodlano pass, &bodlano total); }
+      }
+      dhoro zu: songkhya = check(clap_arena_byabohrito() > 0, "arena banglish byabohrito", &bodlano pass, &bodlano total);
+      dhoro zr: songkhya = check(clap_arena_khali() == 0, "arena banglish khali", &bodlano pass, &bodlano total);
+      i = i + 1;
+    }
+    dhoro ze: songkhya = check(clap_arena_shesh() == 0, "arena banglish shesh", &bodlano pass, &bodlano total);
+    dhoro zb2: songkhya = check(ক্ল্যাপ_অ্যারেনা_শুরু() == 1, "arena bangla shuru", &bodlano pass, &bodlano total);
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r2 {
+      thik(m) => { dhoro zz: songkhya = check(m.has_subcommand(), "arena bangla parse", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "arena bangla parse should succeed", &bodlano pass, &bodlano total); }
+    }
+    dhoro zr2: songkhya = check(ক্ল্যাপ_অ্যারেনা_খালি() == 0, "arena bangla khali", &bodlano pass, &bodlano total);
+    dhoro ze2: songkhya = check(ক্ল্যাপ_অ্যারেনা_শেষ() == 0, "arena bangla shesh", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 11: rebuilding the Command inside the epoch, and an
+    // epoch larger than one 64KiB chunk (chunk growth + reuse)
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "tool");
+    dhoro p1: songkhya = push(&bodlano argv, "--name");
+    dhoro p2: songkhya = push(&bodlano argv, "World");
+    dhoro zb: songkhya = clap_arena_begin();
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < 3 {
+      dhoro bodlano cmd: Command = build_cmd();
+      dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+      milao r {
+        thik(m) => {
+          dhoro bodlano val: nijlekha = nijlekha_notun();
+          dhoro v0: songkhya = nijlekha_shuru(&bodlano val);
+          dhoro got: bul = m.get_one("name", &bodlano val);
+          dhoro zz: songkhya = check(lekha_mil(&val, "World"), "arena rebuild-in-epoch value", &bodlano pass, &bodlano total);
+          dhoro fr: songkhya = nijlekha_mukto(&bodlano val);
+        }
+        bhul(e) => { dhoro zz: songkhya = check(mittha, "arena rebuild-in-epoch should succeed", &bodlano pass, &bodlano total); }
+      }
+      dhoro zr: songkhya = clap_arena_reset();
+      i = i + 1;
+    }
+    dhoro zend: songkhya = clap_arena_end();
+    dhoro bodlano big: Command = build_cmd();
+    dhoro bodlano bargv: vektor<nijlekha> = argv_notun();
+    dhoro b0: songkhya = push(&bodlano bargv, "tool");
+    dhoro b1: songkhya = push(&bodlano bargv, "--name");
+    dhoro b2: songkhya = push(&bodlano bargv, "World");
+    i = 0;
+    jotokkhon i < 1500 {
+      dhoro bt: songkhya = push(&bodlano bargv, "-t");
+      dhoro bv: songkhya = push(&bodlano bargv, "v");
+      i = i + 1;
+    }
+    dhoro zbegin2: songkhya = clap_arena_begin();
+    i = 0;
+    jotokkhon i < 2 {
+      dhoro r: folafol<ArgMatches, ClapError> = big.try_get_matches_from(&bargv);
+      milao r {
+        thik(m) => { dhoro zz: songkhya = check(m.get_many_count("tag") == 1500, "arena large epoch append count", &bodlano pass, &bodlano total); }
+        bhul(e) => { dhoro zz: songkhya = check(mittha, "arena large epoch should succeed", &bodlano pass, &bodlano total); }
+      }
+      dhoro zu: songkhya = check(clap_arena_used() > 65536, "arena large epoch exceeds one chunk", &bodlano pass, &bodlano total);
+      dhoro zr: songkhya = clap_arena_reset();
+      dhoro zu2: songkhya = check(clap_arena_used() == 0, "arena large epoch rewound", &bodlano pass, &bodlano total);
+      i = i + 1;
+    }
+    dhoro ze: songkhya = clap_arena_end();
+  }
+  {
+    // Step 11: first help/completion render inside an epoch
+    // (lazy possible-value meta + injected globals) must not
+    // dangle after reset
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0");
+    dhoro bodlano mode: Arg = cmd.arg_new("mode").long("mode")
+      .possible_value("fast").possible_value("slow").default_value("fast");
+    dhoro zb: songkhya = clap_arena_begin();
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < 3 {
+      dhoro bodlano help: nijlekha = nijlekha_notun();
+      dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+      dhoro hn: songkhya = cmd.render_help(&bodlano help);
+      dhoro zz: songkhya = check(contains(&help, "fast"), "arena possible-values help survives reset", &bodlano pass, &bodlano total);
+      dhoro zz2: songkhya = check(contains(&help, "slow"), "arena possible-values help slow", &bodlano pass, &bodlano total);
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano help);
+      dhoro bodlano bash: nijlekha = nijlekha_notun();
+      dhoro bs: songkhya = nijlekha_shuru(&bodlano bash);
+      dhoro bn: songkhya = clap_generate(CLAP_SHELL_BASH, &cmd, "tool", &bodlano bash);
+      dhoro zz3: songkhya = check(contains(&bash, "fast"), "arena generate survives reset", &bodlano pass, &bodlano total);
+      dhoro fr2: songkhya = nijlekha_mukto(&bodlano bash);
+      dhoro zr: songkhya = clap_arena_reset();
+      i = i + 1;
+    }
+    dhoro ze: songkhya = clap_arena_end();
+  }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);
   dhoro c: songkhya = chhapao("/");

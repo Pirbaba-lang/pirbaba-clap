@@ -74,6 +74,15 @@ kaj build_greet_command() -> Command {
   dhoro bodlano s0a0: Arg = sub0.arg_new("file");
   s0a0 = s0a0.help("File to add");
   s0a0 = s0a0.required(sotto);
+  dhoro bodlano sub1: Command = sub0.subcommand_new("remote");
+  sub1 = sub1.about("Add a remote");
+  dhoro bodlano s1a0: Arg = sub1.arg_new("url");
+  s1a0 = s1a0.help("Remote URL");
+  s1a0 = s1a0.required(sotto);
+  dhoro bodlano s1a1: Arg = sub1.arg_new("force");
+  s1a1 = s1a1.action_set_true();
+  s1a1 = s1a1.long("force");
+  s1a1 = s1a1.help("Force the remote add");
   ferot cmd;
 }
 
@@ -131,6 +140,22 @@ kaj greet_add_file_string(m: &ArgMatches, out: &bodlano String) -> bul {
   ferot m.get_one_string("file", out);
 }
 
+kaj greet_add_remote_url(m: &ArgMatches, out: &bodlano nijlekha) -> bul {
+  ferot m.get_one("url", out);
+}
+kaj greet_add_remote_url_string(m: &ArgMatches, out: &bodlano String) -> bul {
+  ferot m.get_one_string("url", out);
+}
+
+kaj greet_add_remote_force(m: &ArgMatches) -> bul {
+  ferot m.get_flag("force");
+}
+kaj greet_add_remote_force_present(m: &ArgMatches) -> bul {
+  dhoro src: songkhya = m.value_source("force");
+  jodi src == CLAP_SOURCE_COMMAND_LINE { ferot sotto; }
+  ferot src == CLAP_SOURCE_ENV;
+}
+
 // Typed struct form (derive equivalent), chunked: flattened
 // fields (root args, then <sub>_present + <sub>_<field>) exceed
 // Pirbaba's 8-field struct cap, so they are cut into sibling
@@ -150,7 +175,12 @@ kathamo GreetArgsChunk0 {
 kathamo GreetArgsChunk1 {
   out_file: nijlekha,
   add_present: bul,
+  add_subcommand: nijlekha,
   add_file: nijlekha,
+  add_remote_present: bul,
+  add_remote_url: nijlekha,
+  add_remote_force: bul,
+  add_remote_force_present: bul,
 }
 kathamo GreetArgs {
   chunk0: GreetArgsChunk0,
@@ -182,12 +212,21 @@ kaj greet_chunk1_new() -> GreetArgsChunk1 {
   dhoro bodlano f_out_file: nijlekha = nijlekha_notun();
   dhoro f_out_file_s: songkhya = nijlekha_shuru(&bodlano f_out_file);
   dhoro f_out_file_d: bul = lekha_jog(&bodlano f_out_file, "greet.txt");
+  dhoro bodlano f_add_subcommand: nijlekha = nijlekha_notun();
+  dhoro f_add_subcommand_s: songkhya = nijlekha_shuru(&bodlano f_add_subcommand);
   dhoro bodlano f_add_file: nijlekha = nijlekha_notun();
   dhoro f_add_file_s: songkhya = nijlekha_shuru(&bodlano f_add_file);
+  dhoro bodlano f_add_remote_url: nijlekha = nijlekha_notun();
+  dhoro f_add_remote_url_s: songkhya = nijlekha_shuru(&bodlano f_add_remote_url);
   ferot GreetArgsChunk1 {
     out_file: f_out_file,
     add_present: mittha,
+    add_subcommand: f_add_subcommand,
     add_file: f_add_file,
+    add_remote_present: mittha,
+    add_remote_url: f_add_remote_url,
+    add_remote_force: mittha,
+    add_remote_force_present: mittha,
   };
 }
 
@@ -226,7 +265,18 @@ kaj greet_chunk1_fill_root(m: &ArgMatches, out: &bodlano GreetArgsChunk1) -> bul
 
 kaj greet_chunk1_fill_sub_add(m: &ArgMatches, out: &bodlano GreetArgsChunk1) -> bul {
   out.add_present = sotto;
+  dhoro has_add: bul = m.subcommand_name(&bodlano out.add_subcommand);
   dhoro got_add_file: bul = m.get_one("file", &bodlano out.add_file);
+  ferot sotto;
+}
+
+kaj greet_chunk1_fill_sub_add_remote(m: &ArgMatches, out: &bodlano GreetArgsChunk1) -> bul {
+  out.add_remote_present = sotto;
+  dhoro got_add_remote_url: bul = m.get_one("url", &bodlano out.add_remote_url);
+  out.add_remote_force = m.get_flag("force");
+  dhoro src_add_remote_force: songkhya = m.value_source("force");
+  out.add_remote_force_present = src_add_remote_force == CLAP_SOURCE_COMMAND_LINE;
+  jodi src_add_remote_force == CLAP_SOURCE_ENV { out.add_remote_force_present = sotto; }
   ferot sotto;
 }
 
@@ -235,8 +285,15 @@ kaj greet_from_matches(m: &ArgMatches, out: &bodlano GreetArgs) -> bul {
   dhoro f1: bul = greet_chunk1_fill_root(m, &bodlano out.chunk1);
   dhoro has_sub: bul = m.subcommand_name(&bodlano out.subcommand);
   jodi lekha_mil(&out.subcommand, "add") {
-    dhoro bodlano sm: ArgMatches = m.subcommand_matches();
-    dhoro s1: bul = greet_chunk1_fill_sub_add(&sm, &bodlano out.chunk1);
+    dhoro bodlano sm_add: ArgMatches = m.subcommand_matches();
+    dhoro s1_add: bul = greet_chunk1_fill_sub_add(&sm_add, &bodlano out.chunk1);
+    dhoro bodlano name_add: nijlekha = nijlekha_notun();
+    dhoro name_add_s: songkhya = nijlekha_shuru(&bodlano name_add);
+    dhoro has_add: bul = sm_add.subcommand_name(&bodlano name_add);
+  jodi lekha_mil(&name_add, "remote") {
+    dhoro bodlano sm_add_remote: ArgMatches = sm_add.subcommand_matches();
+    dhoro s1_add_remote: bul = greet_chunk1_fill_sub_add_remote(&sm_add_remote, &bodlano out.chunk1);
+  }
   }
   ferot sotto;
 }
@@ -479,6 +536,24 @@ kaj greet_args_set_add_present(args: &bodlano GreetArgs, v: bul) -> bul {
   ferot greet_chunk1_set_add_present(&bodlano args.chunk1, v);
 }
 
+kaj greet_chunk1_get_add_subcommand(c: &GreetArgsChunk1, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &c.add_subcommand, 0, nijlekha_doirgho(&c.add_subcommand));
+  ferot nijlekha_doirgho(out) > 0;
+}
+kaj greet_chunk1_set_add_subcommand(c: &bodlano GreetArgsChunk1, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano c.add_subcommand);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.add_subcommand, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_add_subcommand(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_chunk1_get_add_subcommand(&args.chunk1, out);
+}
+kaj greet_args_set_add_subcommand(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  ferot greet_chunk1_set_add_subcommand(&bodlano args.chunk1, v);
+}
+
 kaj greet_chunk1_get_add_file(c: &GreetArgsChunk1, out: &bodlano nijlekha) -> bul {
   dhoro z: songkhya = nijlekha_khali(out);
   dhoro r: bul = nijlekha_jora_porishor(out, &c.add_file, 0, nijlekha_doirgho(&c.add_file));
@@ -497,6 +572,75 @@ kaj greet_args_add_file(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
 
 kaj greet_args_set_add_file(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
   ferot greet_chunk1_set_add_file(&bodlano args.chunk1, v);
+}
+
+kaj greet_chunk1_get_add_remote_present(c: &GreetArgsChunk1) -> bul {
+  ferot c.add_remote_present;
+}
+kaj greet_chunk1_set_add_remote_present(c: &bodlano GreetArgsChunk1, v: bul) -> bul {
+  c.add_remote_present = v;
+  ferot sotto;
+}
+
+kaj greet_args_add_remote_present(args: &GreetArgs) -> bul {
+  ferot greet_chunk1_get_add_remote_present(&args.chunk1);
+}
+kaj greet_args_set_add_remote_present(args: &bodlano GreetArgs, v: bul) -> bul {
+  ferot greet_chunk1_set_add_remote_present(&bodlano args.chunk1, v);
+}
+
+kaj greet_chunk1_get_add_remote_url(c: &GreetArgsChunk1, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro r: bul = nijlekha_jora_porishor(out, &c.add_remote_url, 0, nijlekha_doirgho(&c.add_remote_url));
+  ferot sotto;
+}
+
+kaj greet_chunk1_set_add_remote_url(c: &bodlano GreetArgsChunk1, v: &nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(&bodlano c.add_remote_url);
+  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.add_remote_url, v, 0, nijlekha_doirgho(v));
+  ferot sotto;
+}
+
+kaj greet_args_add_remote_url(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_chunk1_get_add_remote_url(&args.chunk1, out);
+}
+
+kaj greet_args_set_add_remote_url(args: &bodlano GreetArgs, v: &nijlekha) -> bul {
+  ferot greet_chunk1_set_add_remote_url(&bodlano args.chunk1, v);
+}
+
+kaj greet_chunk1_get_add_remote_force(c: &GreetArgsChunk1) -> bul {
+  ferot c.add_remote_force;
+}
+
+kaj greet_chunk1_set_add_remote_force(c: &bodlano GreetArgsChunk1, v: bul) -> bul {
+  c.add_remote_force = v;
+  ferot sotto;
+}
+
+kaj greet_chunk1_get_add_remote_force_present(c: &GreetArgsChunk1) -> bul {
+  ferot c.add_remote_force_present;
+}
+kaj greet_chunk1_set_add_remote_force_present(c: &bodlano GreetArgsChunk1, v: bul) -> bul {
+  c.add_remote_force_present = v;
+  ferot sotto;
+}
+
+kaj greet_args_add_remote_force(args: &GreetArgs) -> bul {
+  ferot greet_chunk1_get_add_remote_force(&args.chunk1);
+}
+
+kaj greet_args_set_add_remote_force(args: &bodlano GreetArgs, v: bul) -> bul {
+  dhoro r: bul = greet_chunk1_set_add_remote_force(&bodlano args.chunk1, v);
+  dhoro p: bul = greet_chunk1_set_add_remote_force_present(&bodlano args.chunk1, sotto);
+  ferot sotto;
+}
+
+kaj greet_args_add_remote_force_present(args: &GreetArgs) -> bul {
+  ferot greet_chunk1_get_add_remote_force_present(&args.chunk1);
+}
+kaj greet_args_set_add_remote_force_present(args: &bodlano GreetArgs, v: bul) -> bul {
+  ferot greet_chunk1_set_add_remote_force_present(&bodlano args.chunk1, v);
 }
 
 kaj greet_args_subcommand(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
@@ -527,7 +671,12 @@ kathamo GreetArgsEnChunk0 {
 kathamo GreetArgsEnChunk1 {
   out_file: String,
   add_present: bul,
+  add_subcommand: String,
   add_file: String,
+  add_remote_present: bul,
+  add_remote_url: String,
+  add_remote_force: bul,
+  add_remote_force_present: bul,
 }
 kathamo GreetArgsEn {
   chunk0: GreetArgsEnChunk0,
@@ -556,11 +705,18 @@ kaj greet_args_en_chunk0_new() -> GreetArgsEnChunk0 {
 kaj greet_args_en_chunk1_new() -> GreetArgsEnChunk1 {
   dhoro bodlano f_out_file: String = string_new();
   dhoro f_out_file_d: bul = string_push_str(&bodlano f_out_file, "greet.txt");
+  dhoro bodlano f_add_subcommand: String = string_new();
   dhoro bodlano f_add_file: String = string_new();
+  dhoro bodlano f_add_remote_url: String = string_new();
   ferot GreetArgsEnChunk1 {
     out_file: f_out_file,
     add_present: mittha,
+    add_subcommand: f_add_subcommand,
     add_file: f_add_file,
+    add_remote_present: mittha,
+    add_remote_url: f_add_remote_url,
+    add_remote_force: mittha,
+    add_remote_force_present: mittha,
   };
 }
 
@@ -609,10 +765,21 @@ kaj greet_args_en_chunk1_fill(args: &GreetArgs, out: &bodlano GreetArgsEnChunk1)
   dhoro got_out_file: bul = greet_args_out_file(args, &bodlano tmp_out_file);
   dhoro cv_out_file: bul = greet_args_nij_to_string(&tmp_out_file, &bodlano out.out_file);
   out.add_present = greet_args_add_present(args);
+  dhoro bodlano tmp_add_subcommand: nijlekha = nijlekha_notun();
+  dhoro tmp_add_subcommand_s: songkhya = nijlekha_shuru(&bodlano tmp_add_subcommand);
+  dhoro got_add_subcommand: bul = greet_args_add_subcommand(args, &bodlano tmp_add_subcommand);
+  dhoro cv_add_subcommand: bul = greet_args_nij_to_string(&tmp_add_subcommand, &bodlano out.add_subcommand);
   dhoro bodlano tmp_add_file: nijlekha = nijlekha_notun();
   dhoro tmp_add_file_s: songkhya = nijlekha_shuru(&bodlano tmp_add_file);
   dhoro got_add_file: bul = greet_args_add_file(args, &bodlano tmp_add_file);
   dhoro cv_add_file: bul = greet_args_nij_to_string(&tmp_add_file, &bodlano out.add_file);
+  out.add_remote_present = greet_args_add_remote_present(args);
+  dhoro bodlano tmp_add_remote_url: nijlekha = nijlekha_notun();
+  dhoro tmp_add_remote_url_s: songkhya = nijlekha_shuru(&bodlano tmp_add_remote_url);
+  dhoro got_add_remote_url: bul = greet_args_add_remote_url(args, &bodlano tmp_add_remote_url);
+  dhoro cv_add_remote_url: bul = greet_args_nij_to_string(&tmp_add_remote_url, &bodlano out.add_remote_url);
+  out.add_remote_force = greet_args_add_remote_force(args);
+  out.add_remote_force_present = greet_args_add_remote_force_present(args);
   ferot sotto;
 }
 
@@ -668,6 +835,20 @@ kaj greet_args_en_out_file(en: &GreetArgsEn, out: &bodlano String) -> bul {
   ferot greet_args_en_chunk1_get_out_file(&en.chunk1, out);
 }
 
+kaj greet_args_en_chunk1_get_add_subcommand(c: &GreetArgsEnChunk1, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&c.add_subcommand) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&c.add_subcommand, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_add_subcommand(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  ferot greet_args_en_chunk1_get_add_subcommand(&en.chunk1, out);
+}
+
 kaj greet_args_en_chunk1_get_add_file(c: &GreetArgsEnChunk1, out: &bodlano String) -> bul {
   dhoro z: songkhya = string_clear(out);
   dhoro bodlano i: songkhya = 0;
@@ -682,6 +863,20 @@ kaj greet_args_en_add_file(en: &GreetArgsEn, out: &bodlano String) -> bul {
   ferot greet_args_en_chunk1_get_add_file(&en.chunk1, out);
 }
 
+kaj greet_args_en_chunk1_get_add_remote_url(c: &GreetArgsEnChunk1, out: &bodlano String) -> bul {
+  dhoro z: songkhya = string_clear(out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < string_len(&c.add_remote_url) {
+    dhoro ok: bul = string_push_byte(out, string_byte_at(&c.add_remote_url, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+
+kaj greet_args_en_add_remote_url(en: &GreetArgsEn, out: &bodlano String) -> bul {
+  ferot greet_args_en_chunk1_get_add_remote_url(&en.chunk1, out);
+}
+
 kaj greet_args_en_subcommand(en: &GreetArgsEn, out: &bodlano String) -> bul {
   dhoro z: songkhya = string_clear(out);
   dhoro bodlano i: songkhya = 0;
@@ -694,6 +889,10 @@ kaj greet_args_en_subcommand(en: &GreetArgsEn, out: &bodlano String) -> bul {
 
 // Subcommand name helpers (Step 5 B).
 kaj greet_sub_add() -> &lekha { ferot "add"; }
+kaj greet_add_subcommand_of(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
+  ferot greet_args_add_subcommand(args, out);
+}
+kaj greet_sub_add_remote() -> &lekha { ferot "remote"; }
 kaj greet_subcommand_of(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
   ferot greet_args_subcommand(args, out);
 }

@@ -113,6 +113,8 @@ check "derive value_enum ignore_case" 0 "mode: loud" - "$DERIVE" -n World --mode
 check "derive value_enum invalid" 2 - "possible values: normal, loud" "$DERIVE" -n World --mode bogus
 check "derive os default"      0 "output: greet.txt" - "$DERIVE" -n World
 check "derive string twin"     0 "en name: World" - "$DERIVE" -n World
+check "derive nested dispatch" 0 "add remote https://example.com" - "$DERIVE" -n World add file.txt remote https://example.com
+check "derive nested help"     0 "Usage: greet add <file> remote" - "$DERIVE" -n World add file.txt remote --help
 
 # derive generator (Pirbaba tool) output is byte-identical
 DERIVE_TOOL=tools/derive/pirbaba-clap-derive
@@ -502,7 +504,12 @@ check "derive subcommand ref scope errors" 1 - "unknown arg id 'root_only'" "$DE
 printf 'name = "x"\n[[arg]]\nid = "a"\ndefault_value_if = "nope=1:dflt"\n' > "$TMP/s10bad.toml"
 check "derive unknown default_value_if cond errors" 1 - "unknown arg id" "$DERIVE_TOOL" "$TMP/s10bad.toml"
 printf 'name = "x"\n[[subcommand]]\nname = "a"\n[[subcommand.subcommand]]\nname = "b"\n' > "$TMP/s10bad.toml"
-check "derive nested subcommand errors" 1 - "nested subcommands are not supported" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+check "derive nested section points at parent key" 1 - "parent" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+# Step 11: nested subcommands via parent = "<name>"
+printf 'name = "x"\n[[subcommand]]\nname = "add"\nparent = "nope"\n' > "$TMP/s10bad.toml"
+check "derive unknown parent errors" 1 - "unknown parent" "$DERIVE_TOOL" "$TMP/s10bad.toml"
+printf 'name = "x"\n[[subcommand]]\nname = "a"\nparent = "b"\n[[subcommand]]\nname = "b"\nparent = "a"\n' > "$TMP/s10bad.toml"
+check "derive cyclic parent errors" 1 - "cyclic" "$DERIVE_TOOL" "$TMP/s10bad.toml"
 printf 'name = "x"\nuse_shared = ["nope"]\n' > "$TMP/s10bad.toml"
 check "derive unknown shared errors" 1 - "unknown shared group 'nope'" "$DERIVE_TOOL" "$TMP/s10bad.toml"
 printf 'name = "x"\n[[shared]]\nname = "common"\n[[shared.arg]]\nid = "v"\ntype = "bool"\n' > "$TMP/s10bad.toml"

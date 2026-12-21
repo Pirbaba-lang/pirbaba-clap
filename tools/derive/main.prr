@@ -20,7 +20,11 @@
 // trailing_var_arg) makes the field a vektor like append.
 // Optional fields of every type carry a <field>_present flag
 // when they have no default and are not required. Nested
-// subcommands are a documented limit (clear schema error).
+// subcommands (Step 11): parent = "<name>" on a
+// [[subcommand]] hangs it under that subcommand instead of
+// the root; flattened fields use the ancestor path
+// (<sub>_<subsub>_<field>, <sub>_<subsub>_present, plus a
+// <path>_subcommand chosen-child name field per parent).
 // Arg types: string, i64, u64, f64, bool, bool_value, count,
 // os_string, path_buf, value_enum (Step 5 B; the last three are
 // nijlekha byte-string fields like string, value_enum holding
@@ -434,6 +438,12 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
     jodi lekha_mil(key, "next_help_heading") { ferot sotto; }
     jodi lekha_mil(key, "hide") { ferot sotto; }
     jodi lekha_mil(key, "use_shared") { ferot sotto; }
+    // Step 11: parent names the enclosing [[subcommand]];
+    // the root has no parent, so it is subcommand-only.
+    jodi lekha_mil(key, "parent") {
+      jodi kind == SEC_SUB { ferot sotto; }
+      ferot mittha;
+    }
     ferot mittha;
   }
   jodi kind == SEC_SHARED {
@@ -928,7 +938,7 @@ kaj parse_schema(text: &nijlekha, sc: &bodlano Schema) -> songkhya {
         cur_sec = sc_add_sec(sc, SEC_SHARED_ARG_VARIANT, cur_arg);
       }
       nahole jodi starts_with(&line, "[[subcommand.subcommand") {
-        ferot schema_error(line_no, "nested subcommands are not supported in the derive schema (documented limit, docs/SCHEMA.md); use a sibling [[subcommand]] or build the nested command with the builder API");
+        ferot schema_error(line_no, "nested subcommands use parent = \"<name>\" on a [[subcommand]] section, not [[subcommand.subcommand]] (see docs/SCHEMA.md)");
       }
       nahole {
         dhoro bodlano msg: nijlekha = nijlekha_notun();
@@ -1129,6 +1139,90 @@ kaj sanitize(s: &nijlekha, out: &bodlano nijlekha) -> songkhya {
     jodi b == 45 { dhoro ok: bul = bait_jog(out, 95); }
     nahole { dhoro ok: bul = bait_jog(out, b); }
     i = i + 1;
+  }
+  ferot 0;
+}
+// ---- nested subcommands (Step 11) ----
+// A [[subcommand]] may carry parent = "<name>" naming another
+// [[subcommand]] (the use_shared name-reference precedent);
+// without parent it hangs off the root. The referenced name
+// must be unique in the schema (duplicate names under
+// different parents are allowed, but then cannot be a parent
+// reference). Forward references are allowed; unknown /
+// ambiguous parents, cycles and depth over 16 are schema
+// errors (resolve_nested, after shared expansion). The
+// expanded schema is then rewritten depth-first with real
+// parent section pointers, so every emitter below sees the
+// tree through sc_sec_parent and the flattened field prefix
+// is the sanitised ancestor path joined with "_"
+// (add -> add, add/remote -> add_remote). A subcommand with
+// children also gets a <path>_subcommand name field beside
+// <path>_present, mirroring the root's trailing subcommand.
+kaj nij_eq_early(a: &nijlekha, b: &nijlekha) -> bul {
+  jodi nijlekha_doirgho(a) != nijlekha_doirgho(b) { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(a) {
+    jodi b_at(a, i) != b_at(b, i) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj sub_has_children(sc: &Schema, sec: songkhya) -> bul {
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, s) == SEC_SUB {
+      jodi sc_sec_parent(sc, s) == sec { ferot sotto; }
+    }
+    s = s + 1;
+  }
+  ferot mittha;
+}
+// Flattened fields a subcommand contributes before its args:
+// <path>_present, plus <path>_subcommand when it has children.
+kaj sub_field_count(sc: &Schema, sec: songkhya) -> songkhya {
+  jodi sub_has_children(sc, sec) { ferot 2; }
+  ferot 1;
+}
+kaj has_nested(sc: &Schema) -> bul {
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, s) == SEC_SUB {
+      jodi sc_sec_parent(sc, s) >= 0 { ferot sotto; }
+    }
+    s = s + 1;
+  }
+  ferot mittha;
+}
+// Sanitised ancestor path of a subcommand section, root
+// ancestor first, joined with "_" (add_remote). Clears out.
+kaj sub_path(sc: &Schema, sec: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano chain: vektor<songkhya> = vektor_notun::<songkhya>();
+  dhoro cs: songkhya = vektor_shuru(&bodlano chain);
+  dhoro bodlano cur: songkhya = sec;
+  dhoro bodlano guard: songkhya = 0;
+  jotokkhon cur >= 0 {
+    jodi guard > 64 { cur = 0 - 1; }
+    nahole {
+      dhoro p: songkhya = vektor_dhokao(&bodlano chain, cur);
+      cur = sc_sec_parent(sc, cur);
+      guard = guard + 1;
+    }
+  }
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano i: songkhya = vektor_doirgho(&chain);
+  jotokkhon i > 0 {
+    i = i - 1;
+    dhoro bodlano s: songkhya = 0;
+    dhoro got: bul = clap_vec_word_copy(&chain, i, &bodlano s);
+    dhoro bodlano sname: nijlekha = nijlekha_notun();
+    dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+    dhoro sg: bul = sc_get(sc, s, "name", &bodlano sname);
+    dhoro bodlano san: nijlekha = nijlekha_notun();
+    dhoro sas: songkhya = nijlekha_shuru(&bodlano san);
+    dhoro sr: songkhya = sanitize(&sname, &bodlano san);
+    jodi nijlekha_doirgho(out) > 0 { dhoro u: bul = lekha_jog(out, "_"); }
+    dhoro a: songkhya = emit_nij(out, &san);
+    dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
   }
   ferot 0;
 }
@@ -2568,7 +2662,7 @@ kaj emit_getters(sc: &Schema, prefix: &nijlekha, out: &bodlano nijlekha) -> song
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
     }
     jodi kind == SEC_ARG {
@@ -2630,7 +2724,7 @@ kaj field_total(sc: &Schema) -> songkhya {
   jotokkhon sec < sc_sec_count(sc) {
     dhoro kind: songkhya = sc_sec_kind(sc, sec);
     jodi kind == SEC_ARG { n = n + 1; jodi needs_present(sc, sec) { n = n + 1; } }
-    jodi kind == SEC_SUB { n = n + 1; }
+    jodi kind == SEC_SUB { n = n + sub_field_count(sc, sec); }
     jodi kind == SEC_SUBARG { n = n + 1; jodi needs_present(sc, sec) { n = n + 1; } }
     sec = sec + 1;
   }
@@ -3916,8 +4010,10 @@ kaj validate_combos(sc: &Schema) -> songkhya {
   ferot 0;
 }
 // Duplicate arg id / long / short within one command, and
-// duplicate subcommand names (Step 5 B). Root args share one
-// scope; each subcommand's args share that subcommand's scope.
+// duplicate subcommand names at the same level (Step 5 B;
+// Step 11: the same name under different parents is fine).
+// Root args share one scope; each subcommand's args share
+// that subcommand's scope.
 kaj validate_duplicates(sc: &Schema) -> songkhya {
   dhoro bodlano sec: songkhya = 1;
   jotokkhon sec < sc_sec_count(sc) {
@@ -3932,8 +4028,10 @@ kaj validate_duplicates(sc: &Schema) -> songkhya {
           dhoro bodlano oname: nijlekha = nijlekha_notun();
           dhoro ons: songkhya = nijlekha_shuru(&bodlano oname);
           dhoro og: bul = sc_get(sc, other_sec, "name", &bodlano oname);
-          jodi nij_eq(&sname, &oname) {
-            ferot field_error("error: schema: duplicate subcommand name '", &sname, "'; rename one of them");
+          jodi sc_sec_parent(sc, other_sec) == sc_sec_parent(sc, sec) {
+            jodi nij_eq(&sname, &oname) {
+              ferot field_error("error: schema: duplicate subcommand name '", &sname, "' at the same level; rename one of them (the same name under different parents is allowed)");
+            }
           }
           dhoro z: songkhya = nijlekha_shuru(&bodlano oname);
         }
@@ -4120,13 +4218,21 @@ kaj validate_fields(sc: &Schema) -> songkhya {
         ferot field_error("error: schema: subcommand name '", &sname, "' must be an identifier (letters, digits, -, _)");
       }
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       dhoro bodlano pname: nijlekha = nijlekha_notun();
       dhoro ps: songkhya = nijlekha_shuru(&bodlano pname);
       dhoro p1: songkhya = emit_nij(&bodlano pname, &cur_sub);
       dhoro p2: bul = lekha_jog(&bodlano pname, "_present");
       dhoro p3: songkhya = push_name(&bodlano names, &pname);
       dhoro z2: songkhya = nijlekha_shuru(&bodlano pname);
+      jodi sub_has_children(sc, sec) {
+        dhoro bodlano cname: nijlekha = nijlekha_notun();
+        dhoro cns: songkhya = nijlekha_shuru(&bodlano cname);
+        dhoro c1: songkhya = emit_nij(&bodlano cname, &cur_sub);
+        dhoro c2: bul = lekha_jog(&bodlano cname, "_subcommand");
+        dhoro c3: songkhya = push_name(&bodlano names, &cname);
+        dhoro z3: songkhya = nijlekha_shuru(&bodlano cname);
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
     }
     jodi kind == SEC_ARG {
@@ -4216,11 +4322,17 @@ kaj validate_fields(sc: &Schema) -> songkhya {
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro bodlano sub: nijlekha = nijlekha_notun();
       dhoro subs: songkhya = nijlekha_shuru(&bodlano sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano sub);
       dhoro bodlano cand: nijlekha = nijlekha_notun();
       dhoro cs: songkhya = nijlekha_shuru(&bodlano cand);
       dhoro c1: songkhya = cand2("sub_", &sub, &bodlano cand);
       jodi check_cand(&names, &cand) != 0 { ferot 1; }
+      jodi sub_has_children(sc, sec) {
+        dhoro zc: songkhya = nijlekha_khali(&bodlano cand);
+        dhoro c2: songkhya = emit_nij(&bodlano cand, &sub);
+        dhoro c3: bul = lekha_jog(&bodlano cand, "_subcommand_of");
+        jodi check_cand(&names, &cand) != 0 { ferot 1; }
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
     }
     sec = sec + 1;
@@ -4271,7 +4383,7 @@ kaj validate_fields(sc: &Schema) -> songkhya {
         dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
         dhoro bodlano sub: nijlekha = nijlekha_notun();
         dhoro subs: songkhya = nijlekha_shuru(&bodlano sub);
-        dhoro sr: songkhya = sanitize(&sname, &bodlano sub);
+        dhoro sr: songkhya = sub_path(sc, sec, &bodlano sub);
         dhoro bodlano mid: nijlekha = nijlekha_notun();
         dhoro mids: songkhya = nijlekha_shuru(&bodlano mid);
         dhoro m1: bul = lekha_jog(&bodlano mid, "_fill_sub_");
@@ -4516,9 +4628,24 @@ kaj emit_struct_new(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, chun
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
+      jodi sub_has_children(sc, sec) {
+        jodi in_chunk(ordinal + 1, chunk_idx) {
+          dhoro l1: songkhya = emit(out, "  dhoro bodlano f_");
+          dhoro l2: songkhya = emit_nij(out, &cur_sub);
+          jodi twin == 1 {
+            dhoro l3: songkhya = emit(out, "_subcommand: String = string_new();\n");
+          } nahole {
+            dhoro l3: songkhya = emit(out, "_subcommand: nijlekha = nijlekha_notun();\n  dhoro f_");
+            dhoro l4: songkhya = emit_nij(out, &cur_sub);
+            dhoro l5: songkhya = emit(out, "_subcommand_s: songkhya = nijlekha_shuru(&bodlano f_");
+            dhoro l6: songkhya = emit_nij(out, &cur_sub);
+            dhoro l7: songkhya = emit(out, "_subcommand);\n");
+          }
+        }
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       jodi in_chunk(ordinal, chunk_idx) {
@@ -4572,14 +4699,23 @@ kaj emit_struct_new(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, chun
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       jodi in_chunk(ordinal, chunk_idx) {
         dhoro f1: songkhya = emit(out, "    ");
         dhoro f2: songkhya = emit_nij(out, &cur_sub);
         dhoro f3: songkhya = emit(out, "_present: mittha,\n");
       }
+      jodi sub_has_children(sc, sec) {
+        jodi in_chunk(ordinal + 1, chunk_idx) {
+          dhoro f4: songkhya = emit(out, "    ");
+          dhoro f5: songkhya = emit_nij(out, &cur_sub);
+          dhoro f6: songkhya = emit(out, "_subcommand: f_");
+          dhoro f7: songkhya = emit_nij(out, &cur_sub);
+          dhoro f8: songkhya = emit(out, "_subcommand,\n");
+        }
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       dhoro mode: songkhya = unit_mode(sc, sec, ordinal, chunk_idx);
@@ -4674,12 +4810,12 @@ kaj emit_chunked_root_new(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha
 // so DEFAULT here is only the implicit flag/count default
 // (or a default_value_if conditional default, which does
 // not count as supplied).
-kaj emit_present_assign(pfx: &nijlekha, sid: &nijlekha, id: &nijlekha, mvar: &lekha, out: &bodlano nijlekha) -> songkhya {
+kaj emit_present_assign(pfx: &nijlekha, sid: &nijlekha, id: &nijlekha, mvar: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   dhoro a: songkhya = emit(out, "  dhoro src_");
   dhoro b: songkhya = emit_nij(out, pfx);
   dhoro c: songkhya = emit_nij(out, sid);
   dhoro d: songkhya = emit(out, ": songkhya = ");
-  dhoro e: songkhya = emit(out, mvar);
+  dhoro e: songkhya = emit_nij(out, mvar);
   dhoro f: songkhya = emit(out, ".value_source(");
   dhoro g: songkhya = emit_str_lit(out, id);
   dhoro h: songkhya = emit(out, ");\n  out.");
@@ -4697,7 +4833,7 @@ kaj emit_present_assign(pfx: &nijlekha, sid: &nijlekha, id: &nijlekha, mvar: &le
   dhoro t2: songkhya = emit(out, "_present = sotto; }\n");
   ferot 0;
 }
-kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out: &bodlano nijlekha) -> songkhya {
+kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   dhoro sec: songkhya = sec_mode / 10;
   dhoro mode: songkhya = sec_mode % 10;
   dhoro bodlano id: nijlekha = nijlekha_notun();
@@ -4728,7 +4864,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
       dhoro b: songkhya = emit_nij(out, pfx);
       dhoro c: songkhya = emit_nij(out, &sid);
       dhoro d: songkhya = emit(out, ": songkhya = ");
-      dhoro e: songkhya = emit(out, mvar);
+      dhoro e: songkhya = emit_nij(out, mvar);
       dhoro f: songkhya = emit(out, ".get_many(");
       dhoro g: songkhya = emit_str_lit(out, &id);
       dhoro h: songkhya = emit(out, ", &bodlano out.");
@@ -4739,7 +4875,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     }
     // typed append: parse each value
     dhoro a: songkhya = emit(out, "  {\n    dhoro bodlano raw: vektor<nijlekha> = vektor_notun::<nijlekha>();\n    dhoro raw_s: songkhya = vektor_shuru(&bodlano raw);\n    dhoro n: songkhya = ");
-    dhoro b: songkhya = emit(out, mvar);
+    dhoro b: songkhya = emit_nij(out, mvar);
     dhoro c: songkhya = emit(out, ".get_many(");
     dhoro d: songkhya = emit_str_lit(out, &id);
     dhoro e: songkhya = emit(out, ", &bodlano raw);\n    dhoro bodlano i: songkhya = 0;\n    dhoro bodlano item: nijlekha = nijlekha_notun();\n    dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);\n    jotokkhon clap_vec_str_copy(&raw, i, &bodlano item) {\n");
@@ -4777,7 +4913,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     dhoro b: songkhya = emit_nij(out, pfx);
     dhoro c: songkhya = emit_nij(out, &sid);
     dhoro d: songkhya = emit(out, ": bul = ");
-    dhoro e: songkhya = emit(out, mvar);
+    dhoro e: songkhya = emit_nij(out, mvar);
     jodi lekha_mil(&t, "value_enum") {
       dhoro f: songkhya = emit(out, ".get_value_enum(");
     } nahole {
@@ -4799,7 +4935,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
       dhoro b: songkhya = emit_nij(out, pfx);
       dhoro c: songkhya = emit_nij(out, &sid);
       dhoro d: songkhya = emit(out, " = ");
-      dhoro e: songkhya = emit(out, mvar);
+      dhoro e: songkhya = emit_nij(out, mvar);
       // Step 10: get_flag reads the stored set_false value
       // (absent = implicit true, present = false); the old
       // contains_id probe read absent as false because the
@@ -4814,7 +4950,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     dhoro b: songkhya = emit_nij(out, pfx);
     dhoro c: songkhya = emit_nij(out, &sid);
     dhoro d: songkhya = emit(out, " = ");
-    dhoro e: songkhya = emit(out, mvar);
+    dhoro e: songkhya = emit_nij(out, mvar);
     dhoro f: songkhya = emit(out, ".get_flag(");
     dhoro g: songkhya = emit_str_lit(out, &id);
     dhoro h: songkhya = emit(out, ");\n");
@@ -4826,7 +4962,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     dhoro b: songkhya = emit_nij(out, pfx);
     dhoro c: songkhya = emit_nij(out, &sid);
     dhoro d: songkhya = emit(out, " = ");
-    dhoro e: songkhya = emit(out, mvar);
+    dhoro e: songkhya = emit_nij(out, mvar);
     dhoro f: songkhya = emit(out, ".get_count(");
     dhoro g: songkhya = emit_str_lit(out, &id);
     dhoro h: songkhya = emit(out, ");\n");
@@ -4839,7 +4975,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
     dhoro b: songkhya = emit_nij(out, pfx);
     dhoro c: songkhya = emit_nij(out, &sid);
     dhoro d: songkhya = emit(out, " = ");
-    dhoro e: songkhya = emit(out, mvar);
+    dhoro e: songkhya = emit_nij(out, mvar);
     dhoro f: songkhya = emit(out, ".get_one_bool(");
     dhoro g: songkhya = emit_str_lit(out, &id);
     dhoro h: songkhya = emit(out, ", ");
@@ -4854,7 +4990,7 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &lekha, out
   dhoro b: songkhya = emit_nij(out, pfx);
   dhoro c: songkhya = emit_nij(out, &sid);
   dhoro d: songkhya = emit(out, " = ");
-  dhoro e: songkhya = emit(out, mvar);
+  dhoro e: songkhya = emit_nij(out, mvar);
   jodi lekha_mil(&t, "f64") { dhoro f: songkhya = emit(out, ".get_one_f64("); }
   nahole jodi lekha_mil(&t, "u64") { dhoro f: songkhya = emit(out, ".get_one_u64("); }
   nahole { dhoro f: songkhya = emit(out, ".get_one_i64("); }
@@ -5318,6 +5454,96 @@ kaj emit_accessor_one(sc: &Schema, sec: songkhya, fname: &nijlekha, ordinal: son
   }
   ferot 0;
 }
+// Accessor pair for a <path>_subcommand name field (Step 11):
+// like emit_bool_accessor but nijlekha copy-out / copy-in;
+// the getter returns bul: a child subcommand was chosen.
+kaj emit_string_accessor(sc: &Schema, fname: &nijlekha, ordinal: songkhya, prefix: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro k: songkhya = ordinal / 8;
+  dhoro bodlano pascal_name: nijlekha = nijlekha_notun();
+  dhoro pas: songkhya = nijlekha_shuru(&bodlano pascal_name);
+  dhoro par: songkhya = pascal(prefix, &bodlano pascal_name);
+  jodi chunk_count(sc) > 0 {
+    dhoro a: songkhya = emit(out, "\nkaj ");
+    dhoro b: songkhya = emit_nij(out, prefix);
+    dhoro c: songkhya = emit(out, "_chunk");
+    dhoro d: songkhya = jog_num(out, k);
+    dhoro e: songkhya = emit(out, "_get_");
+    dhoro f: songkhya = emit_nij(out, fname);
+    dhoro g: songkhya = emit(out, "(c: &");
+    dhoro h: songkhya = emit_nij(out, &pascal_name);
+    dhoro i: songkhya = emit(out, "ArgsChunk");
+    dhoro j: songkhya = jog_num(out, k);
+    dhoro l: songkhya = emit(out, ", out: &bodlano nijlekha) -> bul {\n  dhoro z: songkhya = nijlekha_khali(out);\n  dhoro r: bul = nijlekha_jora_porishor(out, &c.");
+    dhoro m: songkhya = emit_nij(out, fname);
+    dhoro n: songkhya = emit(out, ", 0, nijlekha_doirgho(&c.");
+    dhoro o: songkhya = emit_nij(out, fname);
+    dhoro q: songkhya = emit(out, "));\n  ferot nijlekha_doirgho(out) > 0;\n}\n");
+    dhoro a2: songkhya = emit(out, "kaj ");
+    dhoro b2: songkhya = emit_nij(out, prefix);
+    dhoro c2: songkhya = emit(out, "_chunk");
+    dhoro d2: songkhya = jog_num(out, k);
+    dhoro e2: songkhya = emit(out, "_set_");
+    dhoro f2: songkhya = emit_nij(out, fname);
+    dhoro g2: songkhya = emit(out, "(c: &bodlano ");
+    dhoro h2: songkhya = emit_nij(out, &pascal_name);
+    dhoro i2: songkhya = emit(out, "ArgsChunk");
+    dhoro j2: songkhya = jog_num(out, k);
+    dhoro l2: songkhya = emit(out, ", v: &nijlekha) -> bul {\n  dhoro z: songkhya = nijlekha_khali(&bodlano c.");
+    dhoro m2: songkhya = emit_nij(out, fname);
+    dhoro n2: songkhya = emit(out, ");\n  dhoro r: bul = nijlekha_jora_porishor(&bodlano c.");
+    dhoro o2: songkhya = emit_nij(out, fname);
+    dhoro q2: songkhya = emit(out, ", v, 0, nijlekha_doirgho(v));\n  ferot sotto;\n}\n");
+  }
+  dhoro a3: songkhya = emit(out, "\nkaj ");
+  dhoro b3: songkhya = emit_nij(out, prefix);
+  dhoro c3: songkhya = emit(out, "_args_");
+  dhoro d3: songkhya = emit_nij(out, fname);
+  dhoro e3: songkhya = emit(out, "(args: &");
+  dhoro f3: songkhya = emit_nij(out, &pascal_name);
+  dhoro g3: songkhya = emit(out, "Args, out: &bodlano nijlekha) -> bul {\n");
+  jodi chunk_count(sc) > 0 {
+    dhoro h3: songkhya = emit(out, "  ferot ");
+    dhoro i3: songkhya = emit_nij(out, prefix);
+    dhoro j3: songkhya = emit(out, "_chunk");
+    dhoro l3: songkhya = jog_num(out, k);
+    dhoro m3: songkhya = emit(out, "_get_");
+    dhoro n3: songkhya = emit_nij(out, fname);
+    dhoro o3: songkhya = emit(out, "(&args.chunk");
+    dhoro q3: songkhya = jog_num(out, k);
+    dhoro r3: songkhya = emit(out, ", out);\n}\n");
+  } nahole {
+    dhoro h3: songkhya = emit(out, "  dhoro z: songkhya = nijlekha_khali(out);\n  dhoro r: bul = nijlekha_jora_porishor(out, &args.");
+    dhoro i3: songkhya = emit_nij(out, fname);
+    dhoro j3: songkhya = emit(out, ", 0, nijlekha_doirgho(&args.");
+    dhoro l3: songkhya = emit_nij(out, fname);
+    dhoro m3: songkhya = emit(out, "));\n  ferot nijlekha_doirgho(out) > 0;\n}\n");
+  }
+  dhoro a4: songkhya = emit(out, "kaj ");
+  dhoro b4: songkhya = emit_nij(out, prefix);
+  dhoro c4: songkhya = emit(out, "_args_set_");
+  dhoro d4: songkhya = emit_nij(out, fname);
+  dhoro e4: songkhya = emit(out, "(args: &bodlano ");
+  dhoro f4: songkhya = emit_nij(out, &pascal_name);
+  dhoro g4: songkhya = emit(out, "Args, v: &nijlekha) -> bul {\n");
+  jodi chunk_count(sc) > 0 {
+    dhoro h4: songkhya = emit(out, "  ferot ");
+    dhoro i4: songkhya = emit_nij(out, prefix);
+    dhoro j4: songkhya = emit(out, "_chunk");
+    dhoro l4: songkhya = jog_num(out, k);
+    dhoro m4: songkhya = emit(out, "_set_");
+    dhoro n4: songkhya = emit_nij(out, fname);
+    dhoro o4: songkhya = emit(out, "(&bodlano args.chunk");
+    dhoro q4: songkhya = jog_num(out, k);
+    dhoro r4: songkhya = emit(out, ", v);\n}\n");
+  } nahole {
+    dhoro h4: songkhya = emit(out, "  dhoro z: songkhya = nijlekha_khali(&bodlano args.");
+    dhoro i4: songkhya = emit_nij(out, fname);
+    dhoro j4: songkhya = emit(out, ");\n  dhoro r: bul = nijlekha_jora_porishor(&bodlano args.");
+    dhoro l4: songkhya = emit_nij(out, fname);
+    dhoro m4: songkhya = emit(out, ", v, 0, nijlekha_doirgho(v));\n  ferot sotto;\n}\n");
+  }
+  ferot 0;
+}
 kaj emit_accessors(sc: &Schema, prefix: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano pascal_name: nijlekha = nijlekha_notun();
   dhoro pas: songkhya = nijlekha_shuru(&bodlano pascal_name);
@@ -5338,14 +5564,22 @@ kaj emit_accessors(sc: &Schema, prefix: &nijlekha, out: &bodlano nijlekha) -> so
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       dhoro bodlano fname: nijlekha = nijlekha_notun();
       dhoro fs: songkhya = nijlekha_shuru(&bodlano fname);
       dhoro f1: songkhya = emit_nij(&bodlano fname, &cur_sub);
       dhoro f2: bul = lekha_jog(&bodlano fname, "_present");
       jodi emit_bool_accessor(sc, &fname, ordinal * 10 + 2, prefix, out) != 0 { ferot 1; }
+      jodi sub_has_children(sc, sec) {
+        dhoro bodlano cname: nijlekha = nijlekha_notun();
+        dhoro cns: songkhya = nijlekha_shuru(&bodlano cname);
+        dhoro c1: songkhya = emit_nij(&bodlano cname, &cur_sub);
+        dhoro c2: bul = lekha_jog(&bodlano cname, "_subcommand");
+        jodi emit_string_accessor(sc, &cname, ordinal + 1, prefix, out) != 0 { ferot 1; }
+        dhoro zc: songkhya = nijlekha_shuru(&bodlano cname);
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       dhoro bodlano id: nijlekha = nijlekha_notun();
@@ -5391,7 +5625,8 @@ kaj emit_accessors(sc: &Schema, prefix: &nijlekha, out: &bodlano nijlekha) -> so
   ferot 0;
 }
 // Per-(chunk x source) fill helpers: source is empty for root
-// args, else the sanitised subcommand name. The helper body is
+// args, else the sanitised subcommand path (Step 11). The
+// helper body is
 // the flat emit_fill code verbatim against the chunk struct, so
 // out.<field> is always a one-level place (CL23).
 kaj fill_helper_needed(sc: &Schema, chunk_idx: songkhya, source: &nijlekha) -> bul {
@@ -5406,12 +5641,15 @@ kaj fill_helper_needed(sc: &Schema, chunk_idx: songkhya, source: &nijlekha) -> b
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       jodi nij_eq(&cur_sub, source) {
         jodi in_chunk(ordinal, chunk_idx) { ferot sotto; }
+        jodi sub_has_children(sc, sec) {
+          jodi in_chunk(ordinal + 1, chunk_idx) { ferot sotto; }
+        }
       }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       jodi nijlekha_doirgho(source) == 0 {
@@ -5461,16 +5699,25 @@ kaj emit_fill_helper(sc: &Schema, prefix: &nijlekha, chunk_idx: songkhya, source
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       jodi nij_eq(&cur_sub, source) {
         jodi in_chunk(ordinal, chunk_idx) {
           dhoro f1: songkhya = emit(out, "  out.");
           dhoro f2: songkhya = emit_nij(out, &cur_sub);
           dhoro f3: songkhya = emit(out, "_present = sotto;\n");
         }
+        jodi sub_has_children(sc, sec) {
+          jodi in_chunk(ordinal + 1, chunk_idx) {
+            dhoro f4: songkhya = emit(out, "  dhoro has_");
+            dhoro f5: songkhya = emit_nij(out, &cur_sub);
+            dhoro f6: songkhya = emit(out, ": bul = m.subcommand_name(&bodlano out.");
+            dhoro f7: songkhya = emit_nij(out, &cur_sub);
+            dhoro f8: songkhya = emit(out, "_subcommand);\n");
+          }
+        }
       }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       jodi nijlekha_doirgho(source) == 0 {
@@ -5478,7 +5725,10 @@ kaj emit_fill_helper(sc: &Schema, prefix: &nijlekha, chunk_idx: songkhya, source
         jodi mode >= 0 {
           dhoro bodlano empty: nijlekha = nijlekha_notun();
           dhoro es: songkhya = nijlekha_shuru(&bodlano empty);
-          jodi emit_fill(sc, sec * 10 + mode, &empty, "m", out) != 0 { ferot 1; }
+          dhoro bodlano mv: nijlekha = nijlekha_notun();
+          dhoro mvs: songkhya = nijlekha_shuru(&bodlano mv);
+          dhoro mvj: bul = lekha_jog(&bodlano mv, "m");
+          jodi emit_fill(sc, sec * 10 + mode, &empty, &mv, out) != 0 { ferot 1; }
         }
       }
       ordinal = ordinal + 1;
@@ -5492,7 +5742,10 @@ kaj emit_fill_helper(sc: &Schema, prefix: &nijlekha, chunk_idx: songkhya, source
           dhoro pfs: songkhya = nijlekha_shuru(&bodlano pfx);
           dhoro p1: songkhya = emit_nij(&bodlano pfx, &cur_sub);
           dhoro p2: bul = lekha_jog(&bodlano pfx, "_");
-          jodi emit_fill(sc, sec * 10 + mode, &pfx, "m", out) != 0 { ferot 1; }
+          dhoro bodlano mv: nijlekha = nijlekha_notun();
+          dhoro mvs: songkhya = nijlekha_shuru(&bodlano mv);
+          dhoro mvj: bul = lekha_jog(&bodlano mv, "m");
+          jodi emit_fill(sc, sec * 10 + mode, &pfx, &mv, out) != 0 { ferot 1; }
           dhoro r: songkhya = nijlekha_shuru(&bodlano pfx);
         }
       }
@@ -5504,7 +5757,237 @@ kaj emit_fill_helper(sc: &Schema, prefix: &nijlekha, chunk_idx: songkhya, source
   dhoro z: songkhya = emit(out, "  ferot sotto;\n}\n");
   ferot 0;
 }
+// ---- nested from_matches (Step 11) ----
+// Recursive traversal of the subcommand tree. Chunked form
+// calls the per-(chunk x path) fill helpers; the chosen child
+// name is read into a name_<path> local for the comparison
+// (the <path>_subcommand field itself may live in a chunk, so
+// it is never borrowed two levels deep, CL23) and the fill
+// helper stores it into the field. Flat form fills inline and
+// compares against out.<path>_subcommand directly.
+kaj emit_from_sub_chunked(sc: &Schema, prefix: &nijlekha, sec: songkhya, parent_mvar: &nijlekha, parent_namevar: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano sname: nijlekha = nijlekha_notun();
+  dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+  dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
+  dhoro bodlano path: nijlekha = nijlekha_notun();
+  dhoro pas: songkhya = nijlekha_shuru(&bodlano path);
+  dhoro pr: songkhya = sub_path(sc, sec, &bodlano path);
+  dhoro a1: songkhya = emit(out, "  jodi lekha_mil(&");
+  dhoro a2: songkhya = emit_nij(out, parent_namevar);
+  dhoro a3: songkhya = emit(out, ", ");
+  dhoro a4: songkhya = emit_str_lit(out, &sname);
+  dhoro a5: songkhya = emit(out, ") {\n    dhoro bodlano sm_");
+  dhoro a6: songkhya = emit_nij(out, &path);
+  dhoro a7: songkhya = emit(out, ": ArgMatches = ");
+  dhoro a8: songkhya = emit_nij(out, parent_mvar);
+  dhoro a9: songkhya = emit(out, ".subcommand_matches();\n");
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon k < chunk_count(sc) {
+    jodi fill_helper_needed(sc, k, &path) {
+      dhoro s1: songkhya = emit(out, "    dhoro s");
+      dhoro s2: songkhya = jog_num(out, k);
+      dhoro s3: songkhya = emit(out, "_");
+      dhoro s4: songkhya = emit_nij(out, &path);
+      dhoro s5: songkhya = emit(out, ": bul = ");
+      dhoro s6: songkhya = emit_nij(out, prefix);
+      dhoro s7: songkhya = emit(out, "_chunk");
+      dhoro s8: songkhya = jog_num(out, k);
+      dhoro s9: songkhya = emit(out, "_fill_sub_");
+      dhoro s10: songkhya = emit_nij(out, &path);
+      dhoro s11: songkhya = emit(out, "(&sm_");
+      dhoro s12: songkhya = emit_nij(out, &path);
+      dhoro s13: songkhya = emit(out, ", &bodlano out.chunk");
+      dhoro s14: songkhya = jog_num(out, k);
+      dhoro s15: songkhya = emit(out, ");\n");
+    }
+    k = k + 1;
+  }
+  jodi sub_has_children(sc, sec) {
+    dhoro n1: songkhya = emit(out, "    dhoro bodlano name_");
+    dhoro n2: songkhya = emit_nij(out, &path);
+    dhoro n3: songkhya = emit(out, ": nijlekha = nijlekha_notun();\n    dhoro name_");
+    dhoro n4: songkhya = emit_nij(out, &path);
+    dhoro n5: songkhya = emit(out, "_s: songkhya = nijlekha_shuru(&bodlano name_");
+    dhoro n6: songkhya = emit_nij(out, &path);
+    dhoro n7: songkhya = emit(out, ");\n    dhoro has_");
+    dhoro n8: songkhya = emit_nij(out, &path);
+    dhoro n9: songkhya = emit(out, ": bul = sm_");
+    dhoro n10: songkhya = emit_nij(out, &path);
+    dhoro n11: songkhya = emit(out, ".subcommand_name(&bodlano name_");
+    dhoro n12: songkhya = emit_nij(out, &path);
+    dhoro n13: songkhya = emit(out, ");\n");
+    dhoro bodlano smvar: nijlekha = nijlekha_notun();
+    dhoro sms: songkhya = nijlekha_shuru(&bodlano smvar);
+    dhoro sm1: bul = lekha_jog(&bodlano smvar, "sm_");
+    dhoro sm2: songkhya = emit_nij(&bodlano smvar, &path);
+    dhoro bodlano nmvar: nijlekha = nijlekha_notun();
+    dhoro nms: songkhya = nijlekha_shuru(&bodlano nmvar);
+    dhoro nm1: bul = lekha_jog(&bodlano nmvar, "name_");
+    dhoro nm2: songkhya = emit_nij(&bodlano nmvar, &path);
+    dhoro bodlano child: songkhya = 1;
+    jotokkhon child < sc_sec_count(sc) {
+      jodi sc_sec_kind(sc, child) == SEC_SUB {
+        jodi sc_sec_parent(sc, child) == sec {
+          jodi emit_from_sub_chunked(sc, prefix, child, &smvar, &nmvar, out) != 0 { ferot 1; }
+        }
+      }
+      child = child + 1;
+    }
+  }
+  dhoro cl: songkhya = emit(out, "  }\n");
+  ferot 0;
+}
+kaj emit_from_sub_flat(sc: &Schema, sec: songkhya, parent_mvar: &nijlekha, parent_namevar: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano sname: nijlekha = nijlekha_notun();
+  dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+  dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
+  dhoro bodlano path: nijlekha = nijlekha_notun();
+  dhoro pas: songkhya = nijlekha_shuru(&bodlano path);
+  dhoro pr: songkhya = sub_path(sc, sec, &bodlano path);
+  dhoro a1: songkhya = emit(out, "  jodi lekha_mil(&");
+  dhoro a2: songkhya = emit_nij(out, parent_namevar);
+  dhoro a3: songkhya = emit(out, ", ");
+  dhoro a4: songkhya = emit_str_lit(out, &sname);
+  dhoro a5: songkhya = emit(out, ") {\n    out.");
+  dhoro a6: songkhya = emit_nij(out, &path);
+  dhoro a7: songkhya = emit(out, "_present = sotto;\n    dhoro bodlano sm_");
+  dhoro a8: songkhya = emit_nij(out, &path);
+  dhoro a9: songkhya = emit(out, ": ArgMatches = ");
+  dhoro a10: songkhya = emit_nij(out, parent_mvar);
+  dhoro a11: songkhya = emit(out, ".subcommand_matches();\n");
+  dhoro bodlano smvar: nijlekha = nijlekha_notun();
+  dhoro sms: songkhya = nijlekha_shuru(&bodlano smvar);
+  dhoro sm1: bul = lekha_jog(&bodlano smvar, "sm_");
+  dhoro sm2: songkhya = emit_nij(&bodlano smvar, &path);
+  dhoro bodlano asec: songkhya = 1;
+  jotokkhon asec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, asec) == SEC_SUBARG {
+      jodi sc_sec_parent(sc, asec) == sec {
+        dhoro bodlano pfx: nijlekha = nijlekha_notun();
+        dhoro pfs: songkhya = nijlekha_shuru(&bodlano pfx);
+        dhoro p1: songkhya = emit_nij(&bodlano pfx, &path);
+        dhoro p2: bul = lekha_jog(&bodlano pfx, "_");
+        jodi emit_fill(sc, asec * 10 + 0, &pfx, &smvar, out) != 0 { ferot 1; }
+        dhoro rp: songkhya = nijlekha_shuru(&bodlano pfx);
+      }
+    }
+    asec = asec + 1;
+  }
+  jodi sub_has_children(sc, sec) {
+    dhoro n1: songkhya = emit(out, "    dhoro has_");
+    dhoro n2: songkhya = emit_nij(out, &path);
+    dhoro n3: songkhya = emit(out, ": bul = sm_");
+    dhoro n4: songkhya = emit_nij(out, &path);
+    dhoro n5: songkhya = emit(out, ".subcommand_name(&bodlano out.");
+    dhoro n6: songkhya = emit_nij(out, &path);
+    dhoro n7: songkhya = emit(out, "_subcommand);\n");
+    dhoro bodlano nmvar: nijlekha = nijlekha_notun();
+    dhoro nms: songkhya = nijlekha_shuru(&bodlano nmvar);
+    dhoro nm1: bul = lekha_jog(&bodlano nmvar, "out.");
+    dhoro nm2: songkhya = emit_nij(&bodlano nmvar, &path);
+    dhoro nm3: bul = lekha_jog(&bodlano nmvar, "_subcommand");
+    dhoro bodlano child: songkhya = 1;
+    jotokkhon child < sc_sec_count(sc) {
+      jodi sc_sec_kind(sc, child) == SEC_SUB {
+        jodi sc_sec_parent(sc, child) == sec {
+          jodi emit_from_sub_flat(sc, child, &smvar, &nmvar, out) != 0 { ferot 1; }
+        }
+      }
+      child = child + 1;
+    }
+  }
+  dhoro cl: songkhya = emit(out, "  }\n");
+  ferot 0;
+}
+kaj emit_from_matches_nested(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  jodi chunk_count(sc) > 0 {
+    dhoro bodlano k: songkhya = 0;
+    jotokkhon k < chunk_count(sc) {
+      dhoro bodlano empty: nijlekha = nijlekha_notun();
+      dhoro es: songkhya = nijlekha_shuru(&bodlano empty);
+      jodi fill_helper_needed(sc, k, &empty) {
+        jodi emit_fill_helper(sc, prefix, k, &empty, out) != 0 { ferot 1; }
+      }
+      dhoro bodlano sec: songkhya = 1;
+      jotokkhon sec < sc_sec_count(sc) {
+        jodi sc_sec_kind(sc, sec) == SEC_SUB {
+          dhoro bodlano sub: nijlekha = nijlekha_notun();
+          dhoro subs: songkhya = nijlekha_shuru(&bodlano sub);
+          dhoro sr: songkhya = sub_path(sc, sec, &bodlano sub);
+          jodi fill_helper_needed(sc, k, &sub) {
+            jodi emit_fill_helper(sc, prefix, k, &sub, out) != 0 { ferot 1; }
+          }
+          dhoro r: songkhya = nijlekha_shuru(&bodlano sub);
+        }
+        sec = sec + 1;
+      }
+      k = k + 1;
+    }
+  }
+  dhoro a: songkhya = emit(out, "\nkaj ");
+  dhoro b: songkhya = emit_nij(out, prefix);
+  dhoro c: songkhya = emit(out, "_from_matches(m: &ArgMatches, out: &bodlano ");
+  dhoro d: songkhya = emit_nij(out, pascal_name);
+  dhoro e: songkhya = emit(out, "Args) -> bul {\n");
+  jodi chunk_count(sc) > 0 {
+    dhoro bodlano k: songkhya = 0;
+    jotokkhon k < chunk_count(sc) {
+      dhoro bodlano empty: nijlekha = nijlekha_notun();
+      dhoro es: songkhya = nijlekha_shuru(&bodlano empty);
+      jodi fill_helper_needed(sc, k, &empty) {
+        dhoro f1: songkhya = emit(out, "  dhoro f");
+        dhoro f2: songkhya = jog_num(out, k);
+        dhoro f3: songkhya = emit(out, ": bul = ");
+        dhoro f4: songkhya = emit_nij(out, prefix);
+        dhoro f5: songkhya = emit(out, "_chunk");
+        dhoro f6: songkhya = jog_num(out, k);
+        dhoro f7: songkhya = emit(out, "_fill_root(m, &bodlano out.chunk");
+        dhoro f8: songkhya = jog_num(out, k);
+        dhoro f9: songkhya = emit(out, ");\n");
+      }
+      k = k + 1;
+    }
+  } nahole {
+    dhoro bodlano sec: songkhya = 1;
+    jotokkhon sec < sc_sec_count(sc) {
+      jodi sc_sec_kind(sc, sec) == SEC_ARG {
+        dhoro bodlano empty: nijlekha = nijlekha_notun();
+        dhoro es: songkhya = nijlekha_shuru(&bodlano empty);
+        dhoro bodlano mv: nijlekha = nijlekha_notun();
+        dhoro mvs: songkhya = nijlekha_shuru(&bodlano mv);
+        dhoro mvj: bul = lekha_jog(&bodlano mv, "m");
+        jodi emit_fill(sc, sec * 10 + 0, &empty, &mv, out) != 0 { ferot 1; }
+      }
+      sec = sec + 1;
+    }
+  }
+  dhoro f: songkhya = emit(out, "  dhoro has_sub: bul = m.subcommand_name(&bodlano out.subcommand);\n");
+  dhoro bodlano mvar: nijlekha = nijlekha_notun();
+  dhoro mvs2: songkhya = nijlekha_shuru(&bodlano mvar);
+  dhoro mvj2: bul = lekha_jog(&bodlano mvar, "m");
+  dhoro bodlano nmvar: nijlekha = nijlekha_notun();
+  dhoro nms: songkhya = nijlekha_shuru(&bodlano nmvar);
+  dhoro nmj: bul = lekha_jog(&bodlano nmvar, "out.subcommand");
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      jodi sc_sec_parent(sc, sec) < 0 {
+        jodi chunk_count(sc) > 0 {
+          jodi emit_from_sub_chunked(sc, prefix, sec, &mvar, &nmvar, out) != 0 { ferot 1; }
+        } nahole {
+          jodi emit_from_sub_flat(sc, sec, &mvar, &nmvar, out) != 0 { ferot 1; }
+        }
+      }
+    }
+    sec = sec + 1;
+  }
+  dhoro z: songkhya = emit(out, "  ferot sotto;\n}\n");
+  ferot 0;
+}
 kaj emit_from_matches(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  jodi has_nested(sc) {
+    ferot emit_from_matches_nested(sc, prefix, pascal_name, out);
+  }
   jodi chunk_count(sc) > 0 {
     // fill helpers first (no forward references in Pirbaba)
     dhoro bodlano k: songkhya = 0;
@@ -5522,7 +6005,7 @@ kaj emit_from_matches(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, ou
           dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
           dhoro bodlano sub: nijlekha = nijlekha_notun();
           dhoro subs: songkhya = nijlekha_shuru(&bodlano sub);
-          dhoro sr: songkhya = sanitize(&sname, &bodlano sub);
+          dhoro sr: songkhya = sub_path(sc, sec, &bodlano sub);
           jodi fill_helper_needed(sc, k, &sub) {
             jodi emit_fill_helper(sc, prefix, k, &sub, out) != 0 { ferot 1; }
           }
@@ -5563,7 +6046,7 @@ kaj emit_from_matches(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, ou
         dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
         dhoro bodlano sub: nijlekha = nijlekha_notun();
         dhoro subs: songkhya = nijlekha_shuru(&bodlano sub);
-        dhoro sr: songkhya = sanitize(&sname, &bodlano sub);
+        dhoro sr: songkhya = sub_path(sc, sec, &bodlano sub);
         dhoro a1: songkhya = emit(out, "  jodi lekha_mil(&out.subcommand, ");
         dhoro a2: songkhya = emit_str_lit(out, &sname);
         dhoro a3: songkhya = emit(out, ") {\n    dhoro bodlano sm: ArgMatches = m.subcommand_matches();\n");
@@ -5602,7 +6085,10 @@ kaj emit_from_matches(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, ou
     jodi sc_sec_kind(sc, sec) == SEC_ARG {
       dhoro bodlano empty: nijlekha = nijlekha_notun();
       dhoro es: songkhya = nijlekha_shuru(&bodlano empty);
-      jodi emit_fill(sc, sec * 10 + 0, &empty, "m", out) != 0 { ferot 1; }
+      dhoro bodlano mv: nijlekha = nijlekha_notun();
+      dhoro mvs: songkhya = nijlekha_shuru(&bodlano mv);
+      dhoro mvj: bul = lekha_jog(&bodlano mv, "m");
+      jodi emit_fill(sc, sec * 10 + 0, &empty, &mv, out) != 0 { ferot 1; }
     }
     sec = sec + 1;
   }
@@ -5620,7 +6106,7 @@ kaj emit_from_matches(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, ou
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       dhoro a1: songkhya = emit(out, "  jodi lekha_mil(&out.subcommand, ");
       dhoro a2: songkhya = emit_str_lit(out, &sname);
       dhoro a3: songkhya = emit(out, ") {\n    out.");
@@ -5634,7 +6120,10 @@ kaj emit_from_matches(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, ou
       dhoro p1: songkhya = emit_nij(&bodlano pfx, &cur_sub);
       dhoro p2: bul = lekha_jog(&bodlano pfx, "_");
       // indent fill lines by 2 extra spaces is cosmetic; emit as-is
-      jodi emit_fill(sc, sec * 10 + 0, &pfx, "sm", out) != 0 { ferot 1; }
+      dhoro bodlano mv: nijlekha = nijlekha_notun();
+      dhoro mvs: songkhya = nijlekha_shuru(&bodlano mv);
+      dhoro mvj: bul = lekha_jog(&bodlano mv, "sm");
+      jodi emit_fill(sc, sec * 10 + 0, &pfx, &mv, out) != 0 { ferot 1; }
       dhoro r: songkhya = nijlekha_shuru(&bodlano pfx);
     }
     sec = sec + 1;
@@ -5683,14 +6172,22 @@ kaj emit_struct_fields(sc: &Schema, chunk_idx: songkhya, out: &bodlano nijlekha,
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       jodi in_chunk(ordinal, chunk_idx) {
         dhoro f1: songkhya = emit(out, "  ");
         dhoro f2: songkhya = emit_nij(out, &cur_sub);
         dhoro f3: songkhya = emit(out, "_present: bul,\n");
       }
+      jodi sub_has_children(sc, sec) {
+        jodi in_chunk(ordinal + 1, chunk_idx) {
+          dhoro f4: songkhya = emit(out, "  ");
+          dhoro f5: songkhya = emit_nij(out, &cur_sub);
+          jodi twin == 1 { dhoro f6: songkhya = emit(out, "_subcommand: String,\n"); }
+          nahole { dhoro f6: songkhya = emit(out, "_subcommand: nijlekha,\n"); }
+        }
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       dhoro mode: songkhya = unit_mode(sc, sec, ordinal, chunk_idx);
@@ -5792,6 +6289,34 @@ kaj emit_twin_present_one(fname: &nijlekha, prefix: &nijlekha, out: &bodlano nij
   dhoro g: songkhya = emit(out, "(args);\n");
   ferot 0;
 }
+// Twin conversion for a <path>_subcommand name field (Step
+// 11): same tmp + nij_to_string shape as a string-like arg.
+kaj emit_twin_string_one(fname: &nijlekha, prefix: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = emit(out, "  dhoro bodlano tmp_");
+  dhoro b: songkhya = emit_nij(out, fname);
+  dhoro c: songkhya = emit(out, ": nijlekha = nijlekha_notun();\n  dhoro tmp_");
+  dhoro d: songkhya = emit_nij(out, fname);
+  dhoro e: songkhya = emit(out, "_s: songkhya = nijlekha_shuru(&bodlano tmp_");
+  dhoro f: songkhya = emit_nij(out, fname);
+  dhoro g: songkhya = emit(out, ");\n  dhoro got_");
+  dhoro h: songkhya = emit_nij(out, fname);
+  dhoro k: songkhya = emit(out, ": bul = ");
+  dhoro l: songkhya = emit_nij(out, prefix);
+  dhoro m2: songkhya = emit(out, "_args_");
+  dhoro n: songkhya = emit_nij(out, fname);
+  dhoro o: songkhya = emit(out, "(args, &bodlano tmp_");
+  dhoro q: songkhya = emit_nij(out, fname);
+  dhoro r: songkhya = emit(out, ");\n  dhoro cv_");
+  dhoro u: songkhya = emit_nij(out, fname);
+  dhoro v: songkhya = emit(out, ": bul = ");
+  dhoro w: songkhya = emit_nij(out, prefix);
+  dhoro x: songkhya = emit(out, "_args_nij_to_string(&tmp_");
+  dhoro y: songkhya = emit_nij(out, fname);
+  dhoro z2: songkhya = emit(out, ", &bodlano out.");
+  dhoro aa: songkhya = emit_nij(out, fname);
+  dhoro ab: songkhya = emit(out, ");\n");
+  ferot 0;
+}
 // Conversion body for one twin chunk (chunk_idx >= 0) or the
 // whole flat twin (chunk_idx 0 - 1, subcommand included).
 kaj emit_twin_convert_body(sc: &Schema, chunk_idx: songkhya, prefix: &nijlekha, out: &bodlano nijlekha) -> songkhya {
@@ -5806,7 +6331,7 @@ kaj emit_twin_convert_body(sc: &Schema, chunk_idx: songkhya, prefix: &nijlekha, 
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
       jodi in_chunk(ordinal, chunk_idx) {
         dhoro bodlano fname: nijlekha = nijlekha_notun();
         dhoro fs: songkhya = nijlekha_shuru(&bodlano fname);
@@ -5815,8 +6340,18 @@ kaj emit_twin_convert_body(sc: &Schema, chunk_idx: songkhya, prefix: &nijlekha, 
         jodi emit_twin_present_one(&fname, prefix, out) != 0 { ferot 1; }
         dhoro r2: songkhya = nijlekha_shuru(&bodlano fname);
       }
+      jodi sub_has_children(sc, sec) {
+        jodi in_chunk(ordinal + 1, chunk_idx) {
+          dhoro bodlano cname: nijlekha = nijlekha_notun();
+          dhoro cns: songkhya = nijlekha_shuru(&bodlano cname);
+          dhoro c1: songkhya = emit_nij(&bodlano cname, &cur_sub);
+          dhoro c2: bul = lekha_jog(&bodlano cname, "_subcommand");
+          jodi emit_twin_string_one(&cname, prefix, out) != 0 { ferot 1; }
+          dhoro r3: songkhya = nijlekha_shuru(&bodlano cname);
+        }
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     jodi kind == SEC_ARG {
       dhoro mode: songkhya = unit_mode(sc, sec, ordinal, chunk_idx);
@@ -6009,6 +6544,47 @@ kaj emit_twin_get_body(fname: &nijlekha, recv: &lekha, out: &bodlano nijlekha) -
   dhoro k: songkhya = emit(out, ", i));\n    i = i + 1;\n  }\n  ferot sotto;\n}\n");
   ferot 0;
 }
+// Twin String getter for one field (Step 11: the
+// <path>_subcommand fields; arg fields keep their inline form
+// in emit_twin_getters below).
+kaj emit_twin_getter_one(sc: &Schema, fname: &nijlekha, ordinal: songkhya, prefix: &nijlekha, pascal_name: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro k: songkhya = ordinal / 8;
+  jodi chunk_count(sc) > 0 {
+    dhoro a: songkhya = emit(out, "\nkaj ");
+    dhoro b: songkhya = emit_nij(out, prefix);
+    dhoro c: songkhya = emit(out, "_args_en_chunk");
+    dhoro d: songkhya = jog_num(out, k);
+    dhoro e: songkhya = emit(out, "_get_");
+    dhoro f: songkhya = emit_nij(out, fname);
+    dhoro g: songkhya = emit(out, "(c: &");
+    dhoro h: songkhya = emit_nij(out, pascal_name);
+    dhoro i2: songkhya = emit(out, "ArgsEnChunk");
+    dhoro j2: songkhya = jog_num(out, k);
+    dhoro l2: songkhya = emit(out, ", out: &bodlano String) -> bul {\n");
+    jodi emit_twin_get_body(fname, "c", out) != 0 { ferot 1; }
+  }
+  dhoro a2: songkhya = emit(out, "\nkaj ");
+  dhoro b2: songkhya = emit_nij(out, prefix);
+  dhoro c2: songkhya = emit(out, "_args_en_");
+  dhoro d2: songkhya = emit_nij(out, fname);
+  dhoro e2: songkhya = emit(out, "(en: &");
+  dhoro f4: songkhya = emit_nij(out, pascal_name);
+  dhoro g2: songkhya = emit(out, "ArgsEn, out: &bodlano String) -> bul {\n");
+  jodi chunk_count(sc) > 0 {
+    dhoro h2: songkhya = emit(out, "  ferot ");
+    dhoro i3: songkhya = emit_nij(out, prefix);
+    dhoro j3: songkhya = emit(out, "_args_en_chunk");
+    dhoro l3: songkhya = jog_num(out, k);
+    dhoro m3: songkhya = emit(out, "_get_");
+    dhoro n3: songkhya = emit_nij(out, fname);
+    dhoro o3: songkhya = emit(out, "(&en.chunk");
+    dhoro q3: songkhya = jog_num(out, k);
+    dhoro r3: songkhya = emit(out, ", out);\n}\n");
+  } nahole {
+    jodi emit_twin_get_body(fname, "en", out) != 0 { ferot 1; }
+  }
+  ferot 0;
+}
 kaj emit_twin_getters(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano cur_sub: nijlekha = nijlekha_notun();
   dhoro css: songkhya = nijlekha_shuru(&bodlano cur_sub);
@@ -6021,9 +6597,17 @@ kaj emit_twin_getters(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, ou
       dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro z: songkhya = nijlekha_khali(&bodlano cur_sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano cur_sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano cur_sub);
+      jodi sub_has_children(sc, sec) {
+        dhoro bodlano cname: nijlekha = nijlekha_notun();
+        dhoro cns: songkhya = nijlekha_shuru(&bodlano cname);
+        dhoro c1: songkhya = emit_nij(&bodlano cname, &cur_sub);
+        dhoro c2: bul = lekha_jog(&bodlano cname, "_subcommand");
+        jodi emit_twin_getter_one(sc, &cname, ordinal + 1, prefix, pascal_name, out) != 0 { ferot 1; }
+        dhoro zc: songkhya = nijlekha_shuru(&bodlano cname);
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
-      ordinal = ordinal + 1;
+      ordinal = ordinal + sub_field_count(sc, sec);
     }
     dhoro bodlano is_arg: songkhya = 0;
     jodi kind == SEC_ARG { is_arg = 1; }
@@ -6111,7 +6695,7 @@ kaj emit_subcommand_helpers(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlek
       dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
       dhoro bodlano sub: nijlekha = nijlekha_notun();
       dhoro subs: songkhya = nijlekha_shuru(&bodlano sub);
-      dhoro sr: songkhya = sanitize(&sname, &bodlano sub);
+      dhoro sr: songkhya = sub_path(sc, sec, &bodlano sub);
       dhoro b: songkhya = emit(out, "kaj ");
       dhoro c: songkhya = emit_nij(out, prefix);
       dhoro d: songkhya = emit(out, "_sub_");
@@ -6119,6 +6703,19 @@ kaj emit_subcommand_helpers(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlek
       dhoro f: songkhya = emit(out, "() -> &lekha { ferot ");
       dhoro g: songkhya = emit_str_lit(out, &sname);
       dhoro h: songkhya = emit(out, "; }\n");
+      jodi sub_has_children(sc, sec) {
+        dhoro b3: songkhya = emit(out, "kaj ");
+        dhoro c3: songkhya = emit_nij(out, prefix);
+        dhoro d3: songkhya = emit(out, "_");
+        dhoro e3: songkhya = emit_nij(out, &sub);
+        dhoro f3: songkhya = emit(out, "_subcommand_of(args: &");
+        dhoro g3: songkhya = emit_nij(out, pascal_name);
+        dhoro h3: songkhya = emit(out, "Args, out: &bodlano nijlekha) -> bul {\n  ferot ");
+        dhoro i3: songkhya = emit_nij(out, prefix);
+        dhoro j3: songkhya = emit(out, "_args_");
+        dhoro l3: songkhya = emit_nij(out, &sub);
+        dhoro m3: songkhya = emit(out, "_subcommand(args, out);\n}\n");
+      }
       dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
     }
     sec = sec + 1;
@@ -6274,8 +6871,14 @@ kaj copy_keys(sc: &Schema, from_sec: songkhya, out_sc: &bodlano Schema, to_sec: 
         jodi clap_vec_str_copy(&sc.keys, i, &bodlano k) {
           jodi clap_vec_str_copy(&sc.vals, i, &bodlano v) {
             dhoro bodlano skip: songkhya = 0;
-            jodi skip_use_shared == 1 {
+            // skip mode 1: use_shared; mode 2 (Step 11
+            // resolve_nested): use_shared and parent, both
+            // consumed by expansion/resolution
+            jodi skip_use_shared >= 1 {
               jodi lekha_mil(&k, "use_shared") { skip = 1; }
+            }
+            jodi skip_use_shared == 2 {
+              jodi lekha_mil(&k, "parent") { skip = 1; }
             }
             jodi skip == 0 {
               dhoro bodlano meta: songkhya = 0;
@@ -6529,6 +7132,434 @@ kaj expand_shared(sc: &Schema, out_sc: &bodlano Schema) -> songkhya {
   }
   ferot 0;
 }
+// ---- nested build emission (Step 11) ----
+// Variable names match the flat scan below (sub<N> in section
+// order, s<N>a<M> / s<N>g<M> per owner), computed by counting
+// instead of by scan state so the tree can be emitted
+// depth-first: a parent Command variable exists before its
+// children call subcommand_new on it.
+kaj sub_no(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sec {
+    jodi sc_sec_kind(sc, s) == SEC_SUB { n = n + 1; }
+    s = s + 1;
+  }
+  ferot n;
+}
+kaj owner_no(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sec {
+    jodi sc_sec_kind(sc, s) == sc_sec_kind(sc, sec) {
+      jodi sc_sec_parent(sc, s) == sc_sec_parent(sc, sec) { n = n + 1; }
+    }
+    s = s + 1;
+  }
+  ferot n;
+}
+kaj emit_build_arg(sc: &Schema, sec: songkhya, cmdvar: &nijlekha, var: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano id: nijlekha = nijlekha_notun();
+  dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
+  jodi sc_get(sc, sec, "id", &bodlano id) == mittha {
+    dhoro e: songkhya = bhul_chhapao_line("error: schema: arg id is required");
+    ferot 1;
+  }
+  jodi valid_ident(&id) == mittha { ferot 1; }
+  dhoro bodlano t: nijlekha = nijlekha_notun();
+  dhoro ts: songkhya = nijlekha_shuru(&bodlano t);
+  dhoro tr: songkhya = arg_type(sc, sec, &bodlano t);
+  jodi type_known(&t) == mittha {
+    dhoro e: songkhya = bhul_chhapao_line("error: schema: unknown arg type");
+    ferot 1;
+  }
+  dhoro a: songkhya = emit(out, "  dhoro bodlano ");
+  dhoro b: songkhya = emit_nij(out, var);
+  dhoro c: songkhya = emit(out, ": Arg = ");
+  dhoro d: songkhya = emit_nij(out, cmdvar);
+  dhoro e2: songkhya = emit(out, ".arg_new(");
+  dhoro f: songkhya = emit_str_lit(out, &id);
+  dhoro g: songkhya = emit(out, ");\n");
+  jodi emit_arg(sc, sec, var, out) != 0 { ferot 1; }
+  ferot 0;
+}
+kaj emit_build_sub(sc: &Schema, sec: songkhya, parent_var: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano sname: nijlekha = nijlekha_notun();
+  dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+  jodi sc_get(sc, sec, "name", &bodlano sname) == mittha {
+    dhoro e: songkhya = bhul_chhapao_line("error: schema: subcommand name is required");
+    ferot 1;
+  }
+  dhoro bodlano var: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano var);
+  dhoro vr: songkhya = var_name("sub", sub_no(sc, sec), &bodlano var);
+  dhoro a: songkhya = emit(out, "  dhoro bodlano ");
+  dhoro b: songkhya = emit_nij(out, &var);
+  dhoro c: songkhya = emit(out, ": Command = ");
+  dhoro d: songkhya = emit_nij(out, parent_var);
+  dhoro e2: songkhya = emit(out, ".subcommand_new(");
+  dhoro f: songkhya = emit_str_lit(out, &sname);
+  dhoro g: songkhya = emit(out, ");\n");
+  jodi emit_cmd_keys(sc, sec, &var, 0, out) != 0 { ferot 1; }
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, s);
+    jodi sc_sec_parent(sc, s) == sec {
+      jodi kind == SEC_SUBARG {
+        dhoro bodlano avar: nijlekha = nijlekha_notun();
+        dhoro avs: songkhya = nijlekha_shuru(&bodlano avar);
+        dhoro v1: bul = lekha_jog(&bodlano avar, "s");
+        dhoro v2: songkhya = jog_num(&bodlano avar, sub_no(sc, sec));
+        dhoro v3: bul = lekha_jog(&bodlano avar, "a");
+        dhoro v4: songkhya = jog_num(&bodlano avar, owner_no(sc, s));
+        jodi emit_build_arg(sc, s, &var, &avar, out) != 0 { ferot 1; }
+        dhoro ra: songkhya = nijlekha_shuru(&bodlano avar);
+      }
+      jodi kind == SEC_SUBGROUP {
+        dhoro bodlano gvar: nijlekha = nijlekha_notun();
+        dhoro gvs: songkhya = nijlekha_shuru(&bodlano gvar);
+        dhoro v1: bul = lekha_jog(&bodlano gvar, "s");
+        dhoro v2: songkhya = jog_num(&bodlano gvar, sub_no(sc, sec));
+        dhoro v3: bul = lekha_jog(&bodlano gvar, "g");
+        dhoro v4: songkhya = jog_num(&bodlano gvar, owner_no(sc, s));
+        jodi emit_group(sc, s, &var, &gvar, out) != 0 { ferot 1; }
+        dhoro rg: songkhya = nijlekha_shuru(&bodlano gvar);
+      }
+    }
+    s = s + 1;
+  }
+  s = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, s) == SEC_SUB {
+      jodi sc_sec_parent(sc, s) == sec {
+        jodi emit_build_sub(sc, s, &var, out) != 0 { ferot 1; }
+      }
+    }
+    s = s + 1;
+  }
+  ferot 0;
+}
+// ---- nested subcommand resolution (Step 11) ----
+// Runs on the shared-expanded schema. Without any parent key
+// the schema is copied verbatim (generated output for existing
+// schemas is byte-identical). With parent keys: validate the
+// tree (unknown / ambiguous parent, cycle, depth over 16;
+// errors name the parent key and its line), then rewrite
+// depth-first -- root, root args/groups, then each subcommand
+// followed by its own args/groups and its children -- with
+// real parent section pointers and the parent keys consumed.
+kaj parent_error(line: songkhya, sname: &nijlekha, detail: &nijlekha) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro os: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro o1: bul = lekha_jog(&bodlano out, "error: schema:");
+  dhoro o2: songkhya = jog_num(&bodlano out, line);
+  dhoro o3: bul = lekha_jog(&bodlano out, ": key 'parent' of subcommand '");
+  dhoro o4: songkhya = emit_nij(&bodlano out, sname);
+  dhoro o5: bul = lekha_jog(&bodlano out, "': ");
+  dhoro o6: songkhya = emit_nij(&bodlano out, detail);
+  dhoro o7: bul = lekha_jog(&bodlano out, " (see docs/SCHEMA.md)");
+  dhoro o8: songkhya = err_print(&out);
+  dhoro o9: songkhya = bhul_chhapao_line("");
+  ferot 1;
+}
+kaj sub_name_count(sc: &Schema, name: &nijlekha) -> songkhya {
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      dhoro bodlano sname: nijlekha = nijlekha_notun();
+      dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+      jodi sc_get(sc, sec, "name", &bodlano sname) {
+        jodi nij_eq_early(&sname, name) { n = n + 1; }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
+    }
+    sec = sec + 1;
+  }
+  ferot n;
+}
+kaj sub_by_name(sc: &Schema, name: &nijlekha) -> songkhya {
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      dhoro bodlano sname: nijlekha = nijlekha_notun();
+      dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+      jodi sc_get(sc, sec, "name", &bodlano sname) {
+        jodi nij_eq_early(&sname, name) { ferot sec; }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
+    }
+    sec = sec + 1;
+  }
+  ferot 0 - 1;
+}
+// Parent section of a subcommand via its parent key, 0 - 1
+// when it has none (or the name does not resolve; validation
+// reports that separately).
+kaj parent_sec_of(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano parent: nijlekha = nijlekha_notun();
+  dhoro ps: songkhya = nijlekha_shuru(&bodlano parent);
+  jodi sc_get(sc, sec, "parent", &bodlano parent) == mittha { ferot 0 - 1; }
+  ferot sub_by_name(sc, &parent);
+}
+kaj copy_arg_with_variants(sc: &Schema, sec: songkhya, out_sc: &bodlano Schema, new_parent: songkhya) -> songkhya {
+  dhoro new_sec: songkhya = sc_add_sec(out_sc, sc_sec_kind(sc, sec), new_parent);
+  dhoro c: songkhya = copy_keys(sc, sec, out_sc, new_sec, 0);
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, s);
+    dhoro bodlano is_variant: songkhya = 0;
+    jodi kind == SEC_ARG_VARIANT { is_variant = 1; }
+    jodi kind == SEC_SUBARG_VARIANT { is_variant = 1; }
+    jodi is_variant == 1 {
+      jodi sc_sec_parent(sc, s) == sec {
+        dhoro vsec: songkhya = sc_add_sec(out_sc, kind, new_sec);
+        dhoro vc: songkhya = copy_keys(sc, s, out_sc, vsec, 0);
+      }
+    }
+    s = s + 1;
+  }
+  ferot 0;
+}
+kaj copy_sub_dfs(sc: &Schema, sec: songkhya, out_sc: &bodlano Schema, new_parent: songkhya) -> songkhya {
+  dhoro new_sec: songkhya = sc_add_sec(out_sc, SEC_SUB, new_parent);
+  dhoro c: songkhya = copy_keys(sc, sec, out_sc, new_sec, 2);
+  dhoro bodlano s: songkhya = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, s);
+    dhoro bodlano own: songkhya = 0;
+    jodi kind == SEC_SUBARG { own = 1; }
+    jodi kind == SEC_SUBGROUP { own = 1; }
+    jodi own == 1 {
+      jodi sc_sec_parent(sc, s) == sec {
+        jodi copy_arg_with_variants(sc, s, out_sc, new_sec) != 0 { ferot 1; }
+      }
+    }
+    s = s + 1;
+  }
+  s = 1;
+  jotokkhon s < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, s) == SEC_SUB {
+      jodi parent_sec_of(sc, s) == sec {
+        jodi copy_sub_dfs(sc, s, out_sc, new_sec) != 0 { ferot 1; }
+      }
+    }
+    s = s + 1;
+  }
+  ferot 0;
+}
+// Duplicate subcommand names at the same level, reported
+// before generated-field collisions would mask them. The
+// same name under different parents is allowed (Step 11).
+// Missing/invalid names are left to validate_fields.
+kaj check_dup_sub_level(sc: &Schema) -> songkhya {
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      dhoro bodlano sname: nijlekha = nijlekha_notun();
+      dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+      jodi sc_get(sc, sec, "name", &bodlano sname) {
+        jodi valid_ident(&sname) {
+          dhoro bodlano other: songkhya = 1;
+          jotokkhon other < sec {
+            jodi sc_sec_kind(sc, other) == SEC_SUB {
+              dhoro bodlano oname: nijlekha = nijlekha_notun();
+              dhoro ons: songkhya = nijlekha_shuru(&bodlano oname);
+              jodi sc_get(sc, other, "name", &bodlano oname) {
+                jodi nij_eq_early(&sname, &oname) {
+                  jodi parent_sec_of(sc, sec) == parent_sec_of(sc, other) {
+                    dhoro bodlano nkey: nijlekha = nijlekha_notun();
+                    dhoro nks: songkhya = nijlekha_shuru(&bodlano nkey);
+                    dhoro nkj: bul = lekha_jog(&bodlano nkey, "name");
+                    dhoro line: songkhya = sc_key_line(sc, sec, &nkey);
+                    dhoro bodlano parent: nijlekha = nijlekha_notun();
+                    dhoro ps: songkhya = nijlekha_shuru(&bodlano parent);
+                    dhoro bodlano msg: nijlekha = nijlekha_notun();
+                    dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+                    dhoro m1: bul = lekha_jog(&bodlano msg, "error: schema:");
+                    dhoro m2: songkhya = jog_num(&bodlano msg, line);
+                    dhoro m3: bul = lekha_jog(&bodlano msg, ": duplicate subcommand name '");
+                    dhoro m4: songkhya = emit_nij(&bodlano msg, &sname);
+                    jodi sc_get(sc, sec, "parent", &bodlano parent) {
+                      dhoro m5: bul = lekha_jog(&bodlano msg, "' at the same level (under '");
+                      dhoro m6: songkhya = emit_nij(&bodlano msg, &parent);
+                      dhoro m7: bul = lekha_jog(&bodlano msg, "'); rename one of them (the same name under different parents is allowed; see docs/SCHEMA.md)");
+                    } nahole {
+                      dhoro m5: bul = lekha_jog(&bodlano msg, "' at the same level (top level); rename one of them (the same name under different parents is allowed; see docs/SCHEMA.md)");
+                    }
+                    dhoro e: songkhya = err_print(&msg);
+                    dhoro e2: songkhya = bhul_chhapao_line("");
+                    ferot 1;
+                  }
+                }
+              }
+              dhoro ro: songkhya = nijlekha_shuru(&bodlano oname);
+            }
+            other = other + 1;
+          }
+        }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
+    }
+    sec = sec + 1;
+  }
+  ferot 0;
+}
+kaj resolve_nested(sc: &Schema, out_sc: &bodlano Schema) -> songkhya {
+  jodi check_dup_sub_level(sc) != 0 { ferot 1; }
+  dhoro bodlano any_parent: songkhya = 0;
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      jodi sc_has(sc, sec, "parent") { any_parent = 1; }
+    }
+    sec = sec + 1;
+  }
+  jodi any_parent == 0 {
+    dhoro rc: songkhya = copy_keys(sc, 0, out_sc, 0, 0);
+    sec = 1;
+    jotokkhon sec < sc_sec_count(sc) {
+      dhoro new_sec: songkhya = sc_add_sec(out_sc, sc_sec_kind(sc, sec), sc_sec_parent(sc, sec));
+      dhoro c: songkhya = copy_keys(sc, sec, out_sc, new_sec, 0);
+      sec = sec + 1;
+    }
+    ferot 0;
+  }
+  // validate names first so parent references can resolve
+  sec = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      dhoro bodlano sname: nijlekha = nijlekha_notun();
+      dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+      jodi sc_get(sc, sec, "name", &bodlano sname) == mittha {
+        dhoro e: songkhya = bhul_chhapao_line("error: schema: subcommand name is required");
+        ferot 1;
+      }
+      jodi valid_ident(&sname) == mittha {
+        ferot field_error("error: schema: subcommand name '", &sname, "' must be an identifier (letters, digits, -, _)");
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano sname);
+    }
+    sec = sec + 1;
+  }
+  sec = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      dhoro bodlano parent: nijlekha = nijlekha_notun();
+      dhoro ps: songkhya = nijlekha_shuru(&bodlano parent);
+      jodi sc_get(sc, sec, "parent", &bodlano parent) {
+        dhoro bodlano sname: nijlekha = nijlekha_notun();
+        dhoro sns: songkhya = nijlekha_shuru(&bodlano sname);
+        dhoro sg: bul = sc_get(sc, sec, "name", &bodlano sname);
+        dhoro bodlano pkey: nijlekha = nijlekha_notun();
+        dhoro pks: songkhya = nijlekha_shuru(&bodlano pkey);
+        dhoro pkj: bul = lekha_jog(&bodlano pkey, "parent");
+        dhoro line: songkhya = sc_key_line(sc, sec, &pkey);
+        jodi valid_ident(&parent) == mittha {
+          dhoro bodlano detail: nijlekha = nijlekha_notun();
+          dhoro ds: songkhya = nijlekha_shuru(&bodlano detail);
+          dhoro d1: bul = lekha_jog(&bodlano detail, "parent '");
+          dhoro d2: songkhya = emit_nij(&bodlano detail, &parent);
+          dhoro d3: bul = lekha_jog(&bodlano detail, "' is not a subcommand name (letters, digits, -, _; omit parent for a top-level subcommand)");
+          ferot parent_error(line, &sname, &detail);
+        }
+        dhoro matches: songkhya = sub_name_count(sc, &parent);
+        jodi matches == 0 {
+          dhoro bodlano detail: nijlekha = nijlekha_notun();
+          dhoro ds: songkhya = nijlekha_shuru(&bodlano detail);
+          dhoro d1: bul = lekha_jog(&bodlano detail, "unknown parent subcommand '");
+          dhoro d2: songkhya = emit_nij(&bodlano detail, &parent);
+          dhoro d3: bul = lekha_jog(&bodlano detail, "' (define a [[subcommand]] with that name, or omit parent for a top-level subcommand)");
+          ferot parent_error(line, &sname, &detail);
+        }
+        jodi matches > 1 {
+          dhoro bodlano detail: nijlekha = nijlekha_notun();
+          dhoro ds: songkhya = nijlekha_shuru(&bodlano detail);
+          dhoro d1: bul = lekha_jog(&bodlano detail, "parent subcommand '");
+          dhoro d2: songkhya = emit_nij(&bodlano detail, &parent);
+          dhoro d3: bul = lekha_jog(&bodlano detail, "' is ambiguous: the name is defined ");
+          dhoro d4: songkhya = jog_num(&bodlano detail, matches);
+          dhoro d5: bul = lekha_jog(&bodlano detail, " times and a parent reference must be unique; rename one of them");
+          ferot parent_error(line, &sname, &detail);
+        }
+        // cycle + depth: walk the parent chain
+        dhoro bodlano visited: vektor<songkhya> = vektor_notun::<songkhya>();
+        dhoro vs: songkhya = vektor_shuru(&bodlano visited);
+        dhoro bodlano cur: songkhya = sec;
+        dhoro bodlano walking: songkhya = 1;
+        jotokkhon walking == 1 {
+          dhoro bodlano seen: songkhya = 0;
+          dhoro bodlano vi: songkhya = 0;
+          jotokkhon vi < vektor_doirgho(&visited) {
+            dhoro bodlano vsec: songkhya = 0 - 1;
+            jodi clap_vec_word_copy(&visited, vi, &bodlano vsec) {
+              jodi vsec == cur { seen = 1; }
+            }
+            vi = vi + 1;
+          }
+          jodi seen == 1 {
+            dhoro bodlano detail: nijlekha = nijlekha_notun();
+            dhoro ds: songkhya = nijlekha_shuru(&bodlano detail);
+            dhoro d1: bul = lekha_jog(&bodlano detail, "parent chain is cyclic (");
+            dhoro bodlano ci: songkhya = 0;
+            jotokkhon ci < vektor_doirgho(&visited) {
+              dhoro bodlano csec: songkhya = 0 - 1;
+              dhoro cg: bul = clap_vec_word_copy(&visited, ci, &bodlano csec);
+              dhoro bodlano cname: nijlekha = nijlekha_notun();
+              dhoro cns: songkhya = nijlekha_shuru(&bodlano cname);
+              dhoro cng: bul = sc_get(sc, csec, "name", &bodlano cname);
+              jodi ci > 0 { dhoro dsep: bul = lekha_jog(&bodlano detail, " -> "); }
+              dhoro dn: songkhya = emit_nij(&bodlano detail, &cname);
+              dhoro rc2: songkhya = nijlekha_shuru(&bodlano cname);
+              ci = ci + 1;
+            }
+            dhoro bodlano cname2: nijlekha = nijlekha_notun();
+            dhoro cn2s: songkhya = nijlekha_shuru(&bodlano cname2);
+            dhoro cn2g: bul = sc_get(sc, cur, "name", &bodlano cname2);
+            dhoro dsep2: bul = lekha_jog(&bodlano detail, " -> ");
+            dhoro dn2: songkhya = emit_nij(&bodlano detail, &cname2);
+            dhoro dlast: bul = lekha_jog(&bodlano detail, "); break the cycle");
+            ferot parent_error(line, &sname, &detail);
+          }
+          dhoro vp: songkhya = vektor_dhokao(&bodlano visited, cur);
+          dhoro next: songkhya = parent_sec_of(sc, cur);
+          jodi next < 0 { walking = 0; }
+          nahole { cur = next; }
+        }
+        jodi vektor_doirgho(&visited) > 16 {
+          dhoro bodlano detail: nijlekha = nijlekha_notun();
+          dhoro ds: songkhya = nijlekha_shuru(&bodlano detail);
+          dhoro d1: bul = lekha_jog(&bodlano detail, "parent chain exceeds the maximum nesting depth of 16 subcommand levels");
+          ferot parent_error(line, &sname, &detail);
+        }
+      }
+    }
+    sec = sec + 1;
+  }
+  // depth-first rewrite
+  dhoro rc: songkhya = copy_keys(sc, 0, out_sc, 0, 2);
+  sec = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, sec);
+    dhoro bodlano root_own: songkhya = 0;
+    jodi kind == SEC_ARG { root_own = 1; }
+    jodi kind == SEC_GROUP { root_own = 1; }
+    jodi root_own == 1 {
+      jodi copy_arg_with_variants(sc, sec, out_sc, 0 - 1) != 0 { ferot 1; }
+    }
+    sec = sec + 1;
+  }
+  sec = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == SEC_SUB {
+      jodi sc_has(sc, sec, "parent") == mittha {
+        jodi copy_sub_dfs(sc, sec, out_sc, 0 - 1) != 0 { ferot 1; }
+      }
+    }
+    sec = sec + 1;
+  }
+  ferot 0;
+}
 kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano name: nijlekha = nijlekha_notun();
   dhoro ns: songkhya = nijlekha_shuru(&bodlano name);
@@ -6573,6 +7604,43 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
   dhoro cvs: songkhya = nijlekha_shuru(&bodlano cmdvar);
   dhoro cvr: bul = lekha_jog(&bodlano cmdvar, "cmd");
   jodi emit_cmd_keys(sc, 0, &cmdvar, 1, out) != 0 { ferot 1; }
+  // Step 11: nested schemas emit the command tree depth-first
+  // (parent variable before children); flat schemas keep the
+  // scan below byte-for-byte.
+  jodi has_nested(sc) {
+    dhoro bodlano nsec: songkhya = 1;
+    jotokkhon nsec < sc_sec_count(sc) {
+      dhoro nkind: songkhya = sc_sec_kind(sc, nsec);
+      jodi nkind == SEC_ARG {
+        dhoro bodlano avar: nijlekha = nijlekha_notun();
+        dhoro avs: songkhya = nijlekha_shuru(&bodlano avar);
+        dhoro vr: songkhya = var_name("a", owner_no(sc, nsec), &bodlano avar);
+        jodi emit_build_arg(sc, nsec, &cmdvar, &avar, out) != 0 { ferot 1; }
+        dhoro ra: songkhya = nijlekha_shuru(&bodlano avar);
+      }
+      jodi nkind == SEC_GROUP {
+        dhoro bodlano gvar: nijlekha = nijlekha_notun();
+        dhoro gvs: songkhya = nijlekha_shuru(&bodlano gvar);
+        dhoro vr: songkhya = var_name("g", owner_no(sc, nsec), &bodlano gvar);
+        jodi emit_group(sc, nsec, &cmdvar, &gvar, out) != 0 { ferot 1; }
+        dhoro rg: songkhya = nijlekha_shuru(&bodlano gvar);
+      }
+      nsec = nsec + 1;
+    }
+    nsec = 1;
+    jotokkhon nsec < sc_sec_count(sc) {
+      jodi sc_sec_kind(sc, nsec) == SEC_SUB {
+        jodi sc_sec_parent(sc, nsec) < 0 {
+          jodi emit_build_sub(sc, nsec, &cmdvar, out) != 0 { ferot 1; }
+        }
+      }
+      nsec = nsec + 1;
+    }
+    dhoro tail: songkhya = emit(out, "  ferot cmd;\n}\n");
+    jodi emit_getters(sc, &prefix, out) != 0 { ferot 1; }
+    jodi emit_struct(sc, &prefix, &pascal_name, out) != 0 { ferot 1; }
+    ferot 0;
+  }
   dhoro bodlano arg_idx: songkhya = 0;
   dhoro bodlano grp_idx: songkhya = 0;
   dhoro bodlano sub_idx: songkhya = 0;
@@ -6712,9 +7780,11 @@ kaj mul() -> songkhya {
   jodi parse_schema(&text, &bodlano sc) != 0 { ferot 1; }
   dhoro bodlano expanded: Schema = sc_new();
   jodi expand_shared(&sc, &bodlano expanded) != 0 { ferot 1; }
+  dhoro bodlano resolved: Schema = sc_new();
+  jodi resolve_nested(&expanded, &bodlano resolved) != 0 { ferot 1; }
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro os: songkhya = nijlekha_shuru(&bodlano out);
-  jodi generate(&expanded, &bodlano out) != 0 {
+  jodi generate(&resolved, &bodlano out) != 0 {
     dhoro e: songkhya = bhul_chhapao_line("error: schema generation failed (see above)");
     ferot 1;
   }

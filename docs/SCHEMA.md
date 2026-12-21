@@ -23,6 +23,9 @@ A TOML subset, one `key = value` per line:
   shared-group sections `[[shared]]`, `[[shared.arg]]`,
   `[[shared.group]]`, `[[shared.arg.variant]]`.
   A subcommand's args/groups follow their `[[subcommand]]`.
+  Nested subcommands use `parent = "<name>"` on a
+  `[[subcommand]]` (see Nested subcommands below); there is
+  no `[[subcommand.subcommand]]` section.
 - Values are typed and the type must match the key:
   - string: `"..."` (escapes `\"`, `\\`, `\n`, `\t`)
   - boolean: `true` / `false` (unquoted)
@@ -93,6 +96,7 @@ nothing there (it hides a subcommand from help).
 | `next_help_heading` | string | heading for following args |
 | `hide` | bool | hide subcommand from help |
 | `use_shared` | string-or-list | shared groups to expand here |
+| `parent` | string | subcommand only: name of the enclosing `[[subcommand]]` (nested subcommands below); rejected at the root |
 
 ## Arg keys
 
@@ -286,6 +290,72 @@ positional = true
 - The same group may be used at the root and in several
   subcommands; duplicate ids only error within one command.
 
+## Nested subcommands
+
+A `[[subcommand]]` with `parent = "<name>"` hangs under the
+subcommand of that name instead of the root, to any depth up
+to 16 levels:
+
+```toml
+name = "tool"
+
+[[subcommand]]
+name = "remote"
+about = "Manage remotes"
+
+[[subcommand]]
+name = "add"
+parent = "remote"
+about = "Add a remote"
+
+[[subcommand.arg]]
+id = "url"
+positional = true
+required = true
+```
+
+- `parent` is a name reference, like `use_shared`. Forward
+  references are allowed: a child may be defined before its
+  parent. The referenced name must be unique in the schema;
+  the same subcommand name under different parents is allowed
+  (fields are path-qualified), but then it cannot be a
+  `parent` reference.
+- A subcommand's `[[subcommand.arg]]` / `[[subcommand.group]]`
+  sections still follow their own `[[subcommand]]`, at any
+  depth. All command keys, arg keys, groups, relations,
+  variant overlays and `use_shared` work per level exactly as
+  at the top level; relation/group scope is the owning
+  subcommand. Parent required args still apply on the way
+  down (clap semantics): `greet add <file> remote <url>` in
+  `examples/derive`.
+- Errors, each naming the `parent` key and its line: unknown
+  parent, ambiguous parent (name defined more than once),
+  a parent chain that is cyclic (`a -> b -> a`, including
+  self-parenting), a chain deeper than 16 levels, and a
+  `parent` value that is not a subcommand name. Duplicate
+  subcommand names at the same level are an error naming the
+  second definition's line; `parent` at the root is an
+  unknown-key error.
+- Generated names flatten by ancestor path: fields
+  `<sub>_<subsub>_present` and `<sub>_<subsub>_<field>` (plus
+  the usual `<field>_present`), accessors
+  `<prefix>_args_<sub>_<subsub>_<field>`, ArgMatches getters
+  `<prefix>_<sub>_<subsub>_<field>` taking that subcommand's
+  matches, name helpers `<prefix>_sub_<sub>_<subsub>()`, and
+  the String twin mirrors all of it. Every subcommand with
+  children also gets a `<path>_subcommand` field (chosen
+  child name, empty when none) with accessor
+  `<prefix>_args_<path>_subcommand` and helper
+  `<prefix>_<path>_subcommand_of`, mirroring the root's
+  trailing `subcommand` field. `parse` / `try_parse` /
+  `try_parse_from` / `from_matches` traverse the whole tree;
+  completions/man/dynamic helpers are unchanged (they build
+  on `build_<prefix>_command()`).
+- Field order in the generated struct is depth-first: root
+  args, then each subcommand's present/name fields and args
+  followed by its children. Schemas without `parent` generate
+  byte-identical output to before Step 11.
+
 ## Generated surface
 
 For root `name = "greet"` (prefix `greet`, struct
@@ -295,8 +365,10 @@ For root `name = "greet"` (prefix `greet`, struct
 - ArgMatches getters `greet_<field>(m, ...)` and, for
   optional single-value fields, `greet_<field>_present(m)`.
 - Struct `GreetArgs` with one field per arg; subcommand args
-  flatten as `<sub>_<field>` plus `<sub>_present`, and a
-  trailing `subcommand` name field. Structs chunk at 8
+  flatten as `<sub>_<field>` plus `<sub>_present` (nested:
+  `<sub>_<subsub>_<field>`, plus a `<path>_subcommand` chosen-
+  child name field per parent subcommand), and a trailing
+  `subcommand` name field. Structs chunk at 8
   fields (max 56 flattened fields + `subcommand`).
 - Free-function accessors `greet_args_<field>(&args, ...)`
   and setters `greet_args_set_<field>(...)`; generated code
@@ -323,12 +395,11 @@ layout and chunking versus Step 9.
 
 ## Limits
 
-- **Nested subcommands are not supported** in the schema:
-  `[[subcommand.subcommand]]` is a specific schema error.
-  The library supports nesting; build the nested command
-  with the builder API, or use sibling subcommands. (The
-  derive emitters assume one subcommand level throughout:
-  field prefixes, fill helpers, accessors, twin struct.)
+- Nesting is at most 16 subcommand levels deep, and a
+  `parent` reference must name a subcommand whose name is
+  unique in the schema (see Nested subcommands). There is no
+  path form (`parent = "add/remote"` is an error); rename a
+  duplicated subcommand to nest under it.
 - Max 56 flattened struct fields (7 chunks of 8) plus the
   trailing `subcommand` field.
 - Multi-value/append `value_enum` fields hold the raw stored
