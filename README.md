@@ -7,19 +7,18 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 12 remainder (package 0.13.0, API-freeze candidate,
+**Status: Step 13 (package 0.14.0, API-freeze candidate,
 signed in the hosted registry; requires Pirbaba >= 0.12)
-— external-subcommand matches/global propagation and
-dump ordering fixed to upstream semantics, locale is
-per-Command (thread bleed 17.4% -> 0/5400 measured;
-library still not generally thread-safe), widened fuzz
-on a rebuilt harsher harness 3838/4200 exact (external
-trees 540/540 + 210/210; remaining families itemised in
-docs/PARITY.md — three fix slices were stopped by
-execution-risk flags and await the user's go-ahead),
-on top of Steps 1-11 (arena leak fix, derive nested
-subcommands, fuzz 3000/3000 exact on Step 9/10 trees,
-dynamic 52/52). 1.0 verdict still NOT_READY
+— clap 0.13.0 publish finished and live, typed f64 parse
+correctly rounded (0 ULP on a 2442-case corpus vs Rust),
+13 of 18 process globals removed (separate Command trees
+parse/render/complete concurrently, probe wrong-output
+~15% -> 0/10800; arena + env/tty cache remain
+process-wide by design), dynamic completion 923/923 and
+derive-generated trees 759/759 byte-exact vs real clap,
+Step 12 harness still 4200/4200 on the merged tree,
+help/bash/error perf narrowed (large bash 0.80x real
+clap, medium help 1.58x). 1.0 verdict still NOT_READY
 (docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
@@ -147,7 +146,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.13.0
+pirbaba add clap@0.14.0
 pirbaba fetch && pirbaba build
 ```
 

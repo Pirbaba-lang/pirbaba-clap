@@ -1,0 +1,260 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar thread;
+byabohar clap;
+// Step 13 thread/render probe: 9 threads, own Command each,
+// kind = idx % 3. Kinds differ in colour mode, Styles,
+// long-vs-short help and sequence-width mode, so any
+// process-global render state bleeding between threads shows
+// up as a wrong marker. Each iteration renders help once and
+// parses --bogus once (error render). Slot words (ptr arg):
+// 0 idx, 1 kind, 2 wrong_help, 3 wrong_err, 4 iters,
+// 5 wrong_color, 6 wrong_styles, 7 wrong_long, 8 wrong_width
+// Kind 0: ColorChoice::Always + Styles header 1;36 / error
+//   1;35, render_long_help (long_about LONGMARK present),
+//   sequence_width on.
+// Kind 1: ColorChoice::Never, render_help (no LONGMARK),
+//   sequence_width off.
+// Kind 2: ColorChoice::Auto (not a tty here, so plain),
+//   render_help, sequence_width off. Before Step 13 an Auto
+//   command picked up another thread's Always global, a
+//   Styles-less command picked up another thread's Styles,
+//   and long/short renders flipped each other.
+// Width marker: the about line is eight Bangla words at
+// term_width 13. Per-char width counts each word as 3, so
+// three fit a line (3+1+3+1+3 = 11); sequence width counts
+// each as 4, so only two fit (4+1+4 = 9, a third needs 14).
+// Three in a row therefore appear only in per-char renders.
+kaj contains(hay: &nijlekha, needle: &lekha) -> bul {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + needle.doirgho() <= nijlekha_doirgho(hay) {
+    dhoro bodlano ok: songkhya = 1;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < needle.doirgho() {
+      dhoro bodlano c: songkhya = 0;
+      onirapod { c = poro8(lekha_thikana(needle), j); }
+      jodi nijlekha_bait_e(hay, i + j) != c { ok = 0; }
+      j = j + 1;
+    }
+    jodi ok == 1 { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj has_esc(hay: &nijlekha) -> bul {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(hay) {
+    jodi nijlekha_bait_e(hay, i) == 27 { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj push(v: &bodlano vektor<nijlekha>, s: &lekha) -> songkhya {
+  dhoro bodlano x: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano x);
+  dhoro b: bul = lekha_jog(&bodlano x, s);
+  dhoro p: songkhya = vektor_dhokao_dhar(v, &bodlano x);
+  dhoro r: songkhya = nijlekha_shuru(&bodlano x);
+  ferot p;
+}
+kaj build_cmd(kind: songkhya) -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0")
+    .about("বাংলা বাংলা বাংলা বাংলা বাংলা বাংলা বাংলা বাংলা")
+    .long_about("LONGMARK বাংলা বাংলা বাংলা বাংলা বাংলা বাংলা বাংলা বাংলা")
+    .term_width(13);
+  jodi kind == 0 {
+    dhoro c1: Command = cmd.color(CLAP_COLOR_ALWAYS);
+    dhoro bodlano styles: Styles = Styles::notun().header("1;36").error("1;35");
+    dhoro c2: Command = cmd.styles(&styles);
+    dhoro c3: Command = cmd.sequence_width(sotto);
+  }
+  jodi kind == 1 {
+    dhoro c1: Command = cmd.color(CLAP_COLOR_NEVER);
+  }
+  dhoro bodlano nm: Arg = cmd.arg_new("name").long("name").help("Name").long_help("The long name help");
+  ferot cmd;
+}
+// returns bitmask of wrong markers in a help render:
+// 1 colour, 2 styles, 4 long, 8 width
+kaj help_wrong(kind: songkhya, help: &nijlekha) -> songkhya {
+  dhoro bodlano bad: songkhya = 0;
+  dhoro esc: bul = has_esc(help);
+  jodi kind == 0 {
+    jodi esc == mittha { bad = bad + 1; }
+    jodi contains(help, "[36m") == mittha { bad = bad + 2; }
+    jodi contains(help, "LONGMARK") == mittha { bad = bad + 4; }
+    jodi contains(help, "বাংলা বাংলা বাংলা") { bad = bad + 8; }
+  } nahole {
+    jodi esc { bad = bad + 1; }
+    jodi contains(help, "[36m") { bad = bad + 2; }
+    jodi contains(help, "LONGMARK") { bad = bad + 4; }
+    jodi contains(help, "বাংলা বাংলা বাংলা") == mittha { bad = bad + 8; }
+  }
+  ferot bad;
+}
+kaj err_wrong(kind: songkhya, msg: &nijlekha) -> songkhya {
+  dhoro esc: bul = has_esc(msg);
+  jodi kind == 0 {
+    jodi esc == mittha { ferot 1; }
+    jodi contains(msg, "[35m") == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi esc { ferot 1; }
+  ferot 0;
+}
+kaj worker(slot: songkhya) -> songkhya {
+  dhoro bodlano kind: songkhya = 0;
+  dhoro bodlano iters: songkhya = 0;
+  onirapod { kind = poro64(slot, 1); iters = poro64(slot, 4); }
+  dhoro bodlano cmd: Command = build_cmd(kind);
+  dhoro bodlano argv: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro a0: songkhya = vektor_shuru(&bodlano argv);
+  dhoro p0: songkhya = push(&bodlano argv, "demo");
+  dhoro p1: songkhya = push(&bodlano argv, "--bogus");
+  dhoro bodlano wrong_h: songkhya = 0;
+  dhoro bodlano wrong_e: songkhya = 0;
+  dhoro bodlano w_color: songkhya = 0;
+  dhoro bodlano w_styles: songkhya = 0;
+  dhoro bodlano w_long: songkhya = 0;
+  dhoro bodlano w_width: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < iters {
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano help);
+    jodi kind == 0 {
+      dhoro hr: songkhya = cmd.render_long_help(&bodlano help);
+    } nahole {
+      dhoro hr: songkhya = cmd.render_help(&bodlano help);
+    }
+    dhoro bad: songkhya = help_wrong(kind, &help);
+    jodi bad != 0 { wrong_h = wrong_h + 1; }
+    jodi (bad & 1) != 0 { w_color = w_color + 1; }
+    jodi (bad & 2) != 0 { w_styles = w_styles + 1; }
+    jodi (bad & 4) != 0 { w_long = w_long + 1; }
+    jodi (bad & 8) != 0 { w_width = w_width + 1; }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano help);
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { wrong_e = wrong_e + 1; }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e.message(&bodlano msg);
+        wrong_e = wrong_e + err_wrong(kind, &msg);
+        dhoro fr2: songkhya = nijlekha_mukto(&bodlano msg);
+      }
+    }
+    i = i + 1;
+  }
+  onirapod {
+    dhoro z2: songkhya = lekho64(slot, 2, wrong_h);
+    dhoro z3: songkhya = lekho64(slot, 3, wrong_e);
+    dhoro z5: songkhya = lekho64(slot, 5, w_color);
+    dhoro z6: songkhya = lekho64(slot, 6, w_styles);
+    dhoro z7: songkhya = lekho64(slot, 7, w_long);
+    dhoro z8: songkhya = lekho64(slot, 8, w_width);
+  }
+  ferot wrong_h + wrong_e;
+}
+kaj calibrate() -> songkhya {
+  // single-thread marker sanity: every kind must render its
+  // own markers before any thread starts
+  dhoro bodlano kind: songkhya = 0;
+  jotokkhon kind < 3 {
+    dhoro bodlano cmd: Command = build_cmd(kind);
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano help);
+    jodi kind == 0 {
+      dhoro hr: songkhya = cmd.render_long_help(&bodlano help);
+    } nahole {
+      dhoro hr: songkhya = cmd.render_help(&bodlano help);
+    }
+    dhoro a: songkhya = chhapao("calib kind=");
+    dhoro b: songkhya = songkhya_chhapao(kind);
+    dhoro c: songkhya = chhapao(" help_wrong=");
+    dhoro d: songkhya = songkhya_chhapao_line(help_wrong(kind, &help));
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano help);
+    kind = kind + 1;
+  }
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro cal: songkhya = calibrate();
+  dhoro bodlano iters: songkhya = 600;
+  dhoro bodlano slots: songkhya = 0;
+  onirapod { slots = boraddo(9 * 9 * 8); }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < 9 {
+    onirapod {
+      dhoro z0: songkhya = lekho64(slots, i * 9 + 0, i);
+      dhoro z1: songkhya = lekho64(slots, i * 9 + 1, i % 3);
+      dhoro z4: songkhya = lekho64(slots, i * 9 + 4, iters);
+    }
+    i = i + 1;
+  }
+  dhoro bodlano handles: songkhya = 0;
+  onirapod { handles = boraddo(9 * 8); }
+  i = 0;
+  jotokkhon i < 9 {
+    dhoro bodlano h: songkhya = 0;
+    onirapod { h = thread_spawn(worker, slots + i * 72); dhoro z: songkhya = lekho64(handles, i, h); }
+    i = i + 1;
+  }
+  dhoro bodlano tot_h: songkhya = 0;
+  dhoro bodlano tot_e: songkhya = 0;
+  dhoro bodlano tot_c: songkhya = 0;
+  dhoro bodlano tot_s: songkhya = 0;
+  dhoro bodlano tot_l: songkhya = 0;
+  dhoro bodlano tot_w: songkhya = 0;
+  i = 0;
+  jotokkhon i < 9 {
+    dhoro bodlano h: songkhya = 0;
+    onirapod { h = poro64(handles, i); }
+    dhoro bodlano t: Thread = thread_wrap(h);
+    dhoro joined: bikolpo<songkhya> = thread_join(&bodlano t);
+    dhoro bodlano wh: songkhya = 0;
+    dhoro bodlano we: songkhya = 0;
+    onirapod {
+      wh = poro64(slots, i * 9 + 2); we = poro64(slots, i * 9 + 3);
+      tot_c = tot_c + poro64(slots, i * 9 + 5);
+      tot_s = tot_s + poro64(slots, i * 9 + 6);
+      tot_l = tot_l + poro64(slots, i * 9 + 7);
+      tot_w = tot_w + poro64(slots, i * 9 + 8);
+    }
+    dhoro a: songkhya = chhapao("thread ");
+    dhoro b: songkhya = songkhya_chhapao(i);
+    dhoro c: songkhya = chhapao(" kind=");
+    dhoro d: songkhya = songkhya_chhapao(i % 3);
+    dhoro e: songkhya = chhapao(" wrong_help=");
+    dhoro f: songkhya = songkhya_chhapao(wh);
+    dhoro g: songkhya = chhapao(" wrong_err=");
+    dhoro h2: songkhya = songkhya_chhapao_line(we);
+    tot_h = tot_h + wh;
+    tot_e = tot_e + we;
+    i = i + 1;
+  }
+  dhoro a: songkhya = chhapao("TOTAL iters_per_thread=");
+  dhoro b: songkhya = songkhya_chhapao(iters);
+  dhoro c: songkhya = chhapao(" renders=");
+  dhoro d: songkhya = songkhya_chhapao(9 * iters * 2);
+  dhoro e: songkhya = chhapao(" wrong_help=");
+  dhoro f: songkhya = songkhya_chhapao(tot_h);
+  dhoro g: songkhya = chhapao(" wrong_err=");
+  dhoro h: songkhya = songkhya_chhapao(tot_e);
+  dhoro j: songkhya = chhapao(" wrong_color=");
+  dhoro k: songkhya = songkhya_chhapao(tot_c);
+  dhoro l: songkhya = chhapao(" wrong_styles=");
+  dhoro m2: songkhya = songkhya_chhapao(tot_s);
+  dhoro n: songkhya = chhapao(" wrong_long=");
+  dhoro o: songkhya = songkhya_chhapao(tot_l);
+  dhoro p: songkhya = chhapao(" wrong_width=");
+  dhoro q: songkhya = songkhya_chhapao_line(tot_w);
+  ferot 0;
+}

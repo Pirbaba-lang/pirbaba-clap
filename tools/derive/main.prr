@@ -1677,6 +1677,9 @@ kaj sc_get_int(sc: &Schema, sec: songkhya, key: &lekha, fallback: songkhya) -> s
 kaj is_multi_value(sc: &Schema, sec: songkhya) -> bul {
   jodi is_append(sc, sec) { ferot sotto; }
   jodi sc_get_bool(sc, sec, "trailing_var_arg") { ferot sotto; }
+  // Step 13: last = true is a Vec positional in derive
+  // (num_args 0.. after --), so it is multi-value too
+  jodi sc_get_bool(sc, sec, "last") { ferot sotto; }
   jodi sc_has(sc, sec, "value_delimiter") { ferot sotto; }
   jodi sc_has(sc, sec, "num_args") {
     jodi sc_get_int(sc, sec, "num_args", 1) > 1 { ferot sotto; }
@@ -2148,7 +2151,49 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
     dhoro lg: songkhya = emit(out, ");\n");
   }
   dhoro rlng: songkhya = nijlekha_shuru(&bodlano lng);
-  dhoro z3: songkhya = emit_line_str(sc, sec, "value_name:value_name", var, out);
+  // Step 13: derive sets value_name to the uppercased field
+  // name when unspecified; emit that default for value-taking
+  // args (bool/count flags take no value)
+  jodi sc_has(sc, sec, "value_name") {
+    dhoro z3: songkhya = emit_line_str(sc, sec, "value_name:value_name", var, out);
+  } nahole {
+    dhoro bodlano takes_value: songkhya = 1;
+    jodi lekha_mil(&t, "bool") { takes_value = 0; }
+    jodi lekha_mil(&t, "count") { takes_value = 0; }
+    dhoro bodlano act2: nijlekha = nijlekha_notun();
+    dhoro ac2s: songkhya = nijlekha_shuru(&bodlano act2);
+    jodi sc_get(sc, sec, "action", &bodlano act2) {
+      jodi lekha_mil(&act2, "set_true") { takes_value = 0; }
+      jodi lekha_mil(&act2, "set_false") { takes_value = 0; }
+      jodi lekha_mil(&act2, "count") { takes_value = 0; }
+    }
+    jodi sc_has(sc, sec, "num_args") {
+      jodi sc_get_int(sc, sec, "num_args", 1) == 0 { takes_value = 0; }
+    }
+    jodi takes_value == 1 {
+      dhoro bodlano id2: nijlekha = nijlekha_notun();
+      dhoro id2s: songkhya = nijlekha_shuru(&bodlano id2);
+      jodi sc_get(sc, sec, "id", &bodlano id2) {
+        dhoro bodlano upper: nijlekha = nijlekha_notun();
+        dhoro ups: songkhya = nijlekha_shuru(&bodlano upper);
+        dhoro bodlano ui: songkhya = 0;
+        jotokkhon ui < nijlekha_doirgho(&id2) {
+          dhoro bodlano ub: songkhya = b_at(&id2, ui);
+          jodi ub >= 97 { jodi ub <= 122 { ub = ub - 32; } }
+          jodi ub == 45 { ub = 95; }
+          dhoro uok: bul = bait_jog(&bodlano upper, ub);
+          ui = ui + 1;
+        }
+        dhoro va: songkhya = emit(out, "  ");
+        dhoro vb: songkhya = emit_nij(out, var);
+        dhoro vc: songkhya = emit(out, " = ");
+        dhoro vd: songkhya = emit_nij(out, var);
+        dhoro ve: songkhya = emit(out, ".value_name(");
+        dhoro vf: songkhya = emit_str_lit(out, &upper);
+        dhoro vg: songkhya = emit(out, ");\n");
+      }
+    }
+  }
   dhoro z4: songkhya = emit_line_str(sc, sec, "help:help", var, out);
   dhoro z5: songkhya = emit_line_str(sc, sec, "long_help:long_help", var, out);
   dhoro z6: songkhya = emit_line_bool(sc, sec, "required:required", var, out);
@@ -2245,6 +2290,21 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
     dhoro z25: songkhya = emit_line_int(sc, sec, "num_args_max:num_args_max", var, out);
   }
   dhoro z23: songkhya = emit_line_int(sc, sec, "num_args:num_args", var, out);
+  // Step 13: last positional defaults to num_args 0.. (derive
+  // Vec with last = true) unless num_args keys say otherwise
+  jodi sc_get_bool(sc, sec, "last") {
+    dhoro bodlano has_na: songkhya = 0;
+    jodi sc_has(sc, sec, "num_args") { has_na = 1; }
+    jodi sc_has(sc, sec, "num_args_min") { has_na = 1; }
+    jodi sc_has(sc, sec, "num_args_max") { has_na = 1; }
+    jodi has_na == 0 {
+      dhoro la: songkhya = emit(out, "  ");
+      dhoro lb: songkhya = emit_nij(out, var);
+      dhoro lc: songkhya = emit(out, " = ");
+      dhoro ld: songkhya = emit_nij(out, var);
+      dhoro le: songkhya = emit(out, ".num_args_min(0);\n");
+    }
+  }
   dhoro z26: songkhya = emit_line_str(sc, sec, "value_delimiter:value_delimiter", var, out);
   dhoro z27: songkhya = emit_line_bool(sc, sec, "allow_hyphen_values:allow_hyphen_values", var, out);
   dhoro z28: songkhya = emit_line_bool(sc, sec, "allow_negative_numbers:allow_negative_numbers", var, out);
@@ -6931,6 +6991,59 @@ kaj shared_sec_by_name(sc: &Schema, name: &nijlekha) -> songkhya {
 }
 // target 0 = root command; target > 0 = subcommand section
 // (target - 1) in the expanded schema.
+// Step 13: clap derive registers an implicit ArgGroup per
+// struct/variant/flatten target: id = PascalCase struct name,
+// multiple(true), members = direct arg fields. With a flatten
+// field the members list is empty (upstream HACK in
+// clap_derive args.rs). The group is observable in ArgMatches
+// ids, so expansion injects it as an ordinary group section.
+kaj add_implicit_group(out_sc: &bodlano Schema, group_kind: songkhya, parent: songkhya, raw_name: &nijlekha, members: &nijlekha) -> songkhya {
+  dhoro bodlano gid: nijlekha = nijlekha_notun();
+  dhoro gs: songkhya = nijlekha_shuru(&bodlano gid);
+  dhoro gr: songkhya = pascal(raw_name, &bodlano gid);
+  dhoro new_sec: songkhya = sc_add_sec(out_sc, group_kind, parent);
+  dhoro bodlano k1: nijlekha = nijlekha_notun();
+  dhoro k1s: songkhya = nijlekha_shuru(&bodlano k1);
+  dhoro k1r: bul = lekha_jog(&bodlano k1, "id");
+  dhoro a1: songkhya = sc_add(out_sc, new_sec, &k1, &gid, VAL_STRING);
+  dhoro bodlano k2: nijlekha = nijlekha_notun();
+  dhoro k2s: songkhya = nijlekha_shuru(&bodlano k2);
+  dhoro k2r: bul = lekha_jog(&bodlano k2, "args");
+  dhoro a2: songkhya = sc_add(out_sc, new_sec, &k2, members, VAL_LIST);
+  dhoro bodlano k3: nijlekha = nijlekha_notun();
+  dhoro k3s: songkhya = nijlekha_shuru(&bodlano k3);
+  dhoro k3r: bul = lekha_jog(&bodlano k3, "multiple");
+  dhoro bodlano v3: nijlekha = nijlekha_notun();
+  dhoro v3s: songkhya = nijlekha_shuru(&bodlano v3);
+  dhoro v3r: bul = lekha_jog(&bodlano v3, "true");
+  dhoro a3: songkhya = sc_add(out_sc, new_sec, &k3, &v3, VAL_BOOL);
+  ferot 0;
+}
+kaj collect_member_ids(sc: &Schema, arg_kind: songkhya, parent: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    jodi sc_sec_kind(sc, sec) == arg_kind {
+      dhoro bodlano take: songkhya = 1;
+      jodi parent >= 0 {
+        jodi sc_sec_parent(sc, sec) != parent { take = 0; }
+      }
+      jodi take == 1 {
+        dhoro bodlano id: nijlekha = nijlekha_notun();
+        dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
+        jodi sc_get(sc, sec, "id", &bodlano id) {
+          jodi nijlekha_doirgho(out) > 0 {
+            dhoro comma: bul = lekha_jog(out, ",");
+          }
+          dhoro jr: songkhya = emit_nij(out, &id);
+        }
+        dhoro r: songkhya = nijlekha_shuru(&bodlano id);
+      }
+    }
+    sec = sec + 1;
+  }
+  ferot 0;
+}
 kaj clone_shared_into(sc: &Schema, shared_sec: songkhya, out_sc: &bodlano Schema, target: songkhya) -> songkhya {
   dhoro bodlano map_old: vektor<songkhya> = vektor_notun::<songkhya>();
   dhoro mos: songkhya = vektor_shuru(&bodlano map_old);
@@ -6970,6 +7083,17 @@ kaj clone_shared_into(sc: &Schema, shared_sec: songkhya, out_sc: &bodlano Schema
       }
     }
     sec = sec + 1;
+  }
+  // implicit flatten group (Step 13)
+  dhoro bodlano sh_name: nijlekha = nijlekha_notun();
+  dhoro shs: songkhya = nijlekha_shuru(&bodlano sh_name);
+  jodi sc_get(sc, shared_sec, "name", &bodlano sh_name) {
+    dhoro bodlano members: nijlekha = nijlekha_notun();
+    dhoro ms: songkhya = nijlekha_shuru(&bodlano members);
+    dhoro mc: songkhya = collect_member_ids(sc, SEC_SHARED_ARG, shared_sec, &bodlano members);
+    dhoro bodlano gkind: songkhya = SEC_GROUP;
+    jodi target > 0 { gkind = SEC_SUBGROUP; }
+    dhoro ig: songkhya = add_implicit_group(out_sc, gkind, target - 1, &sh_name, &members);
   }
   ferot 0;
 }
@@ -7083,6 +7207,18 @@ kaj expand_shared(sc: &Schema, out_sc: &bodlano Schema) -> songkhya {
   // root keys, then root shared expansion, then own sections
   dhoro rc: songkhya = copy_keys(sc, 0, out_sc, 0, 1);
   jodi expand_use_list(sc, 0, out_sc, 0) != 0 { ferot 1; }
+  // implicit root struct group (Step 13); members empty when
+  // the root flattens a shared group (upstream HACK)
+  dhoro bodlano root_name: nijlekha = nijlekha_notun();
+  dhoro rns: songkhya = nijlekha_shuru(&bodlano root_name);
+  jodi sc_get(sc, 0, "name", &bodlano root_name) {
+    dhoro bodlano members: nijlekha = nijlekha_notun();
+    dhoro ms: songkhya = nijlekha_shuru(&bodlano members);
+    jodi sc_has(sc, 0, "use_shared") == mittha {
+      dhoro mc: songkhya = collect_member_ids(sc, SEC_ARG, 0 - 1, &bodlano members);
+    }
+    dhoro ig: songkhya = add_implicit_group(out_sc, SEC_GROUP, 0 - 1, &root_name, &members);
+  }
   dhoro bodlano map_old: vektor<songkhya> = vektor_notun::<songkhya>();
   dhoro mos: songkhya = vektor_shuru(&bodlano map_old);
   dhoro bodlano map_new: vektor<songkhya> = vektor_notun::<songkhya>();
@@ -7101,6 +7237,17 @@ kaj expand_shared(sc: &Schema, out_sc: &bodlano Schema) -> songkhya {
         dhoro c: songkhya = copy_keys(sc, sec, out_sc, new_sec, 1);
         dhoro p: songkhya = map_put(&bodlano map_old, &bodlano map_new, sec, new_sec);
         jodi expand_use_list(sc, sec, out_sc, new_sec + 1) != 0 { ferot 1; }
+        // implicit subcommand struct group (Step 13)
+        dhoro bodlano sub_name2: nijlekha = nijlekha_notun();
+        dhoro sns2: songkhya = nijlekha_shuru(&bodlano sub_name2);
+        jodi sc_get(sc, sec, "name", &bodlano sub_name2) {
+          dhoro bodlano members: nijlekha = nijlekha_notun();
+          dhoro ms: songkhya = nijlekha_shuru(&bodlano members);
+          jodi sc_has(sc, sec, "use_shared") == mittha {
+            dhoro mc: songkhya = collect_member_ids(sc, SEC_SUBARG, sec, &bodlano members);
+          }
+          dhoro ig: songkhya = add_implicit_group(out_sc, SEC_SUBGROUP, new_sec, &sub_name2, &members);
+        }
       }
       dhoro bodlano plain: songkhya = 0;
       jodi kind == SEC_ARG { plain = 1; }
@@ -7759,7 +7906,7 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
 
 kaj mul() -> songkhya {
   dhoro bodlano cmd: Command = Command::notun("pirbaba-clap-derive");
-  cmd = cmd.version("0.13.0");
+  cmd = cmd.version("0.14.0");
   cmd = cmd.about("Generate Pirbaba builder code + typed struct from a schema");
   dhoro bodlano schema_arg: Arg = cmd.arg_new("schema");
   schema_arg = schema_arg.help("Schema file (TOML subset)").required(sotto);

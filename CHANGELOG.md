@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.14.0 — Step 13 (2026-12-21/22)
+
+User ordered "Step 13 sob chalao" (all directions).
+**0.14.0 is the clap package version; the Pirbaba
+compiler is still 0.12.0** (compiler 0.13 checked at
+start, mid-step and before push — unreleased; nothing
+built on unreleased main). Requires Pirbaba >= 0.12.
+Signed in the hosted registry with the project Ed25519
+key. 1.0 verdict still NOT_READY
+(docs/RELEASE_1_0_GATES.md). Also finished: clap 0.13.0
+publish (staged in Step 12 remainder) is now live.
+
+Breaking (named, pre-1.0 minor; exactness fixes toward
+upstream clap 4.6.10 — output bytes change toward
+upstream):
+- Derive: `value_name` defaults to the uppercased id;
+  implicit per-struct/subcommand/shared ArgGroups
+  (upstream derive semantics, empty when flatten
+  present); `last = true` is multi-value with
+  `num_args 0..` default. Generated example
+  regenerated; one stale test expectation updated
+  (`<file>` -> `<FILE>`).
+- Dynamic/AOT completions: PathCompleter ordering,
+  explicit empty bin name used as-is, hidden
+  args/subcommands included in all 5 shells, multicall
+  root has no help/version flags in shells/man,
+  bool/boolish possible values in bash/zsh/fish/man,
+  bash positional possible values + hyphen
+  `__subcmd__` segments, zsh optional-value `::`,
+  conflict exclusion lists, positional cardinality,
+  elvish/powershell context order, zsh option spec
+  without explicit `value_name` spells `: :_default`
+  (was `:<id>:_default`).
+- Parse/render: `arg_required_else_help` counts
+  explicit cli/env values (bare `--` does not defeat
+  help); usage `[-- <NAME>...]` last form;
+  `render_version` always `"{name} {ver}\n"` with
+  long/short fallback; group `value_source` max-rank;
+  count repeats add group entries; `render_long_help`
+  forces long format; multicall render usage spells
+  the command name.
+- Thread state: colour/Styles/width/long-help and
+  parse/completion scratch state no longer leak between
+  Commands or threads (13 of 18 process globals
+  removed). Stale state from a previous parse/render of
+  a different Command no longer carries over;
+  `arg_required_else_help` always short help,
+  `render_version` always short.
+- New free functions (additive): `clap_candidate_add_prefix`,
+  `clap_arg_path_stdio`, `clap_arg_path_current_dir`.
+- Derive tool version now tracks the package (0.14.0).
+
+- **A publish**: clap 0.13.0 live (registry commit
+  9673328, static check green, signature verified,
+  consumer smoke); 0.14.0 signed + live the same way.
+- **B f64**: correctly-rounded typed parse, 0 ULP on
+  2442-case corpus vs Rust (before: exact 469/2442,
+  median 3 ULP, max 19 ULP) + 234 adversarial exact.
+- **C performance**: medium help 2.68x -> 1.58x, bash
+  2.72x -> 1.32x, error 6.02x -> 5.00x, parse 1.85x ->
+  1.55x; large help 2.38x -> 1.68x, bash 3.96x ->
+  0.80x, error 4.07x -> 3.84x, parse 0.51x vs real
+  clap (rebuild-per-iteration). Binary 802,816 B vs
+  Rust 1,301,440 B.
+- **D globals**: 13/18 removed; thread probe wrong
+  help/error ~15% -> 0/10800. Arena + env/tty cache
+  remain process-wide, documented.
+- **E fuzz**: dynamic 923/923, derive trees 759/759,
+  styled+locale sane 1134/1134; merged regression
+  Step 12 harness 4200/4200 + dynamic 923/923.
+- **F release**: in-binary 430 -> **448/448** (+18 f64,
+  0 changed), shell pass=164, robustness 369/369,
+  API-docs names=468, zero Python. No new compiler
+  problems.
+
 ## 0.13.0 — Step 12 remainder (2026-12-21)
 
 The three flag-blocked Step 12 slices, run on the user's

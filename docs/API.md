@@ -1,36 +1,61 @@
-# pirbaba-clap API reference (Step 12)
+# pirbaba-clap API reference (Step 13)
 
-Complete public surface of `src/lib.prr` at package 0.13.0
+Complete public surface of `src/lib.prr` at package 0.14.0
 (requires Pirbaba >= 0.12): **413 methods + 90 free
 functions + 4 macros + 89 constants** (463 names per
 `scripts/check_api_docs.sh`, which enforces missing=0;
 Step 11 added 11 arena names, no methods — CL36
 headroom untouched).
-Thread-safety: **not thread-safe / not reentrant** in
-general — the library keeps process-global state (colour
-mode, long-help mode, styles, width mode, dynamic
-completion, last-matches, remaining tokens, env cache,
-arena). Step 12 removed the one demonstrated bleed:
-locale is now per-Command state only (no render-in-flight
-global), so concurrent help/error renders of *separate*
-Commands in different locales no longer mix (9 threads,
-5400 renders: ~17% wrong-locale before, 0 after;
-`tests/thread_locale`). That is a locale-isolation
-guarantee, not a thread-safety claim: other globals can
-still bleed (e.g. an Auto-colour Command can pick up
-another thread's Always mode; long-help vs short-help
-renders race), and concurrent parse/render remains
-unsupported. Sharing one Command across threads is not
-prevented by the type system (`&Command` is Sync) —
-don't: parse/render mutate the Command buffer (bin name,
-built flag, injected globals, display-order finalize),
-and `clap_set_locale`/builder calls race with renders of
-the same Command. Safe patterns: build and set locale
-before spawning; one Command tree per thread; or
-serialize all clap calls behind a mutex; or one process
-per parse. Sequential reuse of one Command (parse/render
-repeatedly, locale changed between renders) is supported
-and tested. Handles are raw word buffers;
+Thread-safety (Step 13): concurrent use of *separate*
+Command trees is supported for parse, help/version/error
+rendering and completion generation; sharing handles is
+not. There is no render/parse-in-flight process-global
+state left: locale (Step 12), colour choice, Styles and
+sequence-width mode resolve from the Command being
+rendered/parsed (a parent's colour/Styles/width settings
+propagate into a subcommand at parse time, as before;
+rendering a subcommand directly uses the subcommand's own
+settings, and an Auto-colour Command no longer picks up
+another parse's Always mode, nor a Styles-less Command
+another Command's Styles, nor an error another Command's
+styling); long-vs-short help is threaded explicitly
+through the renderers; parse-in-flight state (innermost
+matches, only-positional flag, remaining tokens) lives in
+a per-parse context; dynamic-completion arg index and the
+static-completion canonical list are explicit parameters;
+suggestion search (jaro) uses local state. Evidence:
+`tests/thread_locale` (9 threads, 5400 renders, ~17%
+wrong-locale before Step 12, 0 after) and
+`tests/thread_render` (9 threads x 600 help renders + 600
+error parses, kinds cycling Always+Styles+long-help+
+sequence-width / Never+short / Auto+short: before Step 13
+822-971 of 5400 help renders and 689-760 of 5400 errors
+carried another thread's colour/Styles/long/width markers,
+0 of 10800 after). Still **unsupported**: (1) sharing one
+Command (or an Arg/Styles handle registered in two trees)
+across threads — parse/render mutate the Command buffer
+(bin name, usage prefix, built flag, injected globals,
+display-order finalize, lookup index) and builder /
+`clap_set_locale` calls race with renders of the same
+Command; the type system does not prevent this
+(`&Command` is Sync), so don't. (2) The arena: one
+process-wide epoch by design — `clap_arena_begin/reset/end`
+and any parse/render while it is on must be serialized
+with every other clap call; concurrent parses need the
+arena off (the default). (3) Mutating the std env overlay
+(`poribesh_bosao`/`poribesh_muchho`) concurrently with
+renders. The only remaining process-global state is the
+env/tty cache (cached COLUMNS width and NO_COLOR/tty
+colour result): both are pure functions of the immutable
+base environment and tty-ness, bypassed whenever the env
+overlay has an entry for the name, so concurrent first
+renders store the same value; accepted staleness is
+terminal resize / fd redirection after the first render.
+Safe patterns: build each Command tree before spawning,
+one tree per thread, arena off; or serialize all clap
+calls behind a mutex; or one process per parse.
+Sequential reuse of one Command (parse/render repeatedly,
+locale changed between renders) is supported and tested. Handles are raw word buffers;
 forging a handle is undefined behaviour. Dynamic
 completion is triggered by the `COMPLETE` env var via
 `complete_env`. Semver policy: docs/RELEASE_1_0_GATES.md. Signatures are copied as written in source;
@@ -579,9 +604,9 @@ No methods (CL36 cap): use the `clap_candidate_*` / `clap_completer_*` free func
 | `clap_generate_string(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano String) -> songkhya` | English String out-param variant of `clap_generate`. |
 | `clap_generate_to_file(shell: songkhya, cmd: &Command, bin: &lekha, path: &lekha) -> songkhya` | Generate AOT completions and write them to `path`; returns bytes written / negative on error. |
 | `clap_complete_candidates(cmd: &Command, words: &vektor<nijlekha>, out: &bodlano vektor<nijlekha>) -> songkhya` | Values-only dynamic candidate helper: words after bin name, last word = current prefix; fills `out` with candidate values (help dropped), returns count. |
-| `clap_complete_registration(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano nijlekha) -> songkhya` | Render the dynamic-completion registration script for shell/bin into `out`; 0 ok, -1 bad shell. |
+| `clap_complete_registration(shell: songkhya, cmd: &Command, bin: &lekha, out: &bodlano nijlekha) -> songkhya` | Render the dynamic-completion registration script for shell/bin into `out` (bin explicit, used as-is incl. empty); 0 ok, -1 bad shell. |
 | `clap_complete_registration_with(shell: songkhya, cmd: &Command, completer: &lekha, out: &bodlano nijlekha) -> songkhya` | Registration script with explicit completer path (bin defaults to command bin_name/name); 0 ok, -1 bad shell. |
-| `clap_complete_env_exit(cmd: &Command, bin: &lekha) -> songkhya` | Non-exiting form: -1 not completion, 0 handled, 2 upstream error printed to stderr. |
+| `clap_complete_env_exit(cmd: &Command, bin: &lekha) -> songkhya` | Non-exiting form: -1 not completion, 0 handled, 2 upstream error printed to stderr. Bin is explicit (upstream CompleteEnv::bin), used as-is incl. empty. |
 | `clap_complete_env_with(cmd: &Command, bin: &lekha, completer: &lekha) -> songkhya` | clap_complete_env_exit with explicit completer path (used as-is, incl. empty). |
 | `clap_complete_env_with_nij(cmd: &Command, bin: &nijlekha, completer: &nijlekha) -> songkhya` | clap_complete_env_with for dynamically built nijlekha bin/completer strings. |
 | `clap_complete_env_var(cmd: &Command, var: &lekha, bin: &lekha) -> songkhya` | clap_complete_env_exit with a custom env var name instead of COMPLETE (upstream CompleteEnv::var). |
@@ -624,6 +649,9 @@ No methods (CL36 cap): use the `clap_candidate_*` / `clap_completer_*` free func
 | `clap_arg_value_completer(jarg: &bodlano Arg, f: fn(songkhya) -> songkhya) -> songkhya` | Register lazy custom completer fn(ctx)->songkhya for arg values (output not prefix-filtered); returns 0. |
 | `clap_arg_path_completer(jarg: &bodlano Arg, hint: songkhya) -> songkhya` | PathCompleter for arg: hint = CLAP_HINT_ANY_PATH/FILE_PATH/DIR_PATH/EXECUTABLE_PATH, 0 clears; returns stored hint. |
 | `clap_arg_path_extension(jarg: &bodlano Arg, ext: &lekha) -> songkhya` | Add a PathCompleter file extension (no leading dot); returns extension count. |
+| `clap_candidate_add_prefix(cand: &bodlano CompletionCandidate, prefix: &lekha) -> songkhya` | Prepend prefix to candidate value (upstream CompletionCandidate::add_prefix); returns 0. |
+| `clap_arg_path_stdio(jarg: &bodlano Arg) -> songkhya` | PathCompleter::stdio: add `-` candidate (help `stdio`) when current value is empty; returns 1. |
+| `clap_arg_path_current_dir(jarg: &bodlano Arg, dir: &lekha) -> songkhya` | PathCompleter::current_dir override for relative path completion; returns dir length. |
 | `clap_command_subcommand_completer(cmd: &bodlano Command, f: fn(songkhya) -> songkhya) -> songkhya` | Register lazy external-subcommand completer fn(ctx)->songkhya on cmd; returns 0. |
 | `clap_command_add_sub_candidate(cmd: &bodlano Command, cand: &CompletionCandidate) -> songkhya` | Add a static external-subcommand candidate to cmd; returns candidate count. |
 | `clap_completer_arg_index(ctx: songkhya) -> songkhya` | Inside a completer fn: index of the arg being completed, from ctx. |
@@ -728,8 +756,11 @@ reset/end and must not be read (use-after-reset is undefined,
 like reading a freed handle). A `Command` built before
 `begin` survives every reset. Caller-owned `nijlekha`/`vektor`
 out-params are std allocations outside the arena
-(`nijlekha_mukto` as usual). One process-global arena, not
-thread-safe, like the rest of the library. Chunks are retained
+(`nijlekha_mukto` as usual). One process-global arena:
+while it is on, every clap call must be serialized with
+every other (see thread-safety at the top); concurrent
+parses of separate Commands require the arena off. Chunks
+are retained
 at the epoch's peak footprint, not returned to the OS.
 
 | Function | Semantics |

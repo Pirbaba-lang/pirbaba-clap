@@ -1,6 +1,6 @@
-# pirbaba-clap guide (Step 12)
+# pirbaba-clap guide (Step 13)
 
-A task-oriented tour of pirbaba-clap 0.13.0 (clap 4.6 clone in
+A task-oriented tour of pirbaba-clap 0.14.0 (clap 4.6 clone in
 Pirbaba). Reference: [API.md](API.md). Coming from Rust clap:
 [MIGRATION.md](MIGRATION.md). Honest parity matrix:
 [PARITY.md](PARITY.md). Examples in `examples/` are built and
@@ -258,8 +258,10 @@ fn main() -> i64 {
 ```
 `COMPLETE=bash ./demo` prints registration; callbacks use
 `COMPLETE=<shell> ./demo -- <words...>` +
-`_CLAP_COMPLETE_INDEX`/`_CLAP_IFS` (372/372 harness cases
-byte-exact vs real clap). Variants:
+`_CLAP_COMPLETE_INDEX`/`_CLAP_IFS` (923/923 Step 13 harness
+cases byte-exact vs real clap, incl. custom/static/external/
+multicall candidates; bin is explicit and used as-is, even
+empty). Variants:
 `clap_complete_env(&cmd, bin)` (exits 2 on upstream error),
 `clap_complete_env_exit` (-1/0/2, never exits), `_with`
 (explicit completer path), `_with_nij`, `_var` (custom env
@@ -281,6 +283,9 @@ dhoro h: songkhya = clap_candidate_help(&bodlano c, "fast mode");
 dhoro z2: songkhya = clap_arg_add_candidate(&bodlano arg, &c);
 dhoro z3: songkhya = clap_arg_path_completer(&bodlano arg, CLAP_HINT_FILE_PATH);
 dhoro z4: songkhya = clap_arg_path_extension(&bodlano arg, "txt");
+dhoro z5: songkhya = clap_arg_path_stdio(&bodlano arg);
+dhoro z6: songkhya = clap_arg_path_current_dir(&bodlano arg, "beta");
+dhoro z7: songkhya = clap_candidate_add_prefix(&bodlano c, "pre-");
 // external subcommands: clap_command_add_sub_candidate(&mut cmd, &c),
 // clap_command_subcommand_completer(&mut cmd, f)
 ```
@@ -407,12 +412,17 @@ unless they set their own — an explicit
 Bangla/Banglish root, and `clap_set_locale(&mut sub, -1)`
 clears back to inherit. `clap_get_locale` returns the
 effective (inherited) locale. Locale lives on the Command,
-not in process-global state, so separate Commands can
-render help/errors concurrently in different locales
-without bleeding into each other; the library is still not
-generally thread-safe (other render state is global), and
-one Command must not be shared across threads — see
-API.md thread-safety. Default English is byte-identical to
+not in process-global state (Step 13 removed the remaining
+render/parse globals the same way: colour, Styles,
+sequence-width, long-vs-short help, parse-in-flight state),
+so separate Command trees can parse and render help/errors
+concurrently — different locales, colour modes, Styles,
+long/short formats — without bleeding into each other
+(`tests/thread_locale`, `tests/thread_render`). One
+Command tree must still not be shared across threads, and
+the arena is one process-wide epoch (concurrent parses
+need it off) — see API.md thread-safety for the exact
+supported/unsupported sharing. Default English is byte-identical to
 upstream. User-supplied about/help text is not translated
 (a user string containing a template phrase verbatim will
 be translated too — documented caveat).

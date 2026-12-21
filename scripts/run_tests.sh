@@ -18,7 +18,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env examples/realworld tests/cases tests/thread_locale tools/derive; do
+for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env examples/realworld tests/cases tests/thread_locale tests/thread_render tools/derive; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -54,11 +54,18 @@ DERIVE=examples/derive/derive-demo
 check "in-binary cases"        0 "PASS " - tests/cases/clap-cases
 # Step 12: per-Command locale -- 9 threads, own Command each,
 # locales cycling EN/BN/BL, help+error renders must not bleed
-# (was ~17% wrong-locale with the CL_LOCALE global). Note this
-# proves locale isolation only; other process globals remain
-# (docs/API.md thread-safety), so this is a regression gate for
-# locale, not a general thread-safety claim.
+# (was ~17% wrong-locale with the CL_LOCALE global).
 check "thread locale no bleed" 0 "wrong_help=0 wrong_err=0" - tests/thread_locale/thread-locale
+# Step 13: per-Command/per-parse render state -- 9 threads,
+# own Command each, kinds cycling Always+Styles+long-help+
+# sequence-width / Never+short / Auto+short, 600 help renders
+# + 600 error parses per thread must not bleed (before Step 13
+# ~15-18% of help renders and ~13-14% of errors were wrong:
+# colour, Styles, long/short and width mode were process
+# globals). Remaining process state is the env/tty cache and
+# the arena; see docs/API.md thread-safety for the exact
+# supported/unsupported sharing this does and does not prove.
+check "thread render no bleed" 0 "wrong_help=0 wrong_err=0 wrong_color=0 wrong_styles=0 wrong_long=0 wrong_width=0" - tests/thread_render/thread-render
 # Step 7 F: API reference covers every public name in lib.prr
 check "api docs coverage"      0 "missing=0" - sh scripts/check_api_docs.sh
 # Step 7 E: real-world consumer shapes (ripgrep-style + git-style)
@@ -121,7 +128,7 @@ check "derive value_enum invalid" 2 - "possible values: normal, loud" "$DERIVE" 
 check "derive os default"      0 "output: greet.txt" - "$DERIVE" -n World
 check "derive string twin"     0 "en name: World" - "$DERIVE" -n World
 check "derive nested dispatch" 0 "add remote https://example.com" - "$DERIVE" -n World add file.txt remote https://example.com
-check "derive nested help"     0 "Usage: greet add <file> remote" - "$DERIVE" -n World add file.txt remote --help
+check "derive nested help"     0 "Usage: greet add <FILE> remote" - "$DERIVE" -n World add file.txt remote --help
 
 # derive generator (Pirbaba tool) output is byte-identical
 DERIVE_TOOL=tools/derive/pirbaba-clap-derive

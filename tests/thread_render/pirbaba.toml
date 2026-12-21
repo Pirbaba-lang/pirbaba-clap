@@ -1,0 +1,7 @@
+[package]
+name = "thread-render"
+version = "0.1.0"
+entry = "main.prr"
+output = "thread-render"
+[dependencies]
+clap = { path = "../.." }

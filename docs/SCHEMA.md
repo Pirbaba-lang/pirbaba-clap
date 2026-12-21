@@ -117,9 +117,9 @@ id in the same command.
 | `no_long` | bool | suppress the auto-long (short-only arg) |
 | `positional` | bool | positional arg; suppresses auto-long |
 | `index` | int | positional index, at least 1, unique per command |
-| `last` | bool | positional after `--` |
+| `last` | bool | positional after `--`; multi-value like derive `Vec` + `last` (`num_args` defaults to `0..`) |
 | `trailing_var_arg` | bool | trailing positional capturing the rest (multi-value) |
-| `value_name` | string | value placeholder (non-empty) |
+| `value_name` | string | value placeholder (non-empty); default is the uppercased id (`my_arg` → `MY_ARG`), matching clap derive |
 | `help` / `long_help` | string | help text |
 | `help_heading` | string | help section heading |
 | `display_order` | int | help ordering (not negative) |
@@ -136,7 +136,18 @@ when `positional = true`, `no_long = true`, `index` is set,
 arg with no `long` silently became positional, and a short-only
 arg stayed short-only; add `positional = true` or
 `no_long = true` to keep those shapes. Duplicate effective
-longs (auto-long included) are an error. `long` combined with
+longs (auto-long included) are an error.
+
+**Implicit groups (Step 13):** like clap derive, each command
+(root, subcommand, shared/flatten group) also gets an implicit
+`ArgGroup` named after it in PascalCase (`tool` → `Tool`,
+`add` → `Add`), `multiple = true`, members = its direct args.
+A command that expands a shared group gets an empty implicit
+group (upstream derive behaviour), and the shared group keeps
+its own. These groups are observable in `ArgMatches` ids /
+`value_source` exactly as upstream; an explicit `[[group]]`
+with the same id would collide, so avoid PascalCase group ids
+matching command names. `long` combined with
 `positional`/`index`/`last`/`trailing_var_arg`/`no_long`, and
 `short` combined with the positional keys, are errors.
 

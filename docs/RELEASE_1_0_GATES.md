@@ -1,10 +1,10 @@
 # Release 1.0 gates — pirbaba-clap
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
-evidence pack, Step 12 + Step 12 remainder burn-down
-(2026-12-21), package 0.13.0 is the API-freeze
-candidate (clap package 0.13.0; Pirbaba compiler
-0.12.0).
+evidence pack, Step 12 + remainder burn-down, Step 13
+(2026-12-21/22), package 0.14.0 is the API-freeze
+candidate (clap package 0.14.0; Pirbaba compiler
+0.12.0, compiler 0.13 still unreleased).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
@@ -376,8 +376,14 @@ every measured fuzz family (4200/4200 same harness,
 4200/4200 expansion, 8400/8400 fresh double-size) and
 the large-tree quadratic (large parse 0.51x real clap
 rebuild-per-iteration); the widened-fuzz >=98% bar is
-met on measured trees/seeds. Remaining library items:
-f64 getter ULP rounding, help/bash/error constant
-ratios ~3-4.6x. The path is sequenced: 0.13.0 freeze
-candidate, Pirbaba 0.13 compiler re-pin re-verifying
-CL20-CL47, user checks, then the ruling.
+met on measured trees/seeds. Step 13 closed the
+remaining named library items: f64 getter is
+correctly rounded (0 ULP, 2442-case corpus), help/
+bash/error ratios narrowed (large bash 0.80x, medium
+help 1.58x; error still builder-bound ~3.8-5.0x),
+13/18 process globals removed (separate Command trees
+concurrent-safe with arena off, probe 0/10800 wrong),
+dynamic 923/923 + derive trees 759/759 exact, merged
+regression 5123/5123. The path is sequenced: 0.14.0
+freeze candidate, Pirbaba 0.13 compiler re-pin
+re-verifying CL20-CL47, user checks, then the ruling.

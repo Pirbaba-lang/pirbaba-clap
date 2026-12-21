@@ -706,6 +706,206 @@ kaj mul() -> songkhya {
     milao r7 {
       thik(m) => { dhoro z: songkhya = check(mittha, "f64 nanx should fail", &bodlano pass, &bodlano total); }
       bhul(e) => { dhoro z: songkhya = check(sotto, "f64 nanx rejected", &bodlano pass, &bodlano total); }
+    }    // Step 13: correctly-rounded f64 (exact bignum
+    // conversion); bit patterns match Rust f64::from_str,
+    // incl. halfway ties, subnormals and overflow edge.
+    dhoro bodlano fargv0: vektor<nijlekha> = argv_notun();
+    dhoro fp0: songkhya = push(&bodlano fargv0, "t");
+    dhoro fq0: songkhya = push(&bodlano fargv0, "--f=0.1");
+    dhoro fr0: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv0);
+    milao fr0 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4591870180066957722, "f64 exact 0", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 0 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv1: vektor<nijlekha> = argv_notun();
+    dhoro fp1: songkhya = push(&bodlano fargv1, "t");
+    dhoro fq1: songkhya = push(&bodlano fargv1, "--f=3.14159265358979323846264338327950288419716939937510582097494459");
+    dhoro fr1: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv1);
+    milao fr1 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4614256656552045848, "f64 exact 1", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 1 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv2: vektor<nijlekha> = argv_notun();
+    dhoro fp2: songkhya = push(&bodlano fargv2, "t");
+    dhoro fq2: songkhya = push(&bodlano fargv2, "--f=1.00000000000000011102230246251565404236316680908203125");
+    dhoro fr2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv2);
+    milao fr2 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4607182418800017408, "f64 exact 2", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 2 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv3: vektor<nijlekha> = argv_notun();
+    dhoro fp3: songkhya = push(&bodlano fargv3, "t");
+    dhoro fq3: songkhya = push(&bodlano fargv3, "--f=1.00000000000000011102230246251565404236316680908203125000000000000000000001");
+    dhoro fr3: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv3);
+    milao fr3 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4607182418800017409, "f64 exact 3", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 3 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv4: vektor<nijlekha> = argv_notun();
+    dhoro fp4: songkhya = push(&bodlano fargv4, "t");
+    dhoro fq4: songkhya = push(&bodlano fargv4, "--f=2.4703282292062327e-324");
+    dhoro fr4: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv4);
+    milao fr4 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 0, "f64 exact 4", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 4 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv5: vektor<nijlekha> = argv_notun();
+    dhoro fp5: songkhya = push(&bodlano fargv5, "t");
+    dhoro fq5: songkhya = push(&bodlano fargv5, "--f=2.4703282292062328e-324");
+    dhoro fr5: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv5);
+    milao fr5 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 1, "f64 exact 5", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 5 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv6: vektor<nijlekha> = argv_notun();
+    dhoro fp6: songkhya = push(&bodlano fargv6, "t");
+    dhoro fq6: songkhya = push(&bodlano fargv6, "--f=5e-324");
+    dhoro fr6: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv6);
+    milao fr6 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 1, "f64 exact 6", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 6 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv7: vektor<nijlekha> = argv_notun();
+    dhoro fp7: songkhya = push(&bodlano fargv7, "t");
+    dhoro fq7: songkhya = push(&bodlano fargv7, "--f=-5e-324");
+    dhoro fr7: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv7);
+    milao fr7 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 0 - 9223372036854775807, "f64 exact 7", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 7 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv8: vektor<nijlekha> = argv_notun();
+    dhoro fp8: songkhya = push(&bodlano fargv8, "t");
+    dhoro fq8: songkhya = push(&bodlano fargv8, "--f=1.7976931348623157e308");
+    dhoro fr8: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv8);
+    milao fr8 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 9218868437227405311, "f64 exact 8", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 8 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv9: vektor<nijlekha> = argv_notun();
+    dhoro fp9: songkhya = push(&bodlano fargv9, "t");
+    dhoro fq9: songkhya = push(&bodlano fargv9, "--f=1.7976931348623159e308");
+    dhoro fr9: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv9);
+    milao fr9 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 9218868437227405312, "f64 exact 9", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 9 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv10: vektor<nijlekha> = argv_notun();
+    dhoro fp10: songkhya = push(&bodlano fargv10, "t");
+    dhoro fq10: songkhya = push(&bodlano fargv10, "--f=2.2250738585072011e-308");
+    dhoro fr10: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv10);
+    milao fr10 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4503599627370495, "f64 exact 10", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 10 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv11: vektor<nijlekha> = argv_notun();
+    dhoro fp11: songkhya = push(&bodlano fargv11, "t");
+    dhoro fq11: songkhya = push(&bodlano fargv11, "--f=2.2250738585072009e-308");
+    dhoro fr11: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv11);
+    milao fr11 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4503599627370495, "f64 exact 11", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 11 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv12: vektor<nijlekha> = argv_notun();
+    dhoro fp12: songkhya = push(&bodlano fargv12, "t");
+    dhoro fq12: songkhya = push(&bodlano fargv12, "--f=12345678901234567890123456789012345678901234567890e-25");
+    dhoro fr12: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv12);
+    milao fr12 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4967565913146156100, "f64 exact 12", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 12 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv13: vektor<nijlekha> = argv_notun();
+    dhoro fp13: songkhya = push(&bodlano fargv13, "t");
+    dhoro fq13: songkhya = push(&bodlano fargv13, "--f=1.5542278411317838574564953202562378365027486765670767542751523024039300707219973227662494861338444689166880977228120979e-100");
+    dhoro fr13: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv13);
+    milao fr13 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 3113607712388330576, "f64 exact 13", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 13 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv14: vektor<nijlekha> = argv_notun();
+    dhoro fp14: songkhya = push(&bodlano fargv14, "t");
+    dhoro fq14: songkhya = push(&bodlano fargv14, "--f=0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000123456789012345678901234567890123456789e300");
+    dhoro fr14: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv14);
+    milao fr14 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4593560419847042655, "f64 exact 14", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 14 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv15: vektor<nijlekha> = argv_notun();
+    dhoro fp15: songkhya = push(&bodlano fargv15, "t");
+    dhoro fq15: songkhya = push(&bodlano fargv15, "--f=9.8813129168249309e-324");
+    dhoro fr15: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv15);
+    milao fr15 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 2, "f64 exact 15", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 15 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv16: vektor<nijlekha> = argv_notun();
+    dhoro fp16: songkhya = push(&bodlano fargv16, "t");
+    dhoro fq16: songkhya = push(&bodlano fargv16, "--f=1e23");
+    dhoro fr16: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv16);
+    milao fr16 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4950912855330343670, "f64 exact 16", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 16 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano fargv17: vektor<nijlekha> = argv_notun();
+    dhoro fp17: songkhya = push(&bodlano fargv17, "t");
+    dhoro fq17: songkhya = push(&bodlano fargv17, "--f=0.30000000000000004");
+    dhoro fr17: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&fargv17);
+    milao fr17 {
+      thik(m) => {
+        dhoro v: doshomik64 = m.get_one_f64("f", 0.0);
+        dhoro z: songkhya = check(doshomik64_bit(v) == 4599075939470750516, "f64 exact 17", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "f64 exact 17 parse", &bodlano pass, &bodlano total); }
     }
   }
   {

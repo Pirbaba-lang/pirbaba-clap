@@ -10,10 +10,10 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.13.0 (requires Pirbaba >= 0.12; note 0.13.0 is
-the clap package version, the Pirbaba compiler is still
-0.12.0), signed in the hosted registry (see Step 12
-remainder movement). 1.0 verdict
+Package 0.14.0 (requires Pirbaba >= 0.12; the Pirbaba
+compiler is still 0.12.0 — compiler 0.13 unreleased at
+ship time), signed in the hosted registry (see Step 13
+movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -609,13 +609,84 @@ names=465, zero Python. New compiler problems CL45
 (boraddo zero contract), CL46 (allocator gettid),
 CL47 (overflow trap diagnostic) in PIRBABA_PROBLEMS.md.
 
-## Proposed Step 13 gates (user chooses)
 
-1. **Pirbaba 0.13 re-pin** when it lands: verify
-   CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41/CL42/CL43/
-   CL44 by repro, implement unblocks, prebuilt retry.
+## Step 13 movement (2026-12-21/22, package 0.14.0)
+
+User ordered "Step 13 sob chalao". Package 0.14.0 on
+**Pirbaba compiler 0.12.0** (compiler 0.13 checked at
+start, mid-step and before push — still unreleased;
+nothing built on unreleased main, no re-pin).
+
+**A publish finished**: clap 0.13.0 (staged in Step 12
+remainder, publish push flag-blocked) committed, pushed,
+static index regenerated (`build_static --check` green),
+live on the hosted registry (index/meta/search curl
+200, signature verified, fresh-directory consumer built
+and ran). Step 13 changes ship as 0.14.0 the same way.
+
+**B f64 exactness**: typed f64 parse is now exact
+rational conversion (base-2^29 bignum, round-to-nearest-
+even, subnormal/overflow edges). Corpus vs Rust
+`f64::from_str`: 2442 cases (17-800 digit mantissas,
+exponents -320..308, subnormals, halfway values) —
+before exact 469/2442, median 3 ULP, finite max 19 ULP;
+after **exact 2442/2442, max 0 ULP**, plus 234
+adversarial cases exact. Raw string storage verbatim;
+accepted syntax unchanged.
+
+**C performance**: raw-buffer completion paths, merge
+sorts, inject-globals scan once per level, assert tables
+reused as lookup index, dead help-width pre-pass removed,
+bump allocator for permanent allocations, canon hash,
+output presizing. Rebuild-per-iteration vs real clap:
+medium help 2.68x -> 1.58x, bash 2.72x -> 1.32x, error
+6.02x -> 5.00x (builder-bound), parse 1.85x -> 1.55x;
+large help 2.38x -> 1.68x, bash 3.96x -> **0.80x**,
+error 4.07x -> 3.84x, parse 0.51x. Binary 802,816 B vs
+Rust 1,301,440 B. Byte-identical outputs before/after on
+bench trees.
+
+**D globals/thread-safety**: 13 of 18 `static mut`
+removed (colour, Styles, width-seq, long-help,
+last-matches/only-pos/remaining, dyn arg index, canon,
+jaro scratch, explicit-gen, cache counter) — state now
+per-Command/per-parse/per-generation. Kept 5 documented:
+env/tty cache (process facts) + arena epoch (one
+process-wide epoch by design). Probe (9 threads x 600,
+own Command each): help wrong 822-971/5400 and error
+wrong 689-760/5400 before, **0/10800 after** (3 runs +
+in suite, `tests/thread_render`). Supported: separate
+Command trees concurrently (arena off). Unsupported:
+shared handles, arena on, concurrent env-overlay
+mutation.
+
+**E fuzz widening round 2**: dynamic completion
+868/883 -> **923/923 exact** (custom completers, static
+lists, external, multicall, registration, entry
+protocol; 5 shells), derive-generated trees vs real
+clap derive 371/759 -> **759/759**, styled+locale
+robustness sane 1134/1134. Merged-tree regression:
+Step 12 harness **4200/4200**, dynamic **923/923**
+(5123/5123). One pre-existing zsh divergence found by
+the perf bench (no explicit `value_name` spelled
+`:opt0:` instead of upstream `: :`) fixed at
+integration. Residue: schema has no
+external_subcommand/multicall keys; schema Vec
+positional still needs explicit `action = "append"`.
+Measured trees/seeds only — not universal parity.
+
+**F release**: 0.14.0 signed + live, in-binary 448/448
+(430 kept + 18 f64, 0 changed), shell pass=164,
+robustness 369/369, API-docs names=468, zero Python.
+No new compiler problems (CL48+ none).
+
+## Proposed Step 14 gates (user chooses)
+
+1. **Pirbaba 0.13 compiler re-pin** when it lands:
+   verify CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41-CL47
+   by repro, implement unblocks, prebuilt retry.
 2. **1.0 ruling**: Pirbaba-shaped freeze vs
-   upstream-complete (RELEASE_1_0_GATES.md fork),
-   fuzz/perf bars, prebuilt required or not.
-3. **Close-out**: freeze at 0.13.0 until 0.13 compiler /
-   1.0 ruling.
+   upstream-complete, fuzz/perf bars, prebuilt
+   required or not.
+3. **Close-out**: freeze at 0.14.0 until compiler 0.13
+   / 1.0 ruling.
