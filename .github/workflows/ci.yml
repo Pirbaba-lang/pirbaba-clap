@@ -23,3 +23,7 @@ jobs:
         run: |
           PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
           PIRBABA="$PIRBABA_BIN" PIRBABA_HOME="$PIRBABA_DEST" sh scripts/run_tests.sh
+      # Step 9: robustness suite was local-only; wire into CI
+      # (uses the example binaries built by run_tests.sh).
+      - name: Robustness (malformed argv, no crash/hang)
+        run: sh scripts/robustness.sh

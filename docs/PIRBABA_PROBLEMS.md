@@ -758,3 +758,19 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   Banglish forms. Without `use std;` it now compiles
   (hygiene works). CL20/CL28/CL35/CL39 also re-verified
   still-blocked on 0.12.0 in Step 8.
+
+## CL41 — `pirbaba fetch` no diagnostic on recursive vendor copy (Step 9)
+
+- Found during the Step 9 1.0 audit: copying a consumer
+  tree that already contains `vendor/clap/` (the library
+  itself, recursively) and running `pirbaba fetch` fails
+  with only `cannot read dependency files: clap` — no
+  path, no reason, no hint that a stale/recursive vendor
+  tree is the cause. The copy had grown to 442 MB before
+  the failure was understood.
+- Expected: fetch names the offending path/reason (same
+  diagnostic family as CL40 publish silence).
+- Severity: medium (consumer confusion, disk blow-up in
+  scripted copies). Workaround: `rm -rf vendor
+  pirbaba.lock` before fetch (run_tests.sh does this).
+- Version: released Pirbaba 0.12.0. Agents: 1 (audit).

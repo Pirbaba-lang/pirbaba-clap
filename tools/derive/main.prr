@@ -476,6 +476,13 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
   jodi lekha_mil(key, "value_hint") { ferot sotto; }
   jodi lekha_mil(key, "last") { ferot sotto; }
   jodi lekha_mil(key, "trailing_var_arg") { ferot sotto; }
+  // Step 9 derive depth
+  jodi lekha_mil(key, "conflicts_with_all") { ferot sotto; }
+  jodi lekha_mil(key, "requires_all") { ferot sotto; }
+  jodi lekha_mil(key, "required_unless_present_any") { ferot sotto; }
+  jodi lekha_mil(key, "required_unless_present_all") { ferot sotto; }
+  jodi lekha_mil(key, "value_parser") { ferot sotto; }
+  jodi lekha_mil(key, "default_value_t") { ferot sotto; }
   ferot mittha;
 }
 // parse a quoted string starting at s[start]=='"'; writes unescaped
@@ -759,6 +766,11 @@ kaj emit(out: &bodlano nijlekha, s: &lekha) -> songkhya {
 }
 kaj emit_nij(out: &bodlano nijlekha, s: &nijlekha) -> songkhya {
   dhoro r: bul = nijlekha_jora_porishor(out, s, 0, nijlekha_doirgho(s));
+  ferot 0;
+}
+kaj emit_int(out: &bodlano nijlekha, n: songkhya) -> songkhya {
+  jodi n >= 10 { dhoro a: songkhya = emit_int(out, n / 10); }
+  dhoro ok: bul = bait_jog(out, 48 + n % 10);
   ferot 0;
 }
 kaj emit_str_lit(out: &bodlano nijlekha, s: &nijlekha) -> songkhya {
@@ -1581,6 +1593,71 @@ kaj emit_value_enum(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano ni
   dhoro g4: songkhya = emit(out, "_ve);\n");
   ferot 0;
 }
+// Step 9: emit a vektor<nijlekha> temp + *_all call for list keys
+// (conflicts_with_all / requires_all / required_unless_present_*).
+kaj emit_line_vektor(sc: &Schema, sec: songkhya, key_method: &lekha, var: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano km: nijlekha = nijlekha_notun();
+  dhoro kms: songkhya = nijlekha_shuru(&bodlano km);
+  dhoro kmr: bul = lekha_jog(&bodlano km, key_method);
+  dhoro bodlano colon: songkhya = 0;
+  dhoro bodlano ki: songkhya = 0;
+  jotokkhon ki < nijlekha_doirgho(&km) {
+    jodi b_at(&km, ki) == 58 { colon = ki; ki = nijlekha_doirgho(&km); }
+    nahole { ki = ki + 1; }
+  }
+  dhoro bodlano key_buf: nijlekha = nijlekha_notun();
+  dhoro kbs: songkhya = nijlekha_shuru(&bodlano key_buf);
+  dhoro kbr: songkhya = slice_into(&km, 0, colon, &bodlano key_buf);
+  dhoro bodlano method_buf: nijlekha = nijlekha_notun();
+  dhoro mbs: songkhya = nijlekha_shuru(&bodlano method_buf);
+  dhoro mbr: songkhya = slice_into(&km, colon + 1, nijlekha_doirgho(&km) - colon - 1, &bodlano method_buf);
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  jodi sc_get_nij(sc, sec, &key_buf, &bodlano v) {
+    dhoro a: songkhya = emit(out, "  dhoro bodlano ids_");
+    dhoro b: songkhya = emit_nij(out, var);
+    dhoro c: songkhya = emit(out, "_");
+    dhoro d: songkhya = emit_nij(out, &method_buf);
+    dhoro e: songkhya = emit(out, ": vektor<nijlekha> = argv_notun();\n");
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < list_count(&v) {
+      dhoro bodlano item: nijlekha = nijlekha_notun();
+      dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
+      jodi list_at(&v, i, &bodlano item) {
+        jodi nijlekha_doirgho(&item) > 0 {
+          dhoro a2: songkhya = emit(out, "  dhoro p_");
+          dhoro b2: songkhya = emit_nij(out, var);
+          dhoro c2: songkhya = emit(out, "_");
+          dhoro d2: songkhya = emit_nij(out, &method_buf);
+          dhoro e2: songkhya = emit(out, "_");
+          dhoro f2: songkhya = emit_int(out, i);
+          dhoro g2: songkhya = emit(out, ": songkhya = push(&bodlano ids_");
+          dhoro h2: songkhya = emit_nij(out, var);
+          dhoro i2: songkhya = emit(out, "_");
+          dhoro j2: songkhya = emit_nij(out, &method_buf);
+          dhoro k2: songkhya = emit(out, ", ");
+          dhoro l2: songkhya = emit_str_lit(out, &item);
+          dhoro m2: songkhya = emit(out, ");\n");
+        }
+      }
+      dhoro r3: songkhya = nijlekha_shuru(&bodlano item);
+      i = i + 1;
+    }
+    dhoro a3: songkhya = emit(out, "  ");
+    dhoro b3: songkhya = emit_nij(out, var);
+    dhoro c3: songkhya = emit(out, " = ");
+    dhoro d3: songkhya = emit_nij(out, var);
+    dhoro e3: songkhya = emit(out, ".");
+    dhoro f3: songkhya = emit_nij(out, &method_buf);
+    dhoro g3: songkhya = emit(out, "(&ids_");
+    dhoro h3: songkhya = emit_nij(out, var);
+    dhoro i3: songkhya = emit(out, "_");
+    dhoro j3: songkhya = emit_nij(out, &method_buf);
+    dhoro k3: songkhya = emit(out, ");\n");
+  }
+  dhoro r: songkhya = nijlekha_shuru(&bodlano v);
+  ferot 0;
+}
 kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano t: nijlekha = nijlekha_notun();
   dhoro ts: songkhya = nijlekha_shuru(&bodlano t);
@@ -1652,6 +1729,11 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
   dhoro z17: songkhya = emit_line_list(sc, sec, "requires:requires", var, out);
   dhoro z18: songkhya = emit_line_list(sc, sec, "overrides_with:overrides_with", var, out);
   dhoro z19: songkhya = emit_line_list(sc, sec, "required_unless_present:required_unless_present", var, out);
+  dhoro z19b: songkhya = emit_line_vektor(sc, sec, "conflicts_with_all:conflicts_with_all", var, out);
+  dhoro z19c: songkhya = emit_line_vektor(sc, sec, "requires_all:requires_all", var, out);
+  dhoro z19d: songkhya = emit_line_vektor(sc, sec, "required_unless_present_any:required_unless_present_any", var, out);
+  dhoro z19e: songkhya = emit_line_vektor(sc, sec, "required_unless_present_all:required_unless_present_all", var, out);
+  dhoro z19f: songkhya = emit_line_str(sc, sec, "default_value_t:default_value", var, out);
   dhoro z20: songkhya = emit_line_bool(sc, sec, "exclusive:exclusive", var, out);
   dhoro z21: songkhya = emit_line_bool(sc, sec, "global:global", var, out);
   dhoro z22: songkhya = emit_line_int(sc, sec, "index:index", var, out);
@@ -1782,6 +1864,26 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
   }
   jodi lekha_mil(&t, "value_enum") {
     jodi emit_value_enum(sc, sec, var, out) != 0 { ferot 1; }
+  }
+  // Step 9: value_parser = "<name>" schema key
+  dhoro bodlano vp: nijlekha = nijlekha_notun();
+  dhoro vps: songkhya = nijlekha_shuru(&bodlano vp);
+  jodi sc_get(sc, sec, "value_parser", &bodlano vp) {
+    dhoro a: songkhya = emit(out, "  ");
+    dhoro b: songkhya = emit_nij(out, var);
+    dhoro c: songkhya = emit(out, " = ");
+    dhoro d: songkhya = emit_nij(out, var);
+    jodi lekha_mil(&vp, "non_empty") { dhoro e: songkhya = emit(out, ".value_parser_non_empty_string();\n"); }
+    nahole jodi lekha_mil(&vp, "non_empty_string") { dhoro e: songkhya = emit(out, ".value_parser_non_empty_string();\n"); }
+    nahole jodi lekha_mil(&vp, "bool") { dhoro e: songkhya = emit(out, ".value_parser_bool();\n"); }
+    nahole jodi lekha_mil(&vp, "boolish") { dhoro e: songkhya = emit(out, ".value_parser_boolish();\n"); }
+    nahole jodi lekha_mil(&vp, "i64") { dhoro e: songkhya = emit(out, ".value_parser_i64();\n"); }
+    nahole jodi lekha_mil(&vp, "u64") { dhoro e: songkhya = emit(out, ".value_parser_u64();\n"); }
+    nahole jodi lekha_mil(&vp, "f64") { dhoro e: songkhya = emit(out, ".value_parser_f64();\n"); }
+    nahole jodi lekha_mil(&vp, "os_string") { dhoro e: songkhya = emit(out, ".value_parser_os_string();\n"); }
+    nahole jodi lekha_mil(&vp, "path_buf") { dhoro e: songkhya = emit(out, ".value_parser_path_buf();\n"); }
+    nahole jodi lekha_mil(&vp, "string") { dhoro e: songkhya = emit(out, "; // value_parser string (default)\n"); }
+    nahole { ferot 1; }
   }
   ferot 0;
 }
@@ -4844,6 +4946,37 @@ kaj emit_subcommand_helpers(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlek
   dhoro h2: songkhya = emit(out, "_args_subcommand(args, out);\n}\n");
   ferot 0;
 }
+
+// Step 9 prototype: completions/man/dynamic-completion helpers
+// over build_<prefix>_command(). bin = bin_name else root name.
+kaj emit_generate_helpers(sc: &Schema, prefix: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano bin: nijlekha = nijlekha_notun();
+  dhoro bs: songkhya = nijlekha_shuru(&bodlano bin);
+  jodi sc_get(sc, 0, "bin_name", &bodlano bin) == mittha {
+    dhoro ng: bul = sc_get(sc, 0, "name", &bodlano bin);
+  }
+  dhoro a: songkhya = emit(out, "\n// Completions/man helpers (Step 9): shell is a CLAP_SHELL_* id.\n");
+  dhoro b: songkhya = emit(out, "kaj ");
+  dhoro c: songkhya = emit_nij(out, prefix);
+  dhoro d: songkhya = emit(out, "_generate_completions(shell: songkhya, out: &bodlano nijlekha) -> songkhya {\n  dhoro bodlano cmd: Command = build_");
+  dhoro e: songkhya = emit_nij(out, prefix);
+  dhoro f: songkhya = emit(out, "_command();\n  ferot clap_generate(shell, &cmd, ");
+  dhoro g: songkhya = emit_str_lit(out, &bin);
+  dhoro h: songkhya = emit(out, ", out);\n}\n");
+  dhoro b2: songkhya = emit(out, "kaj ");
+  dhoro c2: songkhya = emit_nij(out, prefix);
+  dhoro d2: songkhya = emit(out, "_generate_man(out: &bodlano nijlekha) -> songkhya {\n  dhoro bodlano cmd: Command = build_");
+  dhoro e2: songkhya = emit_nij(out, prefix);
+  dhoro f2: songkhya = emit(out, "_command();\n  dhoro bodlano man: Man = Man::notun(&cmd);\n  ferot man.render(out);\n}\n");
+  dhoro b3: songkhya = emit(out, "kaj ");
+  dhoro c3: songkhya = emit_nij(out, prefix);
+  dhoro d3: songkhya = emit(out, "_complete_env() -> bul {\n  dhoro bodlano cmd: Command = build_");
+  dhoro e3: songkhya = emit_nij(out, prefix);
+  dhoro f3: songkhya = emit(out, "_command();\n  ferot cmd.complete_env(");
+  dhoro g3: songkhya = emit_str_lit(out, &bin);
+  dhoro h3: songkhya = emit(out, ");\n}\n");
+  ferot 0;
+}
 kaj emit_struct(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, out: &bodlano nijlekha) -> songkhya {
   jodi needs_f64_helper(sc) {
     jodi emit_f64_helper(prefix, out) != 0 { ferot 1; }
@@ -4929,6 +5062,7 @@ kaj emit_struct(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, out: &bo
   jodi emit_twin(sc, prefix, pascal_name, out) != 0 { ferot 1; }
   jodi emit_twin_getters(sc, prefix, pascal_name, out) != 0 { ferot 1; }
   jodi emit_subcommand_helpers(sc, prefix, pascal_name, out) != 0 { ferot 1; }
+  jodi emit_generate_helpers(sc, prefix, out) != 0 { ferot 1; }
   ferot 0;
 }
 kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {

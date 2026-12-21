@@ -7,14 +7,13 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 8 (package 0.8.0, signed in the hosted
-registry; requires Pirbaba >= 0.12) — differential fuzzing
-against real clap 4.6.10 with fixes, parser robustness fuzz,
-performance work, lean-import method-cap headroom, real-world
-consumer example, full API reference/guide/migration docs,
-opt-in Bangla/Banglish help+error localization, and the
-Pirbaba 0.12 re-pin (`.arg()` restored), on top of Steps
-1+2+3+4+5+6.** This is not full clap parity. See
+**Status: Step 9 (package 0.9.0, API-freeze candidate,
+signed in the hosted registry; requires Pirbaba >= 0.12)
+— fuzz tail (96.1% exact on harder rebuilt trees, dynamic
+52/52), performance depth 2, 1.0-candidate readiness audit
+(verdict NOT_READY, see docs/RELEASE_1_0_GATES.md), derive
+depth (completions/man helpers + more schema keys), on top
+of Steps 1-8.** This is not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
 reference, [docs/GUIDE.md](docs/GUIDE.md) for the tutorial,
@@ -131,10 +130,20 @@ Consume it as a Pirbaba package dependency (like pirbaba-gui):
 
 ```toml
 [dependencies]
-clap = { path = "../.." }   # or a registry/git source later
+clap = { path = "../.." }   # or the signed hosted registry (below)
 ```
 
-then `pirbaba fetch && pirbaba build`. Examples:
+then `pirbaba fetch && pirbaba build`. Or consume the
+signed hosted registry build (Ed25519 signature verified
+by `pirbaba fetch`):
+
+```sh
+export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
+pirbaba add clap@0.9.0
+pirbaba fetch && pirbaba build
+```
+
+Examples:
 [examples/demo_en](examples/demo_en/main.prr) (English),
 [examples/demo](examples/demo/main.prr) (Banglish, also
 [examples/demo.prr](examples/demo.prr), byte-identical),
@@ -324,7 +333,7 @@ Secondary API is free
 functions, not methods, because Pirbaba caps total impl
 methods at ~512 including std (CL36; still present in 0.12,
 queued for 0.13). Lean imports (above) regain ~45+ methods of
-consumer headroom. Package 0.8.0 requires Pirbaba >= 0.12
+consumer headroom. Package 0.9.0 requires Pirbaba >= 0.12
 (`.arg()` spelling, stricter borrow checking); 0.6.0 remains
 the last 0.11-compatible release.
 `possible_value` is a Pirbaba spelling — upstream clap 4.6

@@ -1,8 +1,15 @@
-# pirbaba-clap API reference (draft, Step 7)
+# pirbaba-clap API reference (Step 9)
 
-Complete public surface of `src/lib.prr` at package 0.7.0 (requires Pirbaba >= 0.12)
-(repo @ `b327e57`): **410 methods + 74 free functions + 4 macros
-+ 83 constants**. Signatures are copied as written in source;
+Complete public surface of `src/lib.prr` at package 0.9.0
+(requires Pirbaba >= 0.12): **413 methods + 79 free
+functions + 4 macros + 89 constants** (452 names;
+`scripts/check_api_docs.sh` enforces missing=0).
+Thread-safety: **not thread-safe / not reentrant** — the
+library keeps process-global state (colour/locale/dynamic
+completion/last-matches). Handles are raw word buffers;
+forging a handle is undefined behaviour. Dynamic
+completion is triggered by the `COMPLETE` env var via
+`complete_env`. Semver policy: docs/RELEASE_1_0_GATES.md. Signatures are copied as written in source;
 semantics are one line each. Generated from source by awk
 extraction and hand-checked — if this file and `src/lib.prr`
 disagree, the source wins. Parity status per feature is in

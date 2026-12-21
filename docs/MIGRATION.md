@@ -1,6 +1,6 @@
-# Migrating from Rust clap 4 to pirbaba-clap (draft, Step 7)
+# Migrating from Rust clap 4 to pirbaba-clap (Step 9)
 
-pirbaba-clap 0.6.0 is a behaviour/API-shape clone of clap
+pirbaba-clap 0.9.0 is a behaviour/API-shape clone of clap
 4.6.10 in Pirbaba. Most builder code transliterates
 mechanically; the differences below are the ones that will
 actually bite. Parity status per row (DONE/PARTIAL/MISSING,
@@ -9,8 +9,9 @@ signatures are in [API.md](API.md).
 
 ## The five structural differences
 
-1. **No `.arg(...)` — use `arg_new` / `add_arg`.** Released
-   Pirbaba 0.11.0 reserves the name `arg` (CL11).
+1. **`.arg(...)` exists since 0.7.0** (Pirbaba 0.12 lifted
+   the CL11 reserved name); `arg_new` / `add_arg` remain
+   and are what most examples use.
    ```rust
    // Rust
    Command::new("demo").arg(Arg::new("name").long("name").required(true))

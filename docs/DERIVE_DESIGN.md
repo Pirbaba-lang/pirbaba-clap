@@ -1,7 +1,12 @@
 # Derive design — pirbaba-clap
 
-Status: Step 4 — Pirbaba codegen tool + typed-struct form
-with chunked structs past the 8-field cap.
+Status: Step 9 — Pirbaba codegen tool + typed-struct form
+with chunked structs past the 8-field cap, generated
+completions/man/dynamic-completion helpers, and schema
+keys incl. conflicts_with_all / requires_all /
+required_unless_present_any/all / value_parser /
+default_value_t. Native derive still blocked on CL20
+(Pirbaba 0.13 not landed at Step 9 ship).
 Upstream reference: clap 4.6.10 `clap_derive`
 (`#[derive(Parser)]`, `#[derive(Args)]`, `#[derive(Subcommand)]`,
 `#[derive(ValueEnum)]`). No upstream source was copied; this is a

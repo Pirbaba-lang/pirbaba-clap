@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.9.0 — Step 9 (2026-12-21)
+
+All Step 9 directions A–E on **Pirbaba 0.12.0** (0.13 not
+released at ship time; checked at start, mid-step and
+before push — latest is still 0.12.0). Requires Pirbaba
+>= 0.12. Signed in the hosted registry with the project
+Ed25519 key. **0.9.0 is the API-freeze candidate**;
+1.0 verdict NOT_READY (docs/RELEASE_1_0_GATES.md).
+
+Breaking (named, pre-1.0 minor):
+- `ValueParser::from_name` / `from_name_range` with an
+  unknown parser name now print a debug-assertion error
+  and exit 101 instead of silently falling back to the
+  string parser.
+- Exactness fixes change help/error/completion bytes
+  toward measured upstream clap 4.6.10 (listed below);
+  output is API per the adopted semver policy.
+
+- **A Fuzz tail**: harder rebuilt trees (multicall
+  argv[0], visible-alias suffixes, variadic positionals,
+  required groups weighted), seeds 20261221+424242:
+  **2239/3000 exact (74.6%) -> 2884/3000 (96.1%)**;
+  expansion seeds 777001+31337: **2868/3000 (95.6%)**;
+  dynamic completion **44/52 -> 52/52**. Not comparable
+  to Step 8 numbers (trees deliberately harder).
+  Fixes: help suffix order env->default->alias->possible,
+  multicall root/applet/help dispatch + usage, `--help=x`
+  unexpected-value, `help help` page, missing-value vs
+  unknown precedence, hidden suggested arg not spelled
+  in usage, trailing_var_arg capture from hyphen values,
+  bare-word unrecognized-vs-unexpected by similarity,
+  tip-to-pass suppressed after `--`, env entries before
+  defaults in ids/index order, pending invalid/multiple
+  precedence, count-flag `--verbose...` spelling,
+  similar-argument threshold >= 0.700, negative-token
+  naming. Residue (~4%): global-arg index_of ordering
+  in subcommands, remaining precedence singletons.
+  Measured trees/seeds only — not universal parity.
+- **B Performance depth 2** (same bench tree, CPU
+  best-of-3): parse-reuse 86.5 -> 60.2 us/it (ratio vs
+  real clap 8.0x -> 5.7x), help 150.5 -> 136.0 us
+  (3.6x -> 3.3x), error 22.7 -> 18.8 us (2.3x -> 1.9x),
+  bash-gen flat ~3.2x. Binary 733,184 B vs Rust
+  1,270,816 B. Changes: display-order finalize +
+  debug-assert caching (invalidated on arg
+  registration), entry-id/token borrowing, presized
+  entries/tokens, bulk copy on array grow. Fuzz +
+  tests re-run after perf edits.
+- **C 1.0-candidate audit**: docs/RELEASE_1_0_GATES.md
+  (NOT_READY verdict, scope fork for the user, adopted
+  semver policy, permanent-shape decisions); trap fixes
+  above; robustness suite wired into CI; docs pass
+  (README/API/GUIDE/MIGRATION current, registry consume
+  instructions, thread-safety/handle-safety notes).
+- **D Derive depth**: generated completions/man/
+  dynamic-completion helpers (`<prefix>_generate_
+  completions`, `_generate_man`, `_complete_env`);
+  new schema keys `conflicts_with_all`, `requires_all`,
+  `required_unless_present_any/all` (vektor emit),
+  `value_parser = "<name>"`, `default_value_t`.
+  Native derive still blocked (CL20, 0.13 not landed).
+- **E Release**: 0.9.0, signed registry publish + live
+  verify + consumer smoke, zero Python in repo,
+  API-docs check green. In-binary assertions 299 -> 304
+  (5 new, 0 changed). New problem CL41 (fetch
+  no-diagnostic on recursive vendor copy).
+
+
 ## 0.8.0 — Step 8 (2026-12-21)
 
 All Step 8 directions A–E on **Pirbaba 0.12.0** (0.13 not

@@ -1,6 +1,6 @@
 # Parity — pirbaba-clap vs clap 4.6.10 (upstream @275db34)
 
-Steps 1–7 are **builder API + validation/typed/introspection +
+Steps 1–9 are **builder API + validation/typed/introspection +
 completions (AOT + dynamic) + man pages + polish + derive
 codegen (Pirbaba tool, typed-struct form) + exactness pass +
 remaining builder surface + Unicode width + completion/man
@@ -10,8 +10,9 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.7.0 (requires Pirbaba >= 0.12), signed in the
-hosted registry (see Step 7 movement).
+Package 0.9.0 (requires Pirbaba >= 0.12), signed in the
+hosted registry (see Step 9 movement). 1.0 verdict
+NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
 `scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
@@ -20,8 +21,8 @@ MISSING = not implemented.
 
 Scale check (measured at Step 1): upstream `Command` has 216
 pub fns, `Arg` 134, `ArgMatches` 31. This library covers the
-slice below in one file, `src/lib.prr` (~13,300 lines), plus
-`tools/derive/main.prr` (~5,100 lines).
+slice below in one file, `src/lib.prr` (~14,200 lines), plus
+`tools/derive/main.prr` (~5,300 lines).
 
 | Area | Upstream API | Status | Step 1+2 scope / gap |
 |---|---|---|---|
@@ -372,16 +373,44 @@ consumer code (lean imports mandatory).
 **D prebuilt .prlib**: still fails on 0.12.0 with no
 diagnostic (CL40); source-only signed publish.
 
-## Proposed Step 9 gates (user chooses)
+## Step 9 movement (2026-12-21, package 0.9.0)
+
+Pirbaba 0.13 had not landed at ship time (latest
+0.12.0, checked start/mid/before push); Step 9 shipped
+on 0.12.0 plainly. Native derive (CL20), literal
+`arg!` (CL28), zero-arg `command!()` (CL35), prebuilt
+`.prlib` (CL40) remain compiler-blocked.
+
+**A fuzz tail**: harder rebuilt trees, seeds
+20261221+424242: 2239 -> **2884/3000 exact (96.1%)**;
+expansion 777001+31337: **2868/3000 (95.6%)**; dynamic
+**52/52**. Not comparable to Step 8 (harder trees).
+Residue: global-arg index_of ordering, precedence
+singletons. Measured only.
+
+**B performance depth 2**: parse-reuse 86.5 -> 60.2
+us/it (8.0x -> 5.7x vs real clap), help 3.6x -> 3.3x,
+error 2.3x -> 1.9x, bash flat ~3.2x; binary 733,184 B
+vs Rust 1,270,816 B. Finalize/assert caching, entry/
+token borrowing, presizing, bulk-copy grow.
+
+**C 1.0 audit**: NOT_READY, gates + semver policy in
+docs/RELEASE_1_0_GATES.md; trap fixes (unknown
+value_parser name exits 101); robustness in CI.
+
+**D derive**: generated completions/man/dynamic
+helpers; schema keys conflicts_with_all, requires_all,
+required_unless_present_any/all, value_parser,
+default_value_t.
+
+## Proposed Step 10 gates (user chooses)
 
 1. **Pirbaba 0.13 re-pin** when it lands: verify
-   CL28-CL40 by repro, literal arg!, zero-arg
-   command!(), native derive if CL20 lands, prebuilt
-   retry, method-cap relief.
-2. **Fuzz residue**: error-precedence permutations
-   (the ~6% tail), more trees/feature combos.
-3. **Performance depth 2**: entry/token storage
-   (no id dup, inline entries), finalize/assert
-   caching, temp-buffer freeing.
-4. **Close-out**: if 0.13 unblocks C+D, feature-freeze
-   1.0 candidate; else keep dogfooding.
+   CL20/CL28/CL30/CL35/CL36/CL39/CL40 by repro,
+   implement unblocks, prebuilt retry.
+2. **1.0 ruling**: Pirbaba-shaped freeze vs
+   upstream-complete (RELEASE_1_0_GATES.md fork).
+3. **Fuzz/perf tail**: global index_of semantics,
+   remaining precedence residue, allocation depth 3.
+4. **Close-out**: freeze at 0.9.0 until 0.13 / 1.0
+   ruling.

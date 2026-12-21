@@ -637,3 +637,18 @@ kaj greet_sub_add() -> &lekha { ferot "add"; }
 kaj greet_subcommand_of(args: &GreetArgs, out: &bodlano nijlekha) -> bul {
   ferot greet_args_subcommand(args, out);
 }
+
+// Completions/man helpers (Step 9): shell is a CLAP_SHELL_* id.
+kaj greet_generate_completions(shell: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano cmd: Command = build_greet_command();
+  ferot clap_generate(shell, &cmd, "greet", out);
+}
+kaj greet_generate_man(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano cmd: Command = build_greet_command();
+  dhoro bodlano man: Man = Man::notun(&cmd);
+  ferot man.render(out);
+}
+kaj greet_complete_env() -> bul {
+  dhoro bodlano cmd: Command = build_greet_command();
+  ferot cmd.complete_env("greet");
+}

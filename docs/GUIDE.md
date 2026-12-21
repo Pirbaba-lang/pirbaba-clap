@@ -1,6 +1,6 @@
-# pirbaba-clap guide (draft, Step 7)
+# pirbaba-clap guide (Step 9)
 
-A task-oriented tour of pirbaba-clap 0.7.0 (clap 4.6 clone in
+A task-oriented tour of pirbaba-clap 0.9.0 (clap 4.6 clone in
 Pirbaba). Reference: [API.md](API.md). Coming from Rust clap:
 [MIGRATION.md](MIGRATION.md). Honest parity matrix:
 [PARITY.md](PARITY.md). Examples in `examples/` are built and

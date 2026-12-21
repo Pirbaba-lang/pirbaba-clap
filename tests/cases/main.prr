@@ -2370,6 +2370,64 @@ kaj mul() -> songkhya {
     dhoro hr4: songkhya = cmd.render_help(&bodlano help_en2);
     dhoro z7: songkhya = check(lekha_mil(&help_en2, "Greet\n\nUsage: demo --name <name>\n\nOptions:\n      --name <name>  Name\n  -h, --help         Print help\n  -V, --version      Print version\n"), "locale back to english byte-identical", &bodlano pass, &bodlano total);
   }
+  // Step 9: bulk args() + Help/Version actions (were untested)
+  {
+    dhoro bodlano cmd: Command = Command::notun("bulk").version("2.0");
+    dhoro bodlano list: vektor<Arg> = vektor_notun::<Arg>();
+    dhoro ls0: songkhya = vektor_shuru(&bodlano list);
+    dhoro bodlano a1: Arg = Arg::notun("one").long("one");
+    dhoro bodlano a2: Arg = Arg::notun("two").long("two").action_set_true();
+    dhoro d1: songkhya = vektor_dhokao_dhar(&bodlano list, &bodlano a1);
+    dhoro d2: songkhya = vektor_dhokao_dhar(&bodlano list, &bodlano a2);
+    dhoro bodlano cmd2: Command = cmd.args(&list);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "bulk");
+    dhoro p1: songkhya = push(&bodlano argv, "--one");
+    dhoro p2: songkhya = push(&bodlano argv, "x");
+    dhoro p3: songkhya = push(&bodlano argv, "--two");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro bodlano v: nijlekha = nijlekha_notun();
+        dhoro sv: songkhya = nijlekha_shuru(&bodlano v);
+        dhoro g: bul = m.get_one("one", &bodlano v);
+        dhoro z1: songkhya = check(lekha_mil(&v, "x"), "bulk args() value", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_flag("two"), "bulk args() flag", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "bulk args() should parse", &bodlano pass, &bodlano total); }
+    }
+    // custom Help/Version action args
+    dhoro bodlano cmd3: Command = Command::notun("hv").version("3.1").disable_help_flag(sotto).disable_version_flag(sotto);
+    dhoro bodlano harg: Arg = cmd3.arg_new("myhelp").long("myhelp").action_help().help("My help");
+    dhoro bodlano varg: Arg = cmd3.arg_new("myver").long("myver").action_version().help("My version");
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv3, "hv");
+    dhoro q1: songkhya = push(&bodlano argv3, "--myhelp");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m3) => { dhoro zz: songkhya = check(mittha, "action_help should short-circuit", &bodlano pass, &bodlano total); }
+      bhul(e3) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e3.message(&bodlano msg);
+        dhoro zz: songkhya = check(contains(&msg, "Usage: hv"), "action_help renders help", &bodlano pass, &bodlano total);
+        dhoro zz2: songkhya = check(e3.exit_code() == 0, "action_help exit 0", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano argv4: vektor<nijlekha> = argv_notun();
+    dhoro s0: songkhya = push(&bodlano argv4, "hv");
+    dhoro s1: songkhya = push(&bodlano argv4, "--myver");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&argv4);
+    milao r4 {
+      thik(m4) => { dhoro zz: songkhya = check(mittha, "action_version should short-circuit", &bodlano pass, &bodlano total); }
+      bhul(e4) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e4.message(&bodlano msg);
+        dhoro zz: songkhya = check(contains(&msg, "hv 3.1"), "action_version renders version", &bodlano pass, &bodlano total);
+      }
+    }
+  }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);
   dhoro c: songkhya = chhapao("/");
