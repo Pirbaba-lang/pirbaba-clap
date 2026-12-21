@@ -1,0 +1,197 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar thread;
+byabohar clap;
+// Step 12 thread/locale probe: 9 threads, own Command each, locale = idx%3.
+// Slot words (ptr arg): 0 idx, 1 locale, 2 wrong_help, 3 wrong_err, 4 iters
+kaj contains(hay: &nijlekha, needle: &lekha) -> bul {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + needle.doirgho() <= nijlekha_doirgho(hay) {
+    dhoro bodlano ok: songkhya = 1;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < needle.doirgho() {
+      dhoro bodlano c: songkhya = 0;
+      onirapod { c = poro8(lekha_thikana(needle), j); }
+      jodi nijlekha_bait_e(hay, i + j) != c { ok = 0; }
+      j = j + 1;
+    }
+    jodi ok == 1 { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj help_locale(h: &nijlekha) -> songkhya {
+  jodi contains(h, "ব্যবহার:") { ferot 1; }
+  jodi contains(h, "Bebohar:") { ferot 2; }
+  jodi contains(h, "Usage:") { ferot 0; }
+  ferot 0 - 1;
+}
+kaj err_locale(h: &nijlekha) -> songkhya {
+  jodi contains(h, "অপ্রত্যাশিত আর্গুমেন্ট") { ferot 1; }
+  jodi contains(h, "Oprottashito argument") { ferot 2; }
+  jodi contains(h, "unexpected argument") { ferot 0; }
+  ferot 0 - 1;
+}
+kaj push(v: &bodlano vektor<nijlekha>, s: &lekha) -> songkhya {
+  dhoro bodlano x: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano x);
+  dhoro b: bul = lekha_jog(&bodlano x, s);
+  dhoro p: songkhya = vektor_dhokao_dhar(v, &bodlano x);
+  dhoro r: songkhya = nijlekha_shuru(&bodlano x);
+  ferot p;
+}
+kaj worker(slot: songkhya) -> songkhya {
+  dhoro bodlano loc: songkhya = 0;
+  dhoro bodlano iters: songkhya = 0;
+  onirapod { loc = poro64(slot, 1); iters = poro64(slot, 4); }
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Greet");
+  dhoro bodlano nm: Arg = cmd.arg_new("name").long("name").help("Name").required(sotto);
+  dhoro bodlano sub: Command = cmd.subcommand_new("add").about("Add things");
+  dhoro bodlano sf: Arg = sub.arg_new("file").help("File");
+  dhoro ls: songkhya = clap_set_locale(&bodlano cmd, loc);
+  dhoro bodlano argv: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro a0: songkhya = vektor_shuru(&bodlano argv);
+  dhoro p0: songkhya = push(&bodlano argv, "demo");
+  dhoro p1: songkhya = push(&bodlano argv, "--bogus");
+  dhoro bodlano wrong_h: songkhya = 0;
+  dhoro bodlano wrong_e: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < iters {
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hr: songkhya = cmd.render_help(&bodlano help);
+    jodi help_locale(&help) != loc { wrong_h = wrong_h + 1; }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano help);
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { wrong_e = wrong_e + 1; }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e.message(&bodlano msg);
+        jodi err_locale(&msg) != loc { wrong_e = wrong_e + 1; }
+        dhoro fr2: songkhya = nijlekha_mukto(&bodlano msg);
+      }
+    }
+    i = i + 1;
+  }
+  onirapod { dhoro z: songkhya = lekho64(slot, 2, wrong_h); dhoro z2: songkhya = lekho64(slot, 3, wrong_e); }
+  ferot wrong_h + wrong_e;
+}
+kaj sub_probe() -> songkhya {
+  // root Bangla; subcommand help + subcommand error locale today?
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Greet");
+  dhoro bodlano sub: Command = cmd.subcommand_new("add").about("Add things");
+  dhoro bodlano sf: Arg = sub.arg_new("file").help("File").required(sotto);
+  dhoro ls: songkhya = clap_set_locale(&bodlano cmd, CLAP_LOCALE_BANGLA);
+  dhoro bodlano help: nijlekha = nijlekha_notun();
+  dhoro h0: songkhya = nijlekha_shuru(&bodlano help);
+  dhoro hr: songkhya = sub.render_help(&bodlano help);
+  dhoro a: songkhya = chhapao("sub direct help locale=");
+  dhoro b: songkhya = songkhya_chhapao_line(help_locale(&help));
+  dhoro bodlano argv: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro a0: songkhya = vektor_shuru(&bodlano argv);
+  dhoro p0: songkhya = push(&bodlano argv, "demo");
+  dhoro p1: songkhya = push(&bodlano argv, "add");
+  dhoro p2: songkhya = push(&bodlano argv, "--help");
+  dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+  milao r {
+    thik(m) => { dhoro x: songkhya = chhapao_line("sub parse help: parsed?!"); }
+    bhul(e) => {
+      dhoro bodlano msg: nijlekha = nijlekha_notun();
+      dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+      dhoro got: bul = e.message(&bodlano msg);
+      dhoro c: songkhya = chhapao("sub parse help locale=");
+      dhoro d: songkhya = songkhya_chhapao_line(help_locale(&msg));
+    }
+  }
+  dhoro bodlano argv2: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro a1: songkhya = vektor_shuru(&bodlano argv2);
+  dhoro q0: songkhya = push(&bodlano argv2, "demo");
+  dhoro q1: songkhya = push(&bodlano argv2, "add");
+  dhoro q2: songkhya = push(&bodlano argv2, "--bogus");
+  dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+  milao r2 {
+    thik(m2) => { dhoro x: songkhya = chhapao_line("sub parse err: parsed?!"); }
+    bhul(e2) => {
+      dhoro bodlano msg2: nijlekha = nijlekha_notun();
+      dhoro m1: songkhya = nijlekha_shuru(&bodlano msg2);
+      dhoro got2: bul = e2.message(&bodlano msg2);
+      dhoro c2: songkhya = chhapao("sub parse err locale=");
+      dhoro d2: songkhya = songkhya_chhapao_line(err_locale(&msg2));
+    }
+  }
+  // explicit English sub under Bangla root
+  dhoro ls2: songkhya = clap_set_locale(&bodlano sub, CLAP_LOCALE_ENGLISH);
+  dhoro bodlano help2: nijlekha = nijlekha_notun();
+  dhoro h1: songkhya = nijlekha_shuru(&bodlano help2);
+  dhoro hr2: songkhya = sub.render_help(&bodlano help2);
+  dhoro e3: songkhya = chhapao("sub explicit-en help locale=");
+  dhoro f3: songkhya = songkhya_chhapao_line(help_locale(&help2));
+  dhoro g3: songkhya = chhapao("get_locale fresh=");
+  dhoro bodlano fresh: Command = Command::notun("fresh");
+  dhoro h3: songkhya = songkhya_chhapao_line(clap_get_locale(&fresh));
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro sp: songkhya = sub_probe();
+  dhoro bodlano iters: songkhya = 300;
+  dhoro bodlano slots: songkhya = 0;
+  onirapod { slots = boraddo(9 * 5 * 8); }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < 9 {
+    onirapod {
+      dhoro z0: songkhya = lekho64(slots, i * 5 + 0, i);
+      dhoro z1: songkhya = lekho64(slots, i * 5 + 1, i % 3);
+      dhoro z4: songkhya = lekho64(slots, i * 5 + 4, iters);
+    }
+    i = i + 1;
+  }
+  dhoro bodlano handles: songkhya = 0;
+  onirapod { handles = boraddo(9 * 8); }
+  i = 0;
+  jotokkhon i < 9 {
+    dhoro bodlano h: songkhya = 0;
+    onirapod { h = thread_spawn(worker, slots + i * 40); dhoro z: songkhya = lekho64(handles, i, h); }
+    i = i + 1;
+  }
+  dhoro bodlano tot_h: songkhya = 0;
+  dhoro bodlano tot_e: songkhya = 0;
+  i = 0;
+  jotokkhon i < 9 {
+    dhoro bodlano h: songkhya = 0;
+    onirapod { h = poro64(handles, i); }
+    dhoro bodlano t: Thread = thread_wrap(h);
+    dhoro joined: bikolpo<songkhya> = thread_join(&bodlano t);
+    dhoro bodlano wh: songkhya = 0;
+    dhoro bodlano we: songkhya = 0;
+    onirapod { wh = poro64(slots, i * 5 + 2); we = poro64(slots, i * 5 + 3); }
+    dhoro a: songkhya = chhapao("thread ");
+    dhoro b: songkhya = songkhya_chhapao(i);
+    dhoro c: songkhya = chhapao(" locale=");
+    dhoro d: songkhya = songkhya_chhapao(i % 3);
+    dhoro e: songkhya = chhapao(" wrong_help=");
+    dhoro f: songkhya = songkhya_chhapao(wh);
+    dhoro g: songkhya = chhapao(" wrong_err=");
+    dhoro h2: songkhya = songkhya_chhapao_line(we);
+    tot_h = tot_h + wh;
+    tot_e = tot_e + we;
+    i = i + 1;
+  }
+  dhoro a: songkhya = chhapao("TOTAL iters_per_thread=");
+  dhoro b: songkhya = songkhya_chhapao(iters);
+  dhoro c: songkhya = chhapao(" renders=");
+  dhoro d: songkhya = songkhya_chhapao(9 * iters * 2);
+  dhoro e: songkhya = chhapao(" wrong_help=");
+  dhoro f: songkhya = songkhya_chhapao(tot_h);
+  dhoro g: songkhya = chhapao(" wrong_err=");
+  dhoro h: songkhya = songkhya_chhapao_line(tot_e);
+  ferot 0;
+}

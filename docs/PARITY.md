@@ -10,7 +10,7 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.11.0 (requires Pirbaba >= 0.12), signed in the
+Package 0.12.0 (requires Pirbaba >= 0.12), signed in the
 hosted registry (see Step 10 movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
@@ -507,16 +507,81 @@ guard page). Pathological argv bounded. Robustness
 **E release**: 0.11.0 signed registry publish + live
 verify + consumer smoke, zero Python, API-docs green.
 
-## Proposed Step 12 gates (user chooses)
+## Step 12 movement (2026-12-21, package 0.12.0)
 
-1. **Fuzz divergence fixes** (Step 11 families above)
-   — needs the user's plain-words go-ahead naming that
-   work after the execution-risk flag.
+User ordered "Step 12 sob chalao" after the Step 11
+flag. Pirbaba 0.13 had not landed at ship time (latest
+0.12.0, checked start/mid/before push); shipped on
+0.12.0 plainly, nothing on unreleased main. Two of five
+worker slices landed; three were stopped by fresh
+execution-risk flags before any edit and not routed
+around (see below).
+
+**A fuzz burn-down (partial)**: harness rebuilt
+(9 trees: 7 widened + 2 simple, seeded, byte-exact
+stdout/stderr/exit + matches dump; argv pools harsher
+than Step 11, so totals are not directly comparable to
+3757/4200): 3428/4200 -> **3838/4200 exact (91.4%)**,
+confirmed on a second seed; merged-tree re-run same.
+External+global 411/540 -> **540/540**, simple external
+94/210 -> **210/210**, simple1 210/210. Fixed:
+external matches carry propagated globals in
+declaration order; `""`/group/valueless entries have
+no index (`clap_indices_of_count/at` added); external
+capture with zero subcommands; upstream global winner
+semantics + parent-validation-before-merge; group ids
+explicit-source only; count repeat moves id to end;
+`default_value_if` declaration order; append-positional
+occurrence per value; placeholder-occurrence getters.
+Remaining 362, itemised: multicall 125 (argv0
+`.exe`/empty not stripped, usage variants), styled 86
+(invalid style applied to flag in errors, usage/
+suggestion variants), groups 68 (required-group
+subcommand usage `[OPTIONS]` 51, group-conflict
+subject), envdefault 44 (help `[default: a b]` vs
+`[default: a, b]`), validators 20 (f64 `nan`
+rejected), inferalias 19 (unrecognized-subcommand
+wording/suggestion pool). >=98% widened bar not met.
+Measured trees/seeds only — not universal parity.
+
+**B performance**: flag-blocked before any bench/edit.
+Large-tree quadratic (~0.5 s/parse at 1000 args/300
+subcommands) and Step 11 rebuild-method ratios stand
+as last measured; no Step 12 numbers claimed.
+
+**C locale/thread hardening**: global locale state
+deleted; per-Command locale with ancestor inheritance
+(explicit English overrides, `-1` re-inherits,
+`clap_get_locale` effective). Subcommand help now
+inherits root locale (was always English). 9-thread
+probe wrong-locale 942/5400 (17.4%) -> **0/5400**.
+Remaining render/parse globals (colour mode,
+long-help, styles, width, jaro scratch, arena, parse
+state) mean the library is still not generally
+thread-safe; shared-Command rules documented.
+
+**Flag-blocked slices** (exact go-aheads in the Step 12
+report to the user): (1) required-group usage /
+group-conflict / `help` suggestion pool; (2) multicall
+argv0 / styled possible values / f64 literals /
+allow-hyphen; (3) large-tree performance.
+
+**D 1.0 gates**: evidence updated in
+RELEASE_1_0_GATES.md; verdict NOT_READY.
+
+**E release**: 0.12.0 signed registry publish + live
+verify + consumer smoke, zero Python, API-docs green
+(names=465), in-binary 419/419, robustness 369/369.
+
+## Proposed Step 13 gates (user chooses)
+
+1. **Flag-blocked fuzz/perf slices** above — needs the
+   user's plain-words go-ahead naming that work.
 2. **Pirbaba 0.13 re-pin** when it lands: verify
    CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41/CL42/CL43/
    CL44 by repro, implement unblocks, prebuilt retry.
 3. **1.0 ruling**: Pirbaba-shaped freeze vs
    upstream-complete (RELEASE_1_0_GATES.md fork),
    fuzz/perf bars, prebuilt required or not.
-4. **Close-out**: freeze at 0.11.0 until 0.13 / 1.0
+4. **Close-out**: freeze at 0.12.0 until 0.13 / 1.0
    ruling.

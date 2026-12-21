@@ -1,6 +1,6 @@
-# pirbaba-clap guide (Step 11)
+# pirbaba-clap guide (Step 12)
 
-A task-oriented tour of pirbaba-clap 0.11.0 (clap 4.6 clone in
+A task-oriented tour of pirbaba-clap 0.12.0 (clap 4.6 clone in
 Pirbaba). Reference: [API.md](API.md). Coming from Rust clap:
 [MIGRATION.md](MIGRATION.md). Honest parity matrix:
 [PARITY.md](PARITY.md). Examples in `examples/` are built and
@@ -401,10 +401,21 @@ let s: i64 = clap_set_locale(&mut cmd, CLAP_LOCALE_BANGLA);
 // or CLAP_LOCALE_BANGLISH / CLAP_LOCALE_ENGLISH (default)
 ```
 
-Subcommands inherit the root locale. Default English is
-byte-identical to upstream. User-supplied about/help text is
-not translated (a user string containing a template phrase
-verbatim will be translated too — documented caveat).
+Subcommands inherit the root locale (nearest set ancestor)
+unless they set their own — an explicit
+`CLAP_LOCALE_ENGLISH` on a subcommand overrides a
+Bangla/Banglish root, and `clap_set_locale(&mut sub, -1)`
+clears back to inherit. `clap_get_locale` returns the
+effective (inherited) locale. Locale lives on the Command,
+not in process-global state, so separate Commands can
+render help/errors concurrently in different locales
+without bleeding into each other; the library is still not
+generally thread-safe (other render state is global), and
+one Command must not be shared across threads — see
+API.md thread-safety. Default English is byte-identical to
+upstream. User-supplied about/help text is not translated
+(a user string containing a template phrase verbatim will
+be translated too — documented caveat).
 
 ## 11. Introspection and other corners
 

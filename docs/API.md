@@ -1,21 +1,36 @@
-# pirbaba-clap API reference (Step 11)
+# pirbaba-clap API reference (Step 12)
 
-Complete public surface of `src/lib.prr` at package 0.11.0
+Complete public surface of `src/lib.prr` at package 0.12.0
 (requires Pirbaba >= 0.12): **413 methods + 90 free
 functions + 4 macros + 89 constants** (463 names per
 `scripts/check_api_docs.sh`, which enforces missing=0;
 Step 11 added 11 arena names, no methods — CL36
 headroom untouched).
-Thread-safety: **not thread-safe / not reentrant** — the
-library keeps process-global state (colour/locale/dynamic
-completion/last-matches). Measured Step 11: concurrent
-parse/render of separate Commands usually works but is
-unsupported; per-Command locale demonstrably bleeds
-across threads (~10-20% wrong-locale renders at 9
-threads). Sharing one Command across threads is not
+Thread-safety: **not thread-safe / not reentrant** in
+general — the library keeps process-global state (colour
+mode, long-help mode, styles, width mode, dynamic
+completion, last-matches, remaining tokens, env cache,
+arena). Step 12 removed the one demonstrated bleed:
+locale is now per-Command state only (no render-in-flight
+global), so concurrent help/error renders of *separate*
+Commands in different locales no longer mix (9 threads,
+5400 renders: ~17% wrong-locale before, 0 after;
+`tests/thread_locale`). That is a locale-isolation
+guarantee, not a thread-safety claim: other globals can
+still bleed (e.g. an Auto-colour Command can pick up
+another thread's Always mode; long-help vs short-help
+renders race), and concurrent parse/render remains
+unsupported. Sharing one Command across threads is not
 prevented by the type system (`&Command` is Sync) —
-don't. Serialize all clap calls behind a mutex, or use
-one process per parse. Handles are raw word buffers;
+don't: parse/render mutate the Command buffer (bin name,
+built flag, injected globals, display-order finalize),
+and `clap_set_locale`/builder calls race with renders of
+the same Command. Safe patterns: build and set locale
+before spawning; one Command tree per thread; or
+serialize all clap calls behind a mutex; or one process
+per parse. Sequential reuse of one Command (parse/render
+repeatedly, locale changed between renders) is supported
+and tested. Handles are raw word buffers;
 forging a handle is undefined behaviour. Dynamic
 completion is triggered by the `COMPLETE` env var via
 `complete_env`. Semver policy: docs/RELEASE_1_0_GATES.md. Signatures are copied as written in source;
@@ -404,7 +419,9 @@ what it does.
 | `ArgMatches::ids_count(&ami) -> songkhya` | Number of distinct ids present (upstream ids() iterator, count+at form). |
 | `ArgMatches::ids_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Copy the idx-th present id into `out`; true if in range. |
 | `ArgMatches::ids_at_string(&ami, idx: songkhya, out: &bodlano String) -> bul` | English `String` out-param variant of `ids_at`. |
-| `ArgMatches::index_of(&ami, id: &lekha) -> songkhya` | Sequence index of id first occurrence in argv order, -1 if absent. |
+| `ArgMatches::index_of(&ami, id: &lekha) -> songkhya` | Sequence index of id first indexed value in argv order; -1 if absent or present with no indexed values (group id, external `""`, valueless occurrence) — upstream `index_of` None. |
+| `clap_indices_of_count(m: &ArgMatches, id: &lekha) -> songkhya` | Number of upstream `indices_of(id)` entries; 0 if absent/no indexed values. Free function (CL36 method cap). |
+| `clap_indices_of_at(m: &ArgMatches, id: &lekha, idx: songkhya) -> songkhya` | idx-th upstream `indices_of(id)` entry, -1 if out of range. Free function (CL36 method cap). |
 | `ArgMatches::suchok(&ami, id: &lekha) -> songkhya` | Banglish alias of `index_of`. |
 | `ArgMatches::get_occurrences_count(&ami, id: &lekha) -> songkhya` | Number of occurrences (flag repetitions) recorded for id. |
 | `ArgMatches::get_occurrence_count(&ami, id: &lekha, occ_idx: songkhya) -> songkhya` | Number of values in occurrence occ_idx of id. |
@@ -677,8 +694,8 @@ localization. Default English is byte-identical to upstream.
 
 | Function | Semantics |
 |---|---|
-| `clap_set_locale(cmd: &bodlano Command, locale: songkhya) -> songkhya` | Set render locale: `CLAP_LOCALE_ENGLISH` (0, default), `CLAP_LOCALE_BANGLA` (1), `CLAP_LOCALE_BANGLISH` (2). Subcommands inherit the root locale unless set. Returns the locale. |
-| `clap_get_locale(cmd: &Command) -> songkhya` | Current locale word for this command (0 if unset). |
+| `clap_set_locale(cmd: &bodlano Command, locale: songkhya) -> songkhya` | Set this command's render locale: `CLAP_LOCALE_ENGLISH` (0, default), `CLAP_LOCALE_BANGLA` (1), `CLAP_LOCALE_BANGLISH` (2); `-1` clears back to inherit. Subcommands inherit the nearest set ancestor at render/parse time unless set themselves — an explicit English on a subcommand overrides a Bangla/Banglish root. Locale is per-Command state (Step 12, no global), so separate Commands render concurrently in different locales without bleeding. Returns the locale. |
+| `clap_get_locale(cmd: &Command) -> songkhya` | Effective locale for this command: own setting, else inherited from the nearest set ancestor, else 0 (English). |
 | `clap_bhasha_bosao(cmd: &bodlano Command, locale: songkhya) -> songkhya` | Banglish alias of `clap_set_locale`. Constants: `bhasha_ingreji`/`bhasha_bangla`/`bhasha_banglish`. |
 
 Help headings (Usage/Commands/Arguments/Options, Print

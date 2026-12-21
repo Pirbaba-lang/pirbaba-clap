@@ -1,8 +1,8 @@
 # Release 1.0 gates — pirbaba-clap
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
-evidence pack (2026-12-21), package 0.11.0 is the
-API-freeze candidate.
+evidence pack, Step 12 partial burn-down (2026-12-21),
+package 0.12.0 is the API-freeze candidate.
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
@@ -160,6 +160,14 @@ language features; new forms only ever additive):
   execution-risk flag before any edit; fixes await the
   user's plain-words go-ahead. The user sets/accepts
   the bar against both measurements.)*
+  *(Step 12: harness rebuilt harsher (9 trees, totals
+  not comparable to Step 11): 3428/4200 ->
+  **3838/4200 exact (91.4%)**, second seed identical;
+  external+global and simple-external trees now
+  540/540 and 210/210. Remaining 362: multicall 125,
+  styled 86, groups 68, envdefault 44, validators 20,
+  inferalias 19. Three fix slices stopped by fresh
+  execution-risk flags; >=98% bar still **not met**.)*
   Measured trees/seeds only — not universal parity.
 - [ ] Perf at a user-set bar or explicitly accepted
   (Step 10 merged-tree bench: parse 2.85x, parse-reuse
@@ -173,7 +181,9 @@ language features; new forms only ever additive):
   1,400,408 B. Pin one method before the ruling.
   Suggested bar: <=3x medium, <=5x large under the
   pinned method, or explicit acceptance with numbers.
-  Not met under the rebuild method.)*
+  Not met under the rebuild method. Step 12 perf
+  slice was flag-blocked before any bench; no new
+  numbers, bar unchanged.)*
   Allocation-and-leak per parse: **fixed Step 11**
   (opt-in arena epoch, flat peak RSS measured to 50k
   re-parses with reset per iteration; default behaviour
@@ -188,6 +198,9 @@ language features; new forms only ever additive):
   semver/deprecation policy (this file); thread-safety
   (single-threaded parse/render; `static mut` render
   state), handle-safety and completion-env notes.
+  *(Step 12: locale is per-Command, bleed 17.4% ->
+  0/5400 measured; other globals remain, still not
+  generally thread-safe — API.md/GUIDE.md current.)*
 - [x] Robustness suite wired into CI (Step 9); bulk
   `args()` and Help/Version actions have dedicated
   tests (in-binary 304). Malformed-shape coverage
@@ -356,6 +369,10 @@ open; (3) CL40 prebuilt / CL30 segfault / CL20/CL28/
 CL35 remain compiler-side. Step 10 closed the measured
 fuzz residue (3000/3000 on three seed sets) and the
 library-owned documentation/coverage/floor items; it
-does not move the verdict. The path is sequenced:
-0.10.0 freeze candidate, Pirbaba 0.13 re-pin
-re-verifying CL20-CL43, user checks, then the ruling.
+does not move the verdict. Step 12 closed the
+external/dump fuzz families and locale bleed; the
+widened-fuzz and perf bars remain unmet with three
+fix slices flag-blocked. The path is sequenced:
+0.12.0 freeze candidate, flag go-ahead for the
+remaining slices and/or Pirbaba 0.13 re-pin
+re-verifying CL20-CL44, user checks, then the ruling.

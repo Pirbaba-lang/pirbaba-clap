@@ -18,7 +18,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env examples/realworld tests/cases tools/derive; do
+for pkg in examples/demo examples/subcommand examples/demo_en examples/demo_bn examples/generate examples/derive examples/os_env examples/realworld tests/cases tests/thread_locale tools/derive; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -52,6 +52,13 @@ OSENV=examples/os_env/os-env-demo
 DERIVE=examples/derive/derive-demo
 
 check "in-binary cases"        0 "PASS " - tests/cases/clap-cases
+# Step 12: per-Command locale -- 9 threads, own Command each,
+# locales cycling EN/BN/BL, help+error renders must not bleed
+# (was ~17% wrong-locale with the CL_LOCALE global). Note this
+# proves locale isolation only; other process globals remain
+# (docs/API.md thread-safety), so this is a regression gate for
+# locale, not a general thread-safety claim.
+check "thread locale no bleed" 0 "wrong_help=0 wrong_err=0" - tests/thread_locale/thread-locale
 # Step 7 F: API reference covers every public name in lib.prr
 check "api docs coverage"      0 "missing=0" - sh scripts/check_api_docs.sh
 # Step 7 E: real-world consumer shapes (ripgrep-style + git-style)

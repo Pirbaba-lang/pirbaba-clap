@@ -2385,6 +2385,80 @@ kaj mul() -> songkhya {
     dhoro hr4: songkhya = cmd.render_help(&bodlano help_en2);
     dhoro z7: songkhya = check(lekha_mil(&help_en2, "Greet\n\nUsage: demo --name <name>\n\nOptions:\n      --name <name>  Name\n  -h, --help         Print help\n  -V, --version      Print version\n"), "locale back to english byte-identical", &bodlano pass, &bodlano total);
   }
+  {
+    // Step 12: per-Command locale inheritance / override /
+    // isolation (no render-in-flight global). Subcommand help
+    // previously rendered English under a Bangla root (dead
+    // parent_cmd word); errors took the root locale.
+    dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Greet");
+    dhoro bodlano sub: Command = cmd.subcommand_new("add").about("Add things");
+    dhoro bodlano sf: Arg = sub.arg_new("file").help("File").required(sotto);
+    dhoro bodlano deep: Command = sub.subcommand_new("deep").about("Deep");
+    dhoro ls: songkhya = clap_set_locale(&bodlano cmd, CLAP_LOCALE_BANGLA);
+    dhoro z0: songkhya = check(clap_get_locale(&sub) == CLAP_LOCALE_BANGLA, "locale sub inherits get", &bodlano pass, &bodlano total);
+    dhoro z0b: songkhya = check(clap_get_locale(&deep) == CLAP_LOCALE_BANGLA, "locale grandchild inherits get", &bodlano pass, &bodlano total);
+    dhoro bodlano shelp: nijlekha = nijlekha_notun();
+    dhoro sh0: songkhya = nijlekha_shuru(&bodlano shelp);
+    dhoro shr: songkhya = sub.render_help(&bodlano shelp);
+    dhoro z1: songkhya = check(contains(&shelp, "ব্যবহার:"), "locale sub help inherits", &bodlano pass, &bodlano total);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "add");
+    dhoro p2: songkhya = push(&bodlano argv, "--bogus");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "locale sub error should fail", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro got: bul = e.message(&bodlano msg);
+        dhoro zz: songkhya = check(contains(&msg, "ত্রুটি: অপ্রত্যাশিত আর্গুমেন্ট"), "locale sub error inherits", &bodlano pass, &bodlano total);
+      }
+    }
+    // explicit English on the subcommand overrides the root
+    dhoro ls2: songkhya = clap_set_locale(&bodlano sub, CLAP_LOCALE_ENGLISH);
+    dhoro bodlano shelp2: nijlekha = nijlekha_notun();
+    dhoro sh1: songkhya = nijlekha_shuru(&bodlano shelp2);
+    dhoro shr2: songkhya = sub.render_help(&bodlano shelp2);
+    dhoro z2: songkhya = check(contains(&shelp2, "Usage:"), "locale sub explicit english overrides", &bodlano pass, &bodlano total);
+    dhoro z2b: songkhya = check(clap_get_locale(&cmd) == CLAP_LOCALE_BANGLA, "locale root untouched by sub set", &bodlano pass, &bodlano total);
+    // -1 clears back to inherit
+    dhoro ls3: songkhya = clap_set_locale(&bodlano sub, 0 - 1);
+    dhoro z3: songkhya = check(clap_get_locale(&sub) == CLAP_LOCALE_BANGLA, "locale minus-one re-inherits", &bodlano pass, &bodlano total);
+    // interleaved renders of two Commands keep their own locale
+    // (deterministic form of the thread-bleed regression)
+    dhoro bodlano other: Command = Command::notun("other").about("Other");
+    dhoro ls4: songkhya = clap_set_locale(&bodlano other, CLAP_LOCALE_BANGLISH);
+    dhoro bodlano h_a: nijlekha = nijlekha_notun();
+    dhoro ha0: songkhya = nijlekha_shuru(&bodlano h_a);
+    dhoro har: songkhya = cmd.render_help(&bodlano h_a);
+    dhoro bodlano h_b: nijlekha = nijlekha_notun();
+    dhoro hb0: songkhya = nijlekha_shuru(&bodlano h_b);
+    dhoro hbr: songkhya = other.render_help(&bodlano h_b);
+    dhoro bodlano h_c: nijlekha = nijlekha_notun();
+    dhoro hc0: songkhya = nijlekha_shuru(&bodlano h_c);
+    dhoro hcr: songkhya = cmd.render_help(&bodlano h_c);
+    dhoro z4: songkhya = check(contains(&h_a, "ব্যবহার: demo"), "locale interleave first bangla", &bodlano pass, &bodlano total);
+    dhoro z5: songkhya = check(contains(&h_b, "Bebohar: other"), "locale interleave banglish", &bodlano pass, &bodlano total);
+    dhoro z6: songkhya = check(contains(&h_c, "ব্যবহার: demo"), "locale interleave repeat bangla", &bodlano pass, &bodlano total);
+    dhoro z6b: songkhya = check(nijlekha_doirgho(&h_c) == nijlekha_doirgho(&h_a), "locale interleave repeat same length", &bodlano pass, &bodlano total);
+    // shared handle: a copied Command handle aliases the same
+    // buffer, so set_locale through the alias is visible on
+    // the original (documented shared-mutation semantics)
+    dhoro bodlano alias: Command = other.about("Other");
+    dhoro ls5: songkhya = clap_set_locale(&bodlano alias, CLAP_LOCALE_ENGLISH);
+    dhoro z7: songkhya = check(clap_get_locale(&other) == CLAP_LOCALE_ENGLISH, "locale shared handle aliases", &bodlano pass, &bodlano total);
+    // sequential reuse: parsing does not change the locale word
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "demo");
+    dhoro q1: songkhya = push(&bodlano argv2, "add");
+    dhoro q2: songkhya = push(&bodlano argv2, "f.txt");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m2) => { dhoro zz: songkhya = check(clap_get_locale(&cmd) == CLAP_LOCALE_BANGLA, "locale parse keeps locale", &bodlano pass, &bodlano total); }
+      bhul(e2) => { dhoro zz: songkhya = check(mittha, "locale reuse parse should succeed", &bodlano pass, &bodlano total); }
+    }
+  }
   // Step 9: bulk args() + Help/Version actions (were untested)
   {
     dhoro bodlano cmd: Command = Command::notun("bulk").version("2.0");
@@ -2770,6 +2844,84 @@ kaj mul() -> songkhya {
       i = i + 1;
     }
     dhoro ze: songkhya = clap_arena_end();
+  }
+  {
+    // Step 12: external-subcommand matches ids + dump
+    // ordering/index (upstream propagate_globals shape)
+    dhoro bodlano cmd: Command = Command::notun("demo").allow_external_subcommands(sotto);
+    dhoro bodlano a0: Arg = cmd.arg_new("verbose").short("v").long("verbose").action_count().global(sotto);
+    dhoro bodlano a1: Arg = cmd.arg_new("config").long("config").default_value("cfg").global(sotto);
+    dhoro bodlano sub0: Command = cmd.subcommand_new("run");
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "-v");
+    dhoro p2: songkhya = push(&bodlano argv, "frobnicate");
+    dhoro p3: songkhya = push(&bodlano argv, "--deep");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+        dhoro z: songkhya = check(sm.ids_count() == 3, "step12 external ids include globals", &bodlano pass, &bodlano total);
+        dhoro bodlano id0: nijlekha = nijlekha_notun();
+        dhoro is0: songkhya = nijlekha_shuru(&bodlano id0);
+        dhoro g0: bul = sm.ids_at(0, &bodlano id0);
+        dhoro z2: songkhya = check(nijlekha_doirgho(&id0) == 0, "step12 external empty id first", &bodlano pass, &bodlano total);
+        dhoro bodlano id1: nijlekha = nijlekha_notun();
+        dhoro is1: songkhya = nijlekha_shuru(&bodlano id1);
+        dhoro g1: bul = sm.ids_at(1, &bodlano id1);
+        dhoro z3: songkhya = check(lekha_mil(&id1, "verbose"), "step12 external globals declaration order", &bodlano pass, &bodlano total);
+        dhoro z4: songkhya = check(sm.index_of("") == 0 - 1, "step12 external index none", &bodlano pass, &bodlano total);
+        dhoro z5: songkhya = check(clap_indices_of_count(&sm, "") == 0, "step12 external indices empty", &bodlano pass, &bodlano total);
+        dhoro z6: songkhya = check(sm.get_count("verbose") == 1, "step12 external global value", &bodlano pass, &bodlano total);
+        dhoro z7: songkhya = check(sm.get_occurrences_count("") == 1, "step12 external one occurrence", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "step12 external parse", &bodlano pass, &bodlano total); }
+    }
+    // external with no registered subcommands + empty raw args
+    dhoro bodlano cmd2: Command = Command::notun("demo").allow_external_subcommands(sotto);
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "demo");
+    dhoro q1: songkhya = push(&bodlano argv2, "help");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => {
+        dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+        dhoro z: songkhya = check(sm.ids_count() == 1, "step12 external nosub ids", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(sm.get_many_count("") == 0, "step12 external nosub no values", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(sm.get_occurrences_count("") == 1, "step12 external empty occurrence", &bodlano pass, &bodlano total);
+        dhoro z4: songkhya = check(sm.get_occurrence_count("", 0) == 0, "step12 external empty occurrence size", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "step12 external nosub parse", &bodlano pass, &bodlano total); }
+    }
+    // count id moves to end on repeat; group id has no index;
+    // default_value_if resolves in declaration order
+    dhoro bodlano cmd3: Command = Command::notun("demo");
+    dhoro bodlano b0: Arg = cmd3.arg_new("verbose").short("v").long("verbose").action_count();
+    dhoro bodlano b1: Arg = cmd3.arg_new("tag").long("tag").action_append();
+    dhoro bodlano b2: Arg = cmd3.arg_new("mode").long("mode").default_value("slow");
+    dhoro bodlano b3: Arg = cmd3.arg_new("level").long("level").default_value("1").default_value_if("mode=fast", "9");
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv3, "demo");
+    dhoro w1: songkhya = push(&bodlano argv3, "-v");
+    dhoro w2: songkhya = push(&bodlano argv3, "--tag");
+    dhoro w3: songkhya = push(&bodlano argv3, "t1");
+    dhoro w4: songkhya = push(&bodlano argv3, "-v");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m) => {
+        dhoro bodlano id0: nijlekha = nijlekha_notun();
+        dhoro is0: songkhya = nijlekha_shuru(&bodlano id0);
+        dhoro g0: bul = m.ids_at(0, &bodlano id0);
+        dhoro z: songkhya = check(lekha_mil(&id0, "tag"), "step12 count repeat moves id to end", &bodlano pass, &bodlano total);
+        dhoro bodlano id2: nijlekha = nijlekha_notun();
+        dhoro is2: songkhya = nijlekha_shuru(&bodlano id2);
+        dhoro g2: bul = m.ids_at(2, &bodlano id2);
+        dhoro z2: songkhya = check(lekha_mil(&id2, "mode"), "step12 default_if declaration order", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(clap_indices_of_count(&m, "verbose") == 1, "step12 count indices one", &bodlano pass, &bodlano total);
+        dhoro z4: songkhya = check(clap_indices_of_at(&m, "verbose", 0) == m.index_of("verbose"), "step12 indices_at matches index_of", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "step12 ordering parse", &bodlano pass, &bodlano total); }
+    }
   }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);

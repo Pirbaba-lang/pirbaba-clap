@@ -7,18 +7,20 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 11 (package 0.11.0, API-freeze candidate,
+**Status: Step 12 (package 0.12.0, API-freeze candidate,
 signed in the hosted registry; requires Pirbaba >= 0.12)
-— arena reset bounds re-parser memory (flat RSS measured
-to 50k parses), derive nested subcommands
-(`parent = "<name>"`, docs/SCHEMA.md), widened fuzz
-evidence (7 new trees, 3757/4200 exact — residue
-itemised, fixes pending a user go-ahead after an
-execution-risk flag stopped that worker), consumer
-stress/thread proof (locale bleeds across threads;
-not thread-safe), on top of Steps 1-10 (fuzz 3000/3000
-exact on Step 9/10 trees, dynamic 52/52). 1.0 verdict
-still NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
+— external-subcommand matches/global propagation and
+dump ordering fixed to upstream semantics, locale is
+per-Command (thread bleed 17.4% -> 0/5400 measured;
+library still not generally thread-safe), widened fuzz
+on a rebuilt harsher harness 3838/4200 exact (external
+trees 540/540 + 210/210; remaining families itemised in
+docs/PARITY.md — three fix slices were stopped by
+execution-risk flags and await the user's go-ahead),
+on top of Steps 1-11 (arena leak fix, derive nested
+subcommands, fuzz 3000/3000 exact on Step 9/10 trees,
+dynamic 52/52). 1.0 verdict still NOT_READY
+(docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
@@ -145,7 +147,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.11.0
+pirbaba add clap@0.12.0
 pirbaba fetch && pirbaba build
 ```
 
@@ -339,7 +341,7 @@ Secondary API is free
 functions, not methods, because Pirbaba caps total impl
 methods at ~512 including std (CL36; still present in 0.12,
 queued for 0.13). Lean imports (above) regain ~45+ methods of
-consumer headroom. Package 0.11.0 requires Pirbaba >= 0.12
+consumer headroom. Package 0.12.0 requires Pirbaba >= 0.12
 (`.arg()` spelling, stricter borrow checking); 0.6.0 remains
 the last 0.11-compatible release.
 `possible_value` is a Pirbaba spelling — upstream clap 4.6

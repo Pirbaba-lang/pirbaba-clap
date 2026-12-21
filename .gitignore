@@ -18,3 +18,4 @@ tools/diff-harness/pirbaba/clap-diff-pr
 tools/diff-harness/Cargo.lock
 examples/os_env/os-env-demo
 examples/realworld/realworld
+tests/thread_locale/thread-locale

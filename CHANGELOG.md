@@ -1,5 +1,82 @@
 # Changelog
 
+## 0.12.0 — Step 12 (2026-12-21)
+
+Step 12 directions on **Pirbaba 0.12.0** (0.13 not
+released at ship time; checked at start, mid-step and
+before push — latest is still 0.12.0; nothing built on
+unreleased main). Requires Pirbaba >= 0.12. Signed in
+the hosted registry with the project Ed25519 key. 1.0
+verdict still NOT_READY (docs/RELEASE_1_0_GATES.md);
+version stays 0.x until the user rules 1.0.
+
+Honest scope: two of five worker slices landed
+(external/dump fuzz cluster, locale hardening). Three
+slices — required-group usage/group-conflict/suggestion
+pool, multicall argv0/styled values/f64 literals/
+allow-hyphen, and large-tree performance — were stopped
+by execution-risk flags before any edit and were not
+routed around; they await the user's plain-words
+go-ahead naming that work.
+
+Breaking (named, pre-1.0 minor; exactness fixes toward
+upstream clap 4.6.10):
+- External-subcommand matches now carry propagated
+  globals (declaration order, parent seq/source) after
+  the `""` entry; `""`, group ids and valueless
+  occurrences have no index (`index_of` returns -1;
+  new `clap_indices_of_count/at` free functions).
+- External capture works with zero registered
+  subcommands (`help` is then an external name); usage
+  shows `[COMMAND]` when external subcommands are
+  allowed even with no subcommands.
+- Global propagation follows upstream winner semantics
+  (higher source wins, subcommand wins ties, parent
+  validation runs before merge — a global conflict
+  given only in a subcommand is no longer an error).
+- Group ids are created only for explicit (CLI/env)
+  sources, not defaults. Count repeat moves the id to
+  the end of `ids()`. `default_value_if` resolves in
+  declaration order. Append positionals record one
+  occurrence per value; placeholder occurrences are
+  skipped by `get_one/get_many*` and counted by
+  `get_occurrences_count`.
+- Locale: subcommand help now inherits the root locale
+  (previously always English under a Bangla/Banglish
+  root — doc-vs-code gap); explicit English on a
+  subcommand overrides; `clap_set_locale(&mut sub, -1)`
+  re-inherits; `clap_get_locale` returns the effective
+  (inherited) locale. Default English byte-identical.
+
+- **A Fuzz burn-down (partial)**: harness rebuilt
+  (9 trees, seeded, byte-exact stdout/stderr/exit +
+  matches dump; pools harsher than Step 11, numbers
+  not directly comparable): 3428/4200 -> **3838/4200
+  exact**, external+global 411/540 -> **540/540**,
+  simple external 94/210 -> **210/210**, confirmed on
+  a second seed. Remaining 362 itemised in PARITY.md
+  (multicall 125, styled 86, groups 68, envdefault
+  help-default display 44, validators f64 `nan` 20,
+  inferalias 19). The >=98% widened bar is not met.
+- **B Performance**: flag-blocked, not done. Large-tree
+  quadratic and Step 11 ratios stand as last measured.
+- **C Locale/thread hardening**: global locale state
+  deleted; locale resolved per-Command with ancestor
+  inheritance. 9-thread probe wrong-locale
+  942/5400 (17.4%) -> **0/5400** (x3 runs + in suite,
+  `tests/thread_locale`). Other render/parse globals
+  remain (colour mode, long-help, styles, jaro scratch,
+  arena) — library still not generally thread-safe;
+  shared-Command rules documented in API.md/GUIDE.md.
+- **D 1.0 gates**: evidence updated; verdict
+  NOT_READY (compiler CL36/CL40/CL30/CL20/CL28/CL35/
+  CL39, widened-fuzz + perf bars, user rulings/checks).
+- **E Release**: 0.12.0, signed registry publish +
+  live verify + consumer smoke, zero Python, API-docs
+  green (names=465). In-binary 391 -> **419/419**
+  (+13 locale, +15 external/indices, 0 changed),
+  shell pass=162 local, robustness 369/369.
+
 ## 0.11.0 — Step 11 (2026-12-21)
 
 All Step 11 directions A–E on **Pirbaba 0.12.0** (0.13 not
