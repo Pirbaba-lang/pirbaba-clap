@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.24.0 — Step 19 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). 1.0 verdict unchanged NOT_READY.
+
+- **Partials (A)**: dynamic flag-alias candidates
+  probed byte-exact 281/281 (no lib change needed);
+  man pages use plain name chains.
+- **Residue (B)**: requires-cycle usage order, empty
+  long, `=`/space locked, multi-char short/delimiter
+  (new trilingual `value_delimiter_akkhor`,
+  `get_value_delimiter`, `get_index`), `index(0)`,
+  fish depth truncation.
+- **Perf (C)**: inline alloc fast path etc; medium
+  build 2.36x -> 1.94x, parse 2.73x -> 2.37x, error
+  1.87x -> 1.70x, help 0.73x -> 0.69x (same-session
+  A/B vs real clap); dumps byte-identical.
+- **Fuzz round 8 (D)** (`tools/fuzz-r8`, 7 families):
+  4200/4200, dynamic 4200/4200, locale 600/600.
+- **Named breaks** (upstream-exact, behaviour/output
+  change vs 0.23.0): man title/NAME/synopsis/filename
+  no longer leak usage braces; `Man` source is
+  `{name} {version}`; `build()`/`Man::new` assign
+  bin/display name chains; `get_bin_name`/
+  `get_display_name` return plain chains; empty
+  `long("")` is set-but-empty (help ` -- <x>`, parse
+  `--=v`), empty `long_flag("")` dispatches;
+  `index(0)` explicit-zero asserts/help; short and
+  value_delimiter string spellings take the first
+  char / full UTF-8 sequence; env-present overrides
+  conflict instead of removing; missing-required
+  excuse/order follow upstream unrolled sequence;
+  `--` terminator precedence; nested globals.
+- In-binary 830/830 (730 kept + 100 new: A 25, B 62,
+  D 13), run_tests pass=186 fail=0, robustness
+  435/435, api-docs names=592 missing=0, zero
+  tracked Python. New compiler problem CL52
+  (1 MB module source cap; see PIRBABA_PROBLEMS).
 ## 0.23.0 — Step 18 remainder (2026-12-22)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1

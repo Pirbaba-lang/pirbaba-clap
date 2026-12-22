@@ -984,3 +984,20 @@ prebuilt publish still fails — see CL51.
   proof). Expected: name limit+size, or raise/stream
   transform buffer. Severity: high for reusable-prebuilt
   goal. Agents: 2-4.
+
+## CL52 — 1 MB module source cap, misleading error (Step 19)
+
+- Observed: integrated src/lib.prr at 1,003,057 bytes
+  fails every consumer build on Pirbaba 0.13.1 with
+  `error at 10:1 EN: module too large or nested too
+  deep` (the import line), exit 1. Each worker tree
+  alone (<=982,489 bytes) built fine; trimming
+  comments to 991,197 bytes builds and passes
+  830/830. So there is an undocumented ~1,000,000-byte
+  per-module source cap; the error names no file,
+  size, or limit, and points at the import line.
+  Workaround: keep lib.prr under the cap (comments
+  trimmed; ~8.8 KB headroom at 0.24.0). Expected:
+  raise/stream the cap, or name file+size+limit.
+  Severity: high for large single-module libraries.
+  Agents: 1 (integrator).

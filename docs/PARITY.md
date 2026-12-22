@@ -983,7 +983,7 @@ NOT_READY (docs/RELEASE_1_0_GATES.md): compiler gates
 CL41-CL48) and user gates (scope fork + ruling, seed
 backup, PC hosted-fetch, real-machine verdict) remain.
 
-## Step 16 residue A movement (2026-12-22, unreleased)
+## Step 16 residue A movement (2026-12-22, in 0.24.0)
 
 Worker A (residue) closed the two named Step 15 residue
 items on Pirbaba compiler 0.12.0. No new impl methods
@@ -1150,7 +1150,7 @@ regression 5123/5123, derive 759/759, round 5
 4009/4200, dynamic 2100/2100. Detail:
 docs/REPIN_0_13.md. 1.0 NOT_READY unchanged.
 
-## Step 17 worker C movement (2026-12-22, unreleased)
+## Step 17 worker C movement (2026-12-22, in 0.24.0)
 
 API-gap slice on Pirbaba 0.13.1 (checksum-verified
 tarball). All six itemised gaps closed against real
@@ -1210,7 +1210,7 @@ broken (CL50), CL38/CL47 partial, CL40 partial (CL51
 prebuilt asm limit), design gates CL20/CL28/CL35/CL5/
 CL10 unchanged. 1.0 NOT_READY.
 
-## Step 18 worker D movement (2026-12-22, unreleased)
+## Step 18 worker D movement (2026-12-22, in 0.24.0)
 
 Robustness widening on Pirbaba 0.13.1 against real clap
 4.6.10 oracle. Fixes: deep subcommand global propagation
@@ -1260,7 +1260,7 @@ runtime like upstream panic) and rejects unicode short.
 No new Pirbaba compiler problem (CL52+: none). 1.0
 verdict unchanged NOT_READY.
 
-## Step 18 worker B movement (2026-12-22, unreleased)
+## Step 18 worker B movement (2026-12-22, in 0.24.0)
 
 Builder/parse/error perf on 0.13.1. Bench shape (new,
 documented in scratch bench tooling; no prior shape was
@@ -1399,6 +1399,17 @@ Deviation closure (worker DEVIATION, scratch
   column. AOT completions carry no flag entries
   (oracle-measured, unchanged). Dynamic-completion
   flag candidates not probed in this slice.
+  Step 19 A probed them: upstream offers no flag forms
+  at all (arg longs/shorts + subcommand names/aliases
+  only) and a prior flag word does not descend; already
+  byte-exact on the measured contexts (281/281, five
+  shells). Man pages diverged: title/NAME/synopsis/
+  filename leaked the usage braces (and parent required
+  spelling) via the usage prefix; now plain display/bin
+  chains, source is `{name} {version}`, and `build()` /
+  `Man::new` assign the name chains once recursively.
+  `get_bin_name`/`get_display_name` return the plain
+  space/hyphen chains.
 - Verification: in-binary 730/730 (682 kept
   unchanged + 5 changed expected substrings + 43 new
   runtime checks), api-docs names=583 missing=0.
@@ -1406,3 +1417,153 @@ Deviation closure (worker DEVIATION, scratch
   arg-ext-113 once-per-arg marker sat one word past
   the Arg extension allocation; removing it fixes a
   library overflow, not a compiler problem.
+
+## Step 19 worker B movement (2026-12-22, in 0.24.0)
+
+Step 18D residue closure, oracle clap 4.6.10:
+
+- **Requires-cycle usage order DONE**: missing-required
+  display/usage now follows upstream required-graph
+  sequence (`unroll(R)+R` per graph entity, dedup
+  first-occurrence, options then groups then
+  positionals). Cycle `--a --b`, chain transitive
+  `--c --b --a`, cycle3 `--c --a --b`, required-requires
+  and group-requires shapes oracle-measured.
+- **Empty long DONE**: `long("")` is set-but-empty, not
+  positional; help ` -- <x>`, parse `--=v`, required
+  missing, duplicate-empty assert, empty alias and
+  empty `long_flag("")` (`sub, --`, `--=file` dispatch).
+  AOT completions for `a=b`/`a b`/`""` byte-identical
+  to oracle in all five shells (15/15 chunks).
+- **`=`/space long help length DONE (already exact,
+  regression-locked)**: help/man/infer/subcommand-flag
+  and completion shapes measured byte-exact; the
+  Step 18 "differs by 2" shape did not reproduce on
+  0.23.0. No code change for this item beyond the
+  empty-long presence fix and assertions.
+- **Multi-char short/delimiter DONE**: string spellings
+  take the first char (codepoint), not first byte:
+  `short("éx")` = `é`, `value_delimiter("éx")` splits
+  on the full UTF-8 sequence. New trilingual
+  `value_delimiter_akkhor`, `get_value_delimiter`,
+  `get_index`. Unicode cluster/attached/unknown-short
+  and delimiter shapes oracle-measured.
+- **Positional `index(0)` DONE**: explicit zero is
+  distinct from auto (ext flag), `get_index()` 0 vs
+  -1 unset; upstream assert wording for index-0-only,
+  index-0+auto, index-0+long, duplicate index;
+  asserts-off help renders `[x]` and parse leaves it
+  unreachable, matching release oracle.
+- **Depth-10000 completion render**: Fish DONE —
+  upstream parent-command truncation (depth > 2 emits
+  nothing) replicated; depth 3/100/10000 all 2902
+  bytes, oracle-equal. Other shells ORACLE-LIMIT at
+  depth 10000: depth-100 oracle sizes Bash 16591240,
+  Zsh 19181026, Elvish 1772259, PowerShell 2254849
+  (all matched here at depth 100; depth-3 outputs
+  byte-identical in all five shells), and oracle
+  depth-1000 Bash stack-overflows (debug) / OOM-kills
+  (release). No-help completion fallback also fixed
+  en route: zsh `[help]` brackets always, elvish/
+  powershell tooltip falls back to the name.
+- Verification: in-binary 792/792 (730 kept + 62 new),
+  run_tests pass=186 fail=0, robustness 435/435,
+  api-docs names=592 missing=0. No Python added.
+  1.0 verdict unchanged NOT_READY.
+## Step 19 worker C movement (2026-12-22, in 0.24.0)
+
+Medium-tree perf remainder on Pirbaba 0.13.1, Step 18
+bench shape reused verbatim (root `tool`, `opt{i}` /
+`sub{j}`, rebuild-per-iteration, names precomputed;
+medium 60+10 x4000, large 1000+300 x400; CPU user+sys
+best-of, interleaved vs real clap 4.6.10 and, for the
+before/after delta, interleaved before-binary vs
+after-binary in one session -- shared-VM load made
+separate before/after sessions incomparable).
+
+Profile ranking (callgrind Ir, medium build 39.59M /
+parse 86.15M per 200 iters; addresses identified by
+call counts): (1) allocation chain cl_bump_alloc
+89 Ir/call + cl_arena_alloc 54 + cl_arena_on 24 across
+~280 allocations/iter (~27% of build Ir); (2)
+cl_set_lekha_slot 108/call x203 plus two cl_fldset
+calls (32 each) and cl_lekha_ptr per builder string;
+(3) arr_push wrapper chain ~213 Ir/push x70 (three
+cl_fld + one-to-three cl_fldset per push); (4) parse:
+debug-assert hash inserts hashing id and identical
+shared-dup long separately (60 of 198 cl_hash calls,
+150 Ir each), cl_ptr_eq_lekha help/version compares
+130/parse mostly length mismatches.
+
+Fixes (src/lib.prr only, no API/semantic change):
+inline cl_alloc_fast/cl_bump_fast (arena-off, chunk
+has room, one CAS; arena/refill/contention fall
+through to the existing slow paths; mask rounding
+instead of a division per allocation); slot-0 direct
+word reads/writes in cl_set_lekha_slot and
+cl_arr_push_mode_slot (extension path unchanged);
+cl_ptr_eq/cl_ptr_eq_lekha inline with length check in
+the caller and same-pointer shortcut; assert pass
+reuses the id hash for a shared-dup long==id via
+cl_ht_slot_h. Callgrind Ir: medium build
+39.59M -> 31.19M (-21%), parse 86.15M -> 74.78M
+(-13%) per 200 iters. Bench binary 1,028,096 ->
+1,040,384 B (inline growth).
+
+Before -> after (pir ms/it, ratio vs real clap,
+same-session A/B best-of-7): medium build 0.0395
+2.36x -> 0.0325 1.94x; parse 0.0717 2.73x -> 0.0622
+2.37x; error 0.0800 1.87x -> 0.0725 1.70x; help
+0.1130 0.73x -> 0.1057 0.69x. Large build 0.7400
+0.97x -> 0.6475 0.85x; parse 1.2475 1.77x -> 1.0625
+1.51x; error 1.3575 1.32x -> 1.2225 1.19x; help
+2.0800 0.72x -> 1.7500 0.60x.
+
+Verification: dumps byte-identical vs real clap and
+vs the before binary, medium+large x
+build/parse/error/help (8/8 cmp both ways);
+in-binary 730/730 (debug-assert cases included,
+still fire), run_tests pass=186 fail=0, robustness
+435/435, api-docs green, zero Python. No new Pirbaba
+compiler problem (CL52+: none). Remaining medium gap
+is builder string/buf volume itself (~50 KB allocated
+per rebuild, page-fault bound) plus assert/index
+hash work real clap release builds skip. 1.0 verdict
+unchanged NOT_READY.
+
+## Step 19 movement (2026-12-23, package 0.24.0)
+
+Integration of workers A-D on Pirbaba 0.13.1
+(latest release rechecked; floor >= 0.13.1):
+
+- **A partials DONE**: dynamic flag candidates
+  byte-exact 281/281, diff dynamic 372/372; man
+  braces fixed via plain name chains. Residue:
+  all-subcommands-hidden root shows `[COMMAND]`
+  vs upstream none (itemised, not fixed).
+- **B residue DONE**: see worker B section above.
+- **C perf DONE**: see worker C section above
+  (medium build 1.94x, parse 2.37x, error 1.70x,
+  help 0.69x vs real clap, same-session A/B).
+- **D fuzz r8 DONE**: `tools/fuzz-r8` 7 families,
+  4200/4200 + dynamic 4200/4200 + locale 600/600
+  on the integrated tree (one seed re-run at
+  integration; workers measured both seeds).
+  Fixes: env x overrides conflict, requires
+  excuse/order, terminator precedence, nested
+  globals. Integration kept B's slot-100/101
+  sequence mechanism for requires order (D's
+  slot-100 flag variant dropped as duplicate);
+  fuzz r8 reqcycle 600/600 confirms equivalence
+  on measured cases.
+- Verification: in-binary 830/830 (730 kept +
+  100 new), run_tests pass=186 fail=0, robustness
+  435/435, api-docs names=592 missing=0, fuzz r7
+  run 4200/4200, regression 5123/5123 (s12 4200 +
+  s13dyn 923) + derive 759/759 + s14 4200/4200,
+  zero tracked Python.
+- New compiler problem CL52: integrated lib.prr
+  crossed 1,000,000 bytes and builds failed with
+  "module too large"; Step-19 lib comments trimmed
+  to 991,197 bytes. Headroom ~8.8 KB. 1.0 verdict
+  unchanged NOT_READY.

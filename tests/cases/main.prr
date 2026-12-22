@@ -148,6 +148,18 @@ kaj s17_argv2(a: &lekha, b: &lekha) -> vektor<nijlekha> {
   dhoro p1: songkhya = push(&bodlano v, b);
   ferot v;
 }
+// Step 19 A: dynamic candidates for words [w1] or [w1, w2];
+// returns the count, first candidate (or "") in first_out
+kaj s19_dyn(cmd: &Command, w1: &lekha, w2: &lekha, two: bul, first_out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano words: vektor<nijlekha> = argv_notun();
+  dhoro p0: songkhya = push(&bodlano words, w1);
+  jodi two { dhoro p1: songkhya = push(&bodlano words, w2); }
+  dhoro bodlano out: vektor<nijlekha> = argv_notun();
+  dhoro n: songkhya = clap_complete_candidates(cmd, &words, &bodlano out);
+  dhoro z: songkhya = nijlekha_khali(first_out);
+  jodi n > 0 { dhoro g: bul = vektor_nao_dhar(&bodlano out, 0, first_out); }
+  ferot n;
+}
 kaj s17_argv3(a: &lekha, b: &lekha, c: &lekha) -> vektor<nijlekha> {
   dhoro bodlano v: vektor<nijlekha> = s17_argv2(a, b);
   dhoro p2: songkhya = push(&bodlano v, c);
@@ -5120,6 +5132,492 @@ kaj mul() -> songkhya {
     dhoro bodlano v7: vektor<nijlekha> = s17_argv2("tool", "--debug");
     dhoro z8: songkhya = check(s17_err_kind(&bodlano cmd7, &v7) == -1, "s18r sf banglish setters", &bodlano pass, &bodlano total);
     dhoro z9: songkhya = check(sub7.chhoto_potaka_nao() == 100, "s18r sf banglish getter", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 A: dynamic completion offers NO flag forms of
+    // a flag-alias subcommand upstream (clap_complete only
+    // completes arg longs/shorts + subcommand names/aliases),
+    // and a prior flag word does not descend into it; only
+    // the name/plain aliases descend. Measured byte-exact
+    // vs real clap in all five shells (probe contexts).
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0").about("Tool about");
+    dhoro bodlano av: Arg = cmd.arg_new("verbose").short("v").long("verbose").action_set_true().help("Verbose");
+    dhoro bodlano sdbg: Command = cmd.subcommand_new("debug").about("Debug things").short_flag("d").long_flag("debug").visible_short_flag_alias("t").short_flag_alias("x").visible_long_flag_alias("testing").visible_long_flag_alias("test-all").long_flag_alias("hidden-long").visible_alias("dbg").alias("hid");
+    dhoro bodlano af: Arg = sdbg.arg_new("file").help("a file");
+    dhoro bodlano al: Arg = sdbg.arg_new("level").long("level").value_name("N").help("Level");
+    dhoro bodlano sst: Command = cmd.subcommand_new("status").about("Show status").visible_alias("st");
+    dhoro bodlano first: nijlekha = nijlekha_notun();
+    dhoro f0: songkhya = nijlekha_shuru(&bodlano first);
+    dhoro n1: songkhya = s19_dyn(&cmd, "", "", mittha, &bodlano first);
+    dhoro z1: songkhya = check(n1 == 6 && lekha_mil(&first, "dbg"), "s19 dyn root empty alias wins, no flag forms", &bodlano pass, &bodlano total);
+    dhoro n2: songkhya = s19_dyn(&cmd, "--d", "", mittha, &bodlano first);
+    dhoro z2: songkhya = check(n2 == 0, "s19 dyn --d offers no long flag", &bodlano pass, &bodlano total);
+    dhoro n3: songkhya = s19_dyn(&cmd, "--te", "", mittha, &bodlano first);
+    dhoro z3: songkhya = check(n3 == 0, "s19 dyn --te offers no visible long flag alias", &bodlano pass, &bodlano total);
+    dhoro n4: songkhya = s19_dyn(&cmd, "-", "", mittha, &bodlano first);
+    dhoro z4: songkhya = check(n4 == 3 && lekha_mil(&first, "-v"), "s19 dyn dash offers arg shorts only", &bodlano pass, &bodlano total);
+    dhoro n5: songkhya = s19_dyn(&cmd, "-d", "", mittha, &bodlano first);
+    dhoro z5: songkhya = check(n5 == 3 && lekha_mil(&first, "-dv"), "s19 dyn -d cluster appends arg shorts", &bodlano pass, &bodlano total);
+    dhoro n6: songkhya = s19_dyn(&cmd, "-d", "", sotto, &bodlano first);
+    dhoro z6: songkhya = check(n6 == 6 && lekha_mil(&first, "dbg"), "s19 dyn prior -d does not descend", &bodlano pass, &bodlano total);
+    dhoro n7: songkhya = s19_dyn(&cmd, "--debug", "", sotto, &bodlano first);
+    dhoro z7: songkhya = check(n7 == 6 && lekha_mil(&first, "dbg"), "s19 dyn prior --debug does not descend", &bodlano pass, &bodlano total);
+    dhoro n8: songkhya = s19_dyn(&cmd, "--testing", "", sotto, &bodlano first);
+    dhoro z8: songkhya = check(n8 == 6, "s19 dyn prior visible long flag alias does not descend", &bodlano pass, &bodlano total);
+    dhoro n9: songkhya = s19_dyn(&cmd, "-t", "", sotto, &bodlano first);
+    dhoro z9: songkhya = check(n9 == 6, "s19 dyn prior visible short flag alias does not descend", &bodlano pass, &bodlano total);
+    dhoro n10: songkhya = s19_dyn(&cmd, "debug", "", sotto, &bodlano first);
+    dhoro z10: songkhya = check(n10 == 2 && lekha_mil(&first, "--level"), "s19 dyn prior name descends", &bodlano pass, &bodlano total);
+    dhoro n11: songkhya = s19_dyn(&cmd, "dbg", "", sotto, &bodlano first);
+    dhoro z11: songkhya = check(n11 == 2 && lekha_mil(&first, "--level"), "s19 dyn prior plain alias descends", &bodlano pass, &bodlano total);
+    dhoro n12: songkhya = s19_dyn(&cmd, "help", "d", sotto, &bodlano first);
+    dhoro z12: songkhya = check(n12 == 1 && lekha_mil(&first, "debug"), "s19 dyn help tree name only", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 A: man title/NAME/synopsis/filename use the
+    // plain display/bin chains, never the usage braces or a
+    // parent required spelling; source is "{name} {version}".
+    // Help usage keeps the braces. Byte-compared vs
+    // clap_mangen (root, sub after build, generate_to files).
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0").about("Tool about");
+    dhoro bodlano av: Arg = cmd.arg_new("verbose").short("v").long("verbose").action_set_true().help("Verbose");
+    dhoro bodlano sdbg: Command = cmd.subcommand_new("debug").about("Debug things").short_flag("d").long_flag("debug").visible_short_flag_alias("t").visible_long_flag_alias("testing").visible_alias("dbg");
+    dhoro bodlano af: Arg = sdbg.arg_new("file").help("a file");
+    dhoro bodlano cmd2: Command = cmd.build();
+    dhoro bodlano sub: Command = cmd.get_subcommand_at(0);
+    dhoro bodlano out: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+    dhoro bodlano man: Man = Man::notun(&sub);
+    dhoro mn: songkhya = man.render(&bodlano out);
+    dhoro z1: songkhya = check(contains(&out, ".TH tool-debug 1  \"debug \""), "s19 man sub title+source plain", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&out, "\\fBtool debug\\fR"), "s19 man sub synopsis plain bin", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&out, "{debug") == mittha, "s19 man sub no braces", &bodlano pass, &bodlano total);
+    dhoro bodlano fname: nijlekha = nijlekha_notun();
+    dhoro fn0: songkhya = nijlekha_shuru(&bodlano fname);
+    dhoro fok: bul = man.get_filename(&bodlano fname);
+    dhoro z4: songkhya = check(fok && lekha_mil(&fname, "tool-debug.1"), "s19 man sub filename plain", &bodlano pass, &bodlano total);
+    dhoro bodlano gout: nijlekha = nijlekha_notun();
+    dhoro g0: songkhya = nijlekha_shuru(&bodlano gout);
+    dhoro gb: bul = sub.get_bin_name(&bodlano gout);
+    dhoro z5: songkhya = check(gb && lekha_mil(&gout, "tool debug"), "s19 get_bin_name plain chain", &bodlano pass, &bodlano total);
+    dhoro gd: bul = sub.get_display_name(&bodlano gout);
+    dhoro z6: songkhya = check(gd && lekha_mil(&gout, "tool-debug"), "s19 get_display_name hyphen chain", &bodlano pass, &bodlano total);
+    dhoro bodlano hout: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano hout);
+    dhoro hn: songkhya = sub.render_help(&bodlano hout);
+    dhoro z7: songkhya = check(contains(&hout, "Usage: tool {debug|--debug|-d} [file]"), "s19 help after build keeps braces", &bodlano pass, &bodlano total);
+    dhoro bodlano rout: nijlekha = nijlekha_notun();
+    dhoro r0: songkhya = nijlekha_shuru(&bodlano rout);
+    dhoro bodlano rman: Man = Man::notun(&cmd);
+    dhoro rn: songkhya = rman.render(&bodlano rout);
+    dhoro z8: songkhya = check(contains(&rout, "tool\\-debug(1)") && contains(&rout, "{debug") == mittha, "s19 man root subcommands entry plain", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 A: root bin_name override reaches the man
+    // synopsis (root and sub) but not title/filename; a
+    // parent required arg stays out of the sub synopsis.
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0").about("Tool about").bin_name("mytool");
+    dhoro bodlano sdbg: Command = cmd.subcommand_new("debug").about("Debug things").short_flag("d").long_flag("debug");
+    dhoro bodlano af: Arg = sdbg.arg_new("file").help("a file");
+    dhoro bodlano out: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+    dhoro bodlano man: Man = Man::notun(&cmd);
+    dhoro mn: songkhya = man.render(&bodlano out);
+    dhoro z1: songkhya = check(contains(&out, ".TH tool 1  \"tool 1.0\""), "s19 man bin_name title stays name", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&out, "\\fBmytool\\fR"), "s19 man bin_name synopsis override", &bodlano pass, &bodlano total);
+    dhoro bodlano sub: Command = cmd.get_subcommand_at(0);
+    dhoro bodlano sout: nijlekha = nijlekha_notun();
+    dhoro ss0: songkhya = nijlekha_shuru(&bodlano sout);
+    dhoro bodlano sman: Man = Man::notun(&sub);
+    dhoro sn: songkhya = sman.render(&bodlano sout);
+    dhoro z3: songkhya = check(contains(&sout, ".TH tool-debug 1"), "s19 man bin_name sub title plain", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(contains(&sout, "\\fBmytool debug\\fR"), "s19 man bin_name sub synopsis plain", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool").version("1.0").about("Tool about");
+    dhoro bodlano ac: Arg = cmd3.arg_new("config").long("config").required(sotto).value_name("FILE").help("Cfg");
+    dhoro bodlano sdbg3: Command = cmd3.subcommand_new("debug").about("Debug things").short_flag("d").long_flag("debug");
+    dhoro bodlano af3: Arg = sdbg3.arg_new("file").help("a file");
+    dhoro bodlano cmd4: Command = cmd3.build();
+    dhoro bodlano sub3: Command = cmd3.get_subcommand_at(0);
+    dhoro bodlano out3: nijlekha = nijlekha_notun();
+    dhoro t0: songkhya = nijlekha_shuru(&bodlano out3);
+    dhoro bodlano man3: Man = Man::notun(&sub3);
+    dhoro mn3: songkhya = man3.render(&bodlano out3);
+    dhoro z5: songkhya = check(contains(&out3, "\\fBtool debug\\fR") && contains(&out3, "--config") == mittha, "s19 man sub synopsis no parent required", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 residue B: requires-cycle usage order
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("a").long("a").action_set_true().requires("b");
+    dhoro bodlano a2: Arg = cmd.arg_new("b").long("b").action_set_true().requires("a");
+    dhoro bodlano v1: vektor<nijlekha> = s17_argv2("tool", "--a");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v1, "  --b\n\nUsage: tool --a --b"), "s19 requires cycle usage a b", &bodlano pass, &bodlano total);
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv2("tool", "--b");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd, &v2, "  --a\n\nUsage: tool --b --a"), "s19 requires cycle usage b a", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("a").long("a").action_set_true().requires("b");
+    dhoro bodlano b2: Arg = cmd2.arg_new("b").long("b").action_set_true();
+    dhoro z3: songkhya = check(s17_err_has(&bodlano cmd2, &v1, "  --b\n\nUsage: tool --b --a"), "s19 requires simple usage b a", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano c1: Arg = cmd3.arg_new("a").long("a").action_set_true().requires("b");
+    dhoro bodlano c2: Arg = cmd3.arg_new("b").long("b").action_set_true().requires("c");
+    dhoro bodlano c3: Arg = cmd3.arg_new("c").long("c").action_set_true();
+    dhoro z4: songkhya = check(s17_err_has(&bodlano cmd3, &v1, "  --c\n  --b\n\nUsage: tool --c --b --a"), "s19 requires chain transitive order", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("tool");
+    dhoro bodlano d1: Arg = cmd4.arg_new("a").long("a").action_set_true().requires("b");
+    dhoro bodlano d2: Arg = cmd4.arg_new("b").long("b").action_set_true().requires("c");
+    dhoro bodlano d3: Arg = cmd4.arg_new("c").long("c").action_set_true().requires("a");
+    dhoro z5: songkhya = check(s17_err_has(&bodlano cmd4, &v1, "  --c\n  --b\n\nUsage: tool --c --a --b"), "s19 requires cycle3 order", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd5: Command = Command::notun("tool");
+    dhoro bodlano e1: Arg = cmd5.arg_new("a").long("a").action_set_true();
+    dhoro bodlano e2: Arg = cmd5.arg_new("d").long("d").action_set_true().required(sotto).requires("e");
+    dhoro bodlano e3: Arg = cmd5.arg_new("e").long("e").action_set_true();
+    dhoro z6: songkhya = check(s17_err_has(&bodlano cmd5, &v1, "  --e\n  --d\n\nUsage: tool --e --d --a"), "s19 required requires order", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd6: Command = Command::notun("tool");
+    dhoro bodlano f1: Arg = cmd6.arg_new("a").long("a").action_set_true();
+    dhoro bodlano f2: Arg = cmd6.arg_new("b").long("b").action_set_true().requires("c");
+    dhoro bodlano f3: Arg = cmd6.arg_new("c").long("c").action_set_true();
+    dhoro bodlano g6: ArgGroup = cmd6.group_new("g").add_arg("a").requires("b");
+    dhoro z7: songkhya = check(s17_err_has(&bodlano cmd6, &v1, "  --c\n  --b\n\nUsage: tool --c --b --a"), "s19 group requires chain order", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: empty long is set-but-empty
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("x").long("").help("hx");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z1: songkhya = check(contains(&help, "Usage: tool [OPTIONS]"), "s19 empty long usage options", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&help, " -- <x>  hx"), "s19 empty long help line", &bodlano pass, &bodlano total);
+    dhoro bodlano v1: vektor<nijlekha> = s17_argv2("tool", "--=v");
+    dhoro z3: songkhya = check(s17_ok_val(&bodlano cmd, &v1, "x", "v"), "s19 empty long parse eq", &bodlano pass, &bodlano total);
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv2("tool", "v");
+    dhoro z4: songkhya = check(s17_err_has(&bodlano cmd, &v2, "unexpected argument 'v'"), "s19 empty long not positional", &bodlano pass, &bodlano total);
+    dhoro bodlano out: nijlekha = nijlekha_notun();
+    dhoro os: songkhya = nijlekha_shuru(&bodlano out);
+    dhoro z5: songkhya = check(a1.get_long(&bodlano out) && lekha_mil(&out, ""), "s19 empty long getter", &bodlano pass, &bodlano total);
+    dhoro bodlano probe: Arg = Arg::notun("y");
+    dhoro z6: songkhya = check(probe.get_long(&bodlano out) == mittha, "s19 unset long getter", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("x").long("").required(sotto);
+    dhoro bodlano v3: vektor<nijlekha> = s17_argv2("tool", "--zz");
+    dhoro bodlano v4: vektor<nijlekha> = argv_notun();
+    dhoro p4: songkhya = push(&bodlano v4, "tool");
+    dhoro z7: songkhya = check(s17_err_has(&bodlano cmd2, &v4, "  -- <x>\n\nUsage: tool -- <x>"), "s19 empty long required missing", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano c1: Arg = cmd3.arg_new("x").short("x").long("").help("hx");
+    dhoro bodlano help3: nijlekha = nijlekha_notun();
+    dhoro hs3: songkhya = nijlekha_shuru(&bodlano help3);
+    dhoro hn3: songkhya = cmd3.render_help(&bodlano help3);
+    dhoro z8: songkhya = check(contains(&help3, "-x, -- <x>  hx"), "s19 short empty long help", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("tool");
+    dhoro bodlano d1: Arg = cmd4.arg_new("x").long("");
+    dhoro bodlano d2: Arg = cmd4.arg_new("y").long("");
+    dhoro z9: songkhya = check(s17_err_has(&bodlano cmd4, &v4, "'--' is in use by both 'x' and 'y'"), "s19 duplicate empty long assert", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd5: Command = Command::notun("tool");
+    dhoro bodlano e1: Arg = cmd5.arg_new("x").long("xx").alias("");
+    dhoro z10: songkhya = check(s17_ok_val(&bodlano cmd5, &v1, "x", "v"), "s19 empty alias parse", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd6: Command = Command::notun("tool");
+    dhoro bodlano f1: Arg = cmd6.arg_new("x").long("xx").visible_alias("").help("hx");
+    dhoro bodlano help6: nijlekha = nijlekha_notun();
+    dhoro hs6: songkhya = nijlekha_shuru(&bodlano help6);
+    dhoro hn6: songkhya = cmd6.render_help(&bodlano help6);
+    dhoro z11: songkhya = check(contains(&help6, "[alias: --]"), "s19 visible empty alias help", &bodlano pass, &bodlano total);
+    dhoro bodlano fish: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano fish);
+    dhoro fn: songkhya = clap_generate(CLAP_SHELL_FISH, &cmd, "tool", &bodlano fish);
+    dhoro z12: songkhya = check(contains(&fish, "-l  -d 'hx' -r"), "s19 empty long fish", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: =/space long help length (already exact, regression)
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("x").long("a=b").help("hx");
+    dhoro bodlano a2: Arg = cmd.arg_new("y").long("yy").help("hy");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z1: songkhya = check(contains(&help, "      --a=b <x>  hx\n      --yy <y>   hy"), "s19 eq long help length", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("x").long("a b").help("hx");
+    dhoro bodlano b2: Arg = cmd2.arg_new("y").long("yy").help("hy");
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro hs2: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd2.render_help(&bodlano help2);
+    dhoro z2: songkhya = check(contains(&help2, "      --a b <x>  hx\n      --yy <y>   hy"), "s19 space long help length", &bodlano pass, &bodlano total);
+    dhoro bodlano v1: vektor<nijlekha> = s17_argv3("tool", "--a b", "v");
+    dhoro z3: songkhya = check(s17_ok_val(&bodlano cmd2, &v1, "x", "v"), "s19 space long parse", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: multi-char short/delimiter take first char
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("x").short("xy");
+    dhoro z1: songkhya = check(a1.get_short() == 120, "s19 short xy first char", &bodlano pass, &bodlano total);
+    dhoro bodlano v1: vektor<nijlekha> = s17_argv3("tool", "-x", "v");
+    dhoro z2: songkhya = check(s17_ok_val(&bodlano cmd, &v1, "x", "v"), "s19 short xy parse x", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("x").short("éx").help("hx");
+    dhoro bodlano b2: Arg = cmd2.arg_new("y").short("y").action_set_true();
+    dhoro z3: songkhya = check(b1.get_short() == 233, "s19 short unicode first char", &bodlano pass, &bodlano total);
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro hs2: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd2.render_help(&bodlano help2);
+    dhoro z4: songkhya = check(contains(&help2, "-é <x>      hx"), "s19 short unicode help", &bodlano pass, &bodlano total);
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv3("tool", "-é", "v");
+    dhoro z5: songkhya = check(s17_ok_val(&bodlano cmd2, &v2, "x", "v"), "s19 short unicode parse", &bodlano pass, &bodlano total);
+    dhoro bodlano v3: vektor<nijlekha> = s17_argv3("tool", "-yé", "v");
+    dhoro z6: songkhya = check(s17_ok_val(&bodlano cmd2, &v3, "x", "v"), "s19 short unicode cluster", &bodlano pass, &bodlano total);
+    dhoro bodlano v4: vektor<nijlekha> = s17_argv2("tool", "-év");
+    dhoro z7: songkhya = check(s17_ok_val(&bodlano cmd2, &v4, "x", "v"), "s19 short unicode attached", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano c1: Arg = cmd3.arg_new("x").short_akkhor('é');
+    dhoro z8: songkhya = check(s17_ok_val(&bodlano cmd3, &v2, "x", "v"), "s19 short akkhor unicode parse", &bodlano pass, &bodlano total);
+    dhoro bodlano v5: vektor<nijlekha> = s17_argv2("tool", "-é");
+    dhoro bodlano cmd4: Command = Command::notun("tool");
+    dhoro bodlano d1: Arg = cmd4.arg_new("x").short("x");
+    dhoro z9: songkhya = check(s17_err_has(&bodlano cmd4, &v5, "unexpected argument '-é'"), "s19 unknown unicode short name", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd5: Command = Command::notun("tool");
+    dhoro bodlano e1: Arg = cmd5.arg_new("x").long("x").value_delimiter(",;");
+    dhoro z10: songkhya = check(e1.get_value_delimiter() == 44, "s19 delimiter first char", &bodlano pass, &bodlano total);
+    dhoro bodlano v6: vektor<nijlekha> = s17_argv2("tool", "--x=a,b;c");
+    dhoro z11: songkhya = check(s17_ok_count(&bodlano cmd5, &v6, "x", 2), "s19 delimiter comma split", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd6: Command = Command::notun("tool");
+    dhoro bodlano f1: Arg = cmd6.arg_new("x").long("x").value_delimiter("éx");
+    dhoro z12: songkhya = check(f1.get_value_delimiter() == 233, "s19 delimiter unicode first char", &bodlano pass, &bodlano total);
+    dhoro bodlano v7: vektor<nijlekha> = s17_argv2("tool", "--x=aébé");
+    dhoro z13: songkhya = check(s17_ok_count(&bodlano cmd6, &v7, "x", 3), "s19 delimiter unicode split", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd7: Command = Command::notun("tool");
+    dhoro bodlano g1: Arg = cmd7.arg_new("x").long("x").value_delimiter_akkhor('é');
+    dhoro z14: songkhya = check(g1.man_bhag_nao() == 233, "s19 delimiter akkhor getter", &bodlano pass, &bodlano total);
+    dhoro z15: songkhya = check(s17_ok_count(&bodlano cmd7, &v7, "x", 3), "s19 delimiter akkhor split", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: positional index(0) is explicit Some(0)
+    dhoro bodlano probe: Arg = Arg::notun("x").index(0);
+    dhoro z1: songkhya = check(probe.get_index() == 0, "s19 index0 getter", &bodlano pass, &bodlano total);
+    dhoro bodlano probe2: Arg = Arg::notun("y");
+    dhoro z2: songkhya = check(probe2.get_index() == 0 - 1, "s19 index unset getter", &bodlano pass, &bodlano total);
+    dhoro bodlano probe3: Arg = Arg::notun("z").index(2);
+    dhoro z3: songkhya = check(probe3.suchok_nao() == 2, "s19 index2 getter", &bodlano pass, &bodlano total);
+    dhoro bodlano v1: vektor<nijlekha> = s17_argv3("tool", "v1", "v2");
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("x").index(0);
+    dhoro z4: songkhya = check(s17_err_has(&bodlano cmd, &v1, "Found positional argument whose index is 0 but there are only 1 positional arguments defined"), "s19 index0 assert", &bodlano pass, &bodlano total);
+    dhoro z5: songkhya = check(s17_err_kind(&bodlano cmd, &v1) == CLAP_ERR_FORMAT * 1000 + 101, "s19 index0 assert kind", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("x").index(0);
+    dhoro bodlano b2: Arg = cmd2.arg_new("y");
+    dhoro z6: songkhya = check(s17_err_has(&bodlano cmd2, &v1, "index is 1 but there are only 2 positional arguments"), "s19 index0 auto assert", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano c1: Arg = cmd3.arg_new("x").index(0);
+    dhoro bodlano c2: Arg = cmd3.arg_new("y").index(1);
+    dhoro z7: songkhya = check(s17_err_has(&bodlano cmd3, &v1, "index is 1 but there are only 2 positional arguments"), "s19 index01 assert", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("tool");
+    dhoro bodlano d1: Arg = cmd4.arg_new("x").long("x").index(0);
+    dhoro z8: songkhya = check(s17_err_has(&bodlano cmd4, &v1, "Argument 'x' is a positional argument and can't have short or long name versions"), "s19 index0 long assert", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd5: Command = Command::notun("tool");
+    dhoro bodlano e1: Arg = cmd5.arg_new("x").index(1);
+    dhoro bodlano e2: Arg = cmd5.arg_new("y").index(1);
+    dhoro z9: songkhya = check(s17_err_has(&bodlano cmd5, &v1, "Argument 'x' has the same index as 'y'"), "s19 duplicate index assert", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd6: Command = Command::notun("tool");
+    dhoro bodlano f1: Arg = cmd6.arg_new("y");
+    dhoro bodlano f2: Arg = cmd6.arg_new("x").index(1);
+    dhoro z10: songkhya = check(s17_err_has(&bodlano cmd6, &v1, "Argument 'y' has the same index as 'x'"), "s19 auto explicit same index", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd7: Command = Command::notun("tool");
+    dhoro bodlano g1: Arg = cmd7.arg_new("x").index(2);
+    dhoro bodlano g2: Arg = cmd7.arg_new("y");
+    dhoro z11: songkhya = check(s17_ok_val(&bodlano cmd7, &v1, "y", "v1"), "s19 index2 auto first", &bodlano pass, &bodlano total);
+    dhoro z12: songkhya = check(s17_ok_val(&bodlano cmd7, &v1, "x", "v2"), "s19 index2 auto second", &bodlano pass, &bodlano total);
+    dhoro bodlano help7: nijlekha = nijlekha_notun();
+    dhoro hs7: songkhya = nijlekha_shuru(&bodlano help7);
+    dhoro hn7: songkhya = cmd7.render_help(&bodlano help7);
+    dhoro z13: songkhya = check(contains(&help7, "Usage: tool [y] [x]"), "s19 index2 auto help order", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd8: Command = Command::notun("tool").debug_asserts(mittha);
+    dhoro bodlano h1: Arg = cmd8.arg_new("x").index(0);
+    dhoro bodlano help8: nijlekha = nijlekha_notun();
+    dhoro hs8: songkhya = nijlekha_shuru(&bodlano help8);
+    dhoro hn8: songkhya = cmd8.render_help(&bodlano help8);
+    dhoro z14: songkhya = check(contains(&help8, "Usage: tool [x]"), "s19 index0 asserts off help", &bodlano pass, &bodlano total);
+    dhoro bodlano v8: vektor<nijlekha> = s17_argv2("tool", "v1");
+    dhoro z15: songkhya = check(s17_err_has(&bodlano cmd8, &v8, "unexpected argument 'v1'"), "s19 index0 asserts off unreachable", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: fish completion depth truncation (upstream HACK)
+    dhoro bodlano cmd3: Command = Command::notun("tool").version("1.0");
+    dhoro bodlano gv3: Arg = cmd3.arg_new("verbose").long("verbose").action_set_true().global(sotto);
+    dhoro fill3: songkhya = s18_deep_fill(&bodlano cmd3, 3);
+    dhoro bodlano fish3: nijlekha = nijlekha_notun();
+    dhoro fs3: songkhya = nijlekha_shuru(&bodlano fish3);
+    dhoro fn3: songkhya = clap_generate(CLAP_SHELL_FISH, &cmd3, "tool", &bodlano fish3);
+    dhoro bodlano cmd100: Command = Command::notun("tool").version("1.0");
+    dhoro bodlano gv100: Arg = cmd100.arg_new("verbose").long("verbose").action_set_true().global(sotto);
+    dhoro fill100: songkhya = s18_deep_fill(&bodlano cmd100, 100);
+    dhoro bodlano fish100: nijlekha = nijlekha_notun();
+    dhoro fs100: songkhya = nijlekha_shuru(&bodlano fish100);
+    dhoro fn100: songkhya = clap_generate(CLAP_SHELL_FISH, &cmd100, "tool", &bodlano fish100);
+    dhoro z1: songkhya = check(nijlekha_doirgho(&fish100) == nijlekha_doirgho(&fish3), "s19 fish depth100 truncated size", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&fish3, "__fish_seen_subcommand_from sub") && contains(&fish100, "__fish_seen_subcommand_from sub"), "s19 fish depth2 condition", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(nijlekha_doirgho(&fish3) < 10000, "s19 fish depth bounded", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: =/space long in man/infer, empty long_flag
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0").about("About");
+    dhoro bodlano a1: Arg = cmd.arg_new("x").long("a=b").help("hx");
+    dhoro bodlano a2: Arg = cmd.arg_new("y").long("yy").help("hy");
+    dhoro bodlano man: Man = Man::notun(&cmd);
+    dhoro bodlano out: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+    dhoro n: songkhya = man.render(&bodlano out);
+    dhoro z1: songkhya = check(contains(&out, "[\\fB\\-\\-a=b\\fR]"), "s19 eq long man synopsis", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool").infer_long_args(sotto);
+    dhoro bodlano b1: Arg = cmd2.arg_new("x").long("a=b").help("hx");
+    dhoro bodlano v1: vektor<nijlekha> = s17_argv2("tool", "--a=b");
+    dhoro z2: songkhya = check(s17_ok_val(&bodlano cmd2, &v1, "x", "b"), "s19 eq long infer attached", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano sub3: Command = cmd3.subcommand_new("sub").long_flag("").about("Sub about");
+    dhoro bodlano f3: Arg = sub3.arg_new("f").help("file");
+    dhoro bodlano help3: nijlekha = nijlekha_notun();
+    dhoro hs3: songkhya = nijlekha_shuru(&bodlano help3);
+    dhoro hn3: songkhya = cmd3.render_help(&bodlano help3);
+    dhoro z3: songkhya = check(contains(&help3, "  sub, --  Sub about"), "s19 empty long flag help", &bodlano pass, &bodlano total);
+    dhoro bodlano v3: vektor<nijlekha> = s17_argv2("tool", "--=file");
+    dhoro z4: songkhya = check(s17_err_kind(&bodlano cmd3, &v3) == -1, "s19 empty long flag dispatch", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19: no-help completion tooltip/bracket fallback
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0");
+    dhoro bodlano a1: Arg = cmd.arg_new("verbose").long("verbose").action_set_true().global(sotto);
+    dhoro bodlano sub: Command = cmd.subcommand_new("sub").about("level");
+    dhoro bodlano leaf: Arg = sub.arg_new("file").help("leaf file");
+    dhoro bodlano zout: nijlekha = nijlekha_notun();
+    dhoro zs: songkhya = nijlekha_shuru(&bodlano zout);
+    dhoro zn: songkhya = clap_generate(CLAP_SHELL_ZSH, &cmd, "tool", &bodlano zout);
+    dhoro z1: songkhya = check(contains(&zout, "'--verbose[]'"), "s19 zsh no-help brackets", &bodlano pass, &bodlano total);
+    dhoro bodlano eout: nijlekha = nijlekha_notun();
+    dhoro es: songkhya = nijlekha_shuru(&bodlano eout);
+    dhoro en: songkhya = clap_generate(CLAP_SHELL_ELVISH, &cmd, "tool", &bodlano eout);
+    dhoro z2: songkhya = check(contains(&eout, "cand --verbose 'verbose'"), "s19 elvish no-help tooltip", &bodlano pass, &bodlano total);
+    dhoro bodlano pout: nijlekha = nijlekha_notun();
+    dhoro ps: songkhya = nijlekha_shuru(&bodlano pout);
+    dhoro pn: songkhya = clap_generate(CLAP_SHELL_POWERSHELL, &cmd, "tool", &bodlano pout);
+    dhoro z3: songkhya = check(contains(&pout, "[CompletionResultType]::ParameterName, 'verbose')"), "s19 powershell no-help tooltip", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 fuzz r8: overrides are implicit conflicts
+    // upstream; env presence arrives after react-time
+    // removal, so cli+env and env+env override pairs
+    // conflict (cli+cli still removes the earlier arg)
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("fast").long("fast").action_set_true().env("PIRBABA_CLAP_TEST_FAST").overrides_with("slow");
+    dhoro bodlano a2: Arg = cmd.arg_new("slow").long("slow").action_set_true().env("PIRBABA_CLAP_TEST_SLOW").overrides_with("fast");
+    dhoro e0: bul = poribesh_bosao("PIRBABA_CLAP_TEST_SLOW", "false");
+    dhoro bodlano v: vektor<nijlekha> = s17_argv2("tool", "--fast");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v, "the argument '--fast' cannot be used with '--slow'"), "s19 env override cli vs env conflict", &bodlano pass, &bodlano total);
+    dhoro e1: bul = poribesh_bosao("PIRBABA_CLAP_TEST_FAST", "true");
+    dhoro e2: bul = poribesh_bosao("PIRBABA_CLAP_TEST_SLOW", "true");
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv2("tool", "--fast");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd, &v2, "cannot be used with"), "s19 env override env vs env conflict", &bodlano pass, &bodlano total);
+    dhoro e3: bul = poribesh_muchho("PIRBABA_CLAP_TEST_FAST");
+    dhoro e4: bul = poribesh_muchho("PIRBABA_CLAP_TEST_SLOW");
+    dhoro bodlano v3: vektor<nijlekha> = s17_argv3("tool", "--slow", "--fast");
+    dhoro z3: songkhya = check(s17_ok_val(&bodlano cmd, &v3, "fast", "true"), "s19 cli override pair still removes earlier", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 fuzz r8: requires cycle inside a
+    // multiple(false) group is excused upstream
+    // (is_missing_required_ok), either member alone parses
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano sub: Command = cmd.subcommand_new("leaf");
+    dhoro bodlano a1: Arg = sub.arg_new("x").long("x").action_set_true().requires("y");
+    dhoro bodlano a2: Arg = sub.arg_new("y").long("y").value_name("Y").requires("x");
+    dhoro bodlano grp: ArgGroup = sub.group_new("pick").add_arg("x").add_arg("y").required(sotto).multiple(mittha);
+    dhoro bodlano v: vektor<nijlekha> = s17_argv3("tool", "leaf", "--x");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&v);
+    milao r {
+      thik(m) => { dhoro z1: songkhya = check(sotto, "s19 requires cycle group member x parses", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z1: songkhya = check(mittha, "s19 requires cycle group member x parses", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv4("tool", "leaf", "--y", "yv");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&v2);
+    milao r2 {
+      thik(m) => { dhoro z2: songkhya = check(sotto, "s19 requires cycle group member y parses", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z2: songkhya = check(mittha, "s19 requires cycle group member y parses", &bodlano pass, &bodlano total); }
+    }
+  }
+  {
+    // Step 19 fuzz r8: missing list/usage order --
+    // gather order for requires-derived missing, a
+    // missing arg's group requires lists the group, and
+    // usage unrolls required requires before the requirer
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("a").long("a").action_set_true().requires("b");
+    dhoro bodlano a2: Arg = cmd.arg_new("b").long("b").value_name("B").requires("a");
+    dhoro bodlano ids: vektor<nijlekha> = argv_notun();
+    dhoro i0: songkhya = push(&bodlano ids, "d");
+    dhoro i1: songkhya = push(&bodlano ids, "e");
+    dhoro bodlano a3: Arg = cmd.arg_new("c").long("c").action_set_true().requires_all(&ids);
+    dhoro bodlano a4: Arg = cmd.arg_new("d").long("d").value_name("D");
+    dhoro bodlano a5: Arg = cmd.arg_new("e").long("e").action_set_true().requires("grp1");
+    dhoro bodlano a6: Arg = cmd.arg_new("i").long("i").action_set_true();
+    dhoro bodlano a7: Arg = cmd.arg_new("j").long("j").value_name("J");
+    dhoro bodlano grp: ArgGroup = cmd.group_new("grp1").add_arg("i").add_arg("j").multiple(mittha);
+    dhoro bodlano v: vektor<nijlekha> = s17_argv3("tool", "--c", "--a");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v, "--d <D>\n  --e\n  --b <B>"), "s19 missing gather order", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd, &v, "<--i|--j <J>>"), "s19 missing transitive group listed", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(s17_err_has(&bodlano cmd, &v, "Usage: tool --d <D> --e --a --b <B> --c <--i|--j <J>>"), "s19 missing usage unrolled order", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 fuzz r8: positional value_terminator does
+    // not surface a pending invalid value; a later
+    // unknown argument wins, a known tail still errors
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("items").value_name("ITEM").required(sotto).num_args_min(1).action_append().value_parser_i64().value_terminator(";");
+    dhoro bodlano a2: Arg = cmd.arg_new("tail").value_name("TAIL").required(sotto);
+    dhoro bodlano v: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano v, "tool");
+    dhoro p1: songkhya = push(&bodlano v, "a");
+    dhoro p2: songkhya = push(&bodlano v, ";");
+    dhoro p3: songkhya = push(&bodlano v, "-x");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v, "unexpected argument '-x'"), "s19 terminator defers invalid to unknown", &bodlano pass, &bodlano total);
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv4("tool", "a", ";", "t");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd, &v2, "invalid value 'a' for '<ITEM>...'"), "s19 terminator invalid still errors at finish", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 19 fuzz r8: a global declared in a nested
+    // subcommand propagates to the root, and into
+    // external matches after ancestor-defined globals
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("verbose").short("v").long("verbose").action_count().global(sotto);
+    dhoro bodlano sub: Command = cmd.subcommand_new("remote").allow_external_subcommands(sotto);
+    dhoro bodlano a2: Arg = sub.arg_new("token").long("token").value_name("TOK").global(sotto);
+    dhoro bodlano v: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano v, "tool");
+    dhoro p1: songkhya = push(&bodlano v, "remote");
+    dhoro p2: songkhya = push(&bodlano v, "--token");
+    dhoro p3: songkhya = push(&bodlano v, "status");
+    dhoro p4: songkhya = push(&bodlano v, "ext");
+    dhoro p5: songkhya = push(&bodlano v, "bob");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&v);
+    milao r {
+      thik(m) => {
+        dhoro bodlano out: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+        dhoro z1: songkhya = check(m.get_one("token", &bodlano out) && lekha_mil(&out, "status"), "s19 nested global reaches root", &bodlano pass, &bodlano total);
+        dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+        dhoro bodlano em: ArgMatches = sm.subcommand_matches();
+        dhoro bodlano id1: nijlekha = nijlekha_notun();
+        dhoro t0: songkhya = nijlekha_shuru(&bodlano id1);
+        dhoro g1: bul = em.ids_at(1, &bodlano id1);
+        dhoro z2: songkhya = check(lekha_mil(&id1, "verbose"), "s19 external globals ancestor first", &bodlano pass, &bodlano total);
+        dhoro bodlano id2: nijlekha = nijlekha_notun();
+        dhoro t1: songkhya = nijlekha_shuru(&bodlano id2);
+        dhoro g2: bul = em.ids_at(2, &bodlano id2);
+        dhoro z3: songkhya = check(lekha_mil(&id2, "token"), "s19 external globals nested last", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s19 nested global reaches root", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s19 external globals ancestor first", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s19 external globals nested last", &bodlano pass, &bodlano total);
+      }
+    }
   }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);

@@ -7,22 +7,18 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 18 remainder (package 0.23.0, signed
+**Status: Step 19 (package 0.24.0, signed
 in the hosted registry; requires Pirbaba >= 0.13.1)
-— deviation closure (allow_negative once-per-command
-build mark + `Command::build`, upstream-verbatim
-assert bodies, subcommand short/long flag aliases,
-long_about fallback; in-binary 730/730, api-docs
-583/0); builder/
-parse/error perf (large build 0.92x real clap, medium
-build 2.88x, parse 2.46x, error 1.79x, help 0.63x on
-the Step 18 bench shape); fuzz round 7 4200/4200 exact
-both seeds, dynamic 3500/3500, round 6 4186/4200
-unchanged; robustness widened 435/435 (deep-subcommand
-exponential fixed, group cycles, lossy UTF-8 echo,
-control stripping). In-binary 687/687, run_tests
-pass=186 on Pirbaba 0.13.1. Prebuilt
-still blocked (CL51). 1.0 verdict still NOT_READY
+— man plain name chains, residue closure
+(requires-cycle order, empty long, index(0),
+multi-char short/delimiter, fish depth truncation),
+medium perf (build 1.94x, parse 2.37x, error 1.70x,
+help 0.69x vs real clap), fuzz round 8 4200/4200 +
+dynamic 4200/4200 + locale 600/600; in-binary
+830/830, run_tests pass=186 fail=0, robustness
+435/435, api-docs 592/0 on Pirbaba 0.13.1. Prebuilt
+still blocked (CL51); lib.prr near the 1 MB module
+cap (CL52). 1.0 verdict still NOT_READY
 (docs/RELEASE_1_0_GATES.md).**
 This is
 not full clap parity. See
@@ -151,7 +147,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.23.0
+pirbaba add clap@0.24.0
 pirbaba fetch && pirbaba build
 ```
 

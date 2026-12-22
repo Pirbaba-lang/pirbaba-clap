@@ -112,14 +112,14 @@ signatures are in [API.md](API.md).
 | `.alias/.visible_alias` (cmd + arg) | same | short aliases: `clap_arg_short_alias(&mut a, byte)` / `..._visible_...` |
 | `.propagate_version/.global` (arg) | same | |
 | `.multicall/.allow_external_subcommands/.args_conflicts_with_subcommands/.ignore_errors/.no_binary_name` | same names | external raw args stored under `""` |
-| `Arg::new(id).long/.short('n')/.help/.value_name` | same, but `.short("n")` takes a string (first byte) or `.short_akkhor('n')` | |
+| `Arg::new(id).long/.short('n')/.help/.value_name` | same, but `.short("n")` takes a string (first char) or `.short_akkhor('n')` | |
 | `.required/.default_value/.default_values/.default_missing_value` | same | `default_values(&vektor<nijlekha>)` |
 | `.default_value_if(id, val, default)` | `.default_value_if("id=val", default)` | packed condition (CL14); bare `"id"` = present; `default_value_ifs` adds rules, first match wins |
 | `.default_value_os/.default_values_os` | same names; append-one = `clap_arg_default_value_os_add(&mut a, &os)` | `default_values_os` takes `vektor<songkhya>` of OsString handles |
 | `.action(ArgAction::Count)` | `.action_count()` / `.action(CLAP_ACTION_COUNT)` | presets for all 7 actions |
 | positional via `.index(1)` | same (+ `.positional(1)` alias) | no long/short also implies positional |
 | `.num_args(2)` / `.num_args(0..=1)` | `.num_args(2)` / `.num_args_range(0,1)` / `num_args_min/max/any` | no range-literal type |
-| `.value_delimiter(',')` | `.value_delimiter(",")` | first byte is the delimiter |
+| `.value_delimiter(',')` | `.value_delimiter(",")` | first char is the delimiter; `.value_delimiter_akkhor(',')` char form |
 | `.allow_hyphen_values/.allow_negative_numbers/.require_equals/.last/.trailing_var_arg` | same names | |
 | `.conflicts_with/.requires` (+`_all`) | same; `_all` takes `&vektor<nijlekha>` | |
 | `.required_unless_present[_any/_all]/.exclusive/.overrides_with/.args_override_self` | same names | |

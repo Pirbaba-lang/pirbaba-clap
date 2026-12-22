@@ -533,3 +533,18 @@ Compiler gates remaining: CL50 (f64 vec), CL51/CL40
 CL38/CL47 partial. User gates unchanged (scope fork +
 ruling, seed backup, PC hosted-fetch, real-machine
 verdict). Verdict unchanged NOT_READY.
+
+Step 19 evidence (2026-12-23, package 0.24.0, Pirbaba
+0.13.1): partials/man chains, residue closure
+(empty long, index(0), multi-char short/delimiter),
+medium perf build 1.94x / parse 2.37x / error 1.70x /
+help 0.69x, fuzz r8 4200/4200 + dyn 4200/4200 +
+locale 600/600, in-binary 830/830, robustness
+435/435, api-docs 592/0. New compiler gate CL52
+(1 MB module source cap, ~8.8 KB headroom).
+Compiler gates remaining: CL50 (f64 vec), CL51/CL40
+(prebuilt), CL52 (module cap), CL20/CL28/CL35/CL5/
+CL10 design gates, CL38/CL47 partial. User gates
+unchanged (scope fork + ruling, seed backup, PC
+hosted-fetch, real-machine verdict). Verdict
+unchanged NOT_READY.

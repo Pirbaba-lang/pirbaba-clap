@@ -217,11 +217,11 @@ what it does.
 | `Command::get_long_about(&ami, out: &bodlano nijlekha) -> bul` | Copy long about into `out`; true if set/present. |
 | `Command::get_long_about_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_long_about`. |
 | `Command::get_author(&ami, out: &bodlano nijlekha) -> bul` | Copy author into `out`; true if set/present. |
-| `Command::get_bin_name(&ami, out: &bodlano nijlekha) -> bul` | Copy the display/bin name (bin_name override or command name) into `out`; always true. |
+| `Command::get_bin_name(&ami, out: &bodlano nijlekha) -> bul` | Copy the bin name (plain space chain assigned at build, else bin_name override, else command name; never usage braces) into `out`; always true. |
 | `Command::get_bin_name_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_bin_name`. |
 | `Command::get_name_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_name`. |
 | `Command::নাম_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল` | Bangla alias of `get_name` (নিজলেখা out-param). |
-| `Command::get_display_name(&ami, out: &bodlano nijlekha) -> bul` | Alias of `get_bin_name` (upstream get_display_name is a distinct optional field; here it is the same value). |
+| `Command::get_display_name(&ami, out: &bodlano nijlekha) -> bul` | Copy the display name (plain hyphen chain assigned at build, else command name; a root bin_name override does not reach it) into `out`; always true. |
 | `Command::get_aliases_count(&ami) -> songkhya` | Introspection: number of aliases. |
 | `Command::get_alias_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Introspection: copy alias at idx into `out`; true if in range. |
 | `Command::is_hide_set(&ami) -> bul` | Predicate: true iff hide set is set/true. |
@@ -335,9 +335,9 @@ what it does.
 | `Arg::notun(id: &lekha) -> Arg` | Banglish constructor: new Arg with this id (positional until long/short is set). |
 | `Arg::new(id: &lekha) -> Arg` | English constructor: new Arg with this id (same as `notun`). |
 | `Arg::notun_jukti(id: &lekha) -> Arg` | Banglish constructor alias of `notun`/`new`. |
-| `Arg::long(&bodlano ami, v: &lekha) -> Arg` | Builder: set long; mutates the shared handle and returns it for chaining. |
+| `Arg::long(&bodlano ami, v: &lekha) -> Arg` | Builder: set long; mutates the shared handle and returns it for chaining. Step 19: `long("")` is set-but-empty (option `--`, parse `--=v`), not positional. |
 | `Arg::lomba(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `long`. |
-| `Arg::short(&bodlano ami, v: &lekha) -> Arg` | Set short flag from the first byte of `v` (e.g. "n" for -n); builder, returns handle. |
+| `Arg::short(&bodlano ami, v: &lekha) -> Arg` | Set short flag from the first char of `v` (Step 19: unicode codepoint, extra chars ignored) (e.g. "n" for -n); builder, returns handle. |
 | `Arg::chhoto(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `short`. |
 | `Arg::short_akkhor(&bodlano ami, c: akkhor) -> Arg` | Set short flag from a char (akkhor) value; builder, returns handle. |
 | `Arg::help(&bodlano ami, v: &lekha) -> Arg` | Builder: set help; mutates the shared handle and returns it for chaining. |
@@ -354,7 +354,7 @@ what it does.
 | `Arg::action_set_true(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_SET_TRUE (flag, present = true). |
 | `Arg::action_count(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_COUNT (count occurrences, e.g. -vvv). |
 | `Arg::action_append(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_APPEND (collect repeated values). |
-| `Arg::index(&bodlano ami, n: songkhya) -> Arg` | Set 1-based positional index; builder. |
+| `Arg::index(&bodlano ami, n: songkhya) -> Arg` | Set positional index; builder. Step 19: explicit `index(0)` is distinct from auto and asserts upstream-exact. |
 | `Arg::suchok(&bodlano ami, n: songkhya) -> Arg` | Banglish alias of `index`. |
 | `Arg::positional(&bodlano ami, n: songkhya) -> Arg` | Alias of `index` (mark positional slot n). |
 | `Arg::possible_value(&bodlano ami, v: &lekha) -> Arg` | Add one allowed value (Pirbaba spelling of upstream value_parser(PossibleValuesParser::new([..]))); repeat per value. |
@@ -380,8 +380,11 @@ what it does.
 | `Arg::num_args_min(&bodlano ami, lo: songkhya) -> Arg` | Require at least lo values per occurrence. |
 | `Arg::num_args_max(&bodlano ami, hi: songkhya) -> Arg` | Require at most hi values per occurrence. |
 | `Arg::num_args_any(&bodlano ami) -> Arg` | Allow any number of values (0..) per occurrence. |
-| `Arg::value_delimiter(&bodlano ami, c: &lekha) -> Arg` | Split each value on the first byte of `c` (e.g. ","); builder. |
+| `Arg::value_delimiter(&bodlano ami, c: &lekha) -> Arg` | Split each value on the first char of `c` (e.g. ","); builder. Step 19: unicode delimiter splits on the full UTF-8 sequence. |
 | `Arg::man_bhag(&bodlano ami, c: &lekha) -> Arg` | Banglish alias of `value_delimiter`. |
+| `Arg::value_delimiter_akkhor(&bodlano ami, c: akkhor) -> Arg` | Step 19: set value delimiter from a char (akkhor) value; builder. |
+| `Arg::man_bhag_akkhor(&bodlano ami, c: akkhor) -> Arg` | Banglish alias of `value_delimiter_akkhor`. |
+| `Arg::মান_ভাগ_অক্ষর(&বদলানো আমি, c: অক্ষর) -> Arg` | Bangla alias of `value_delimiter_akkhor`. |
 | `Arg::allow_hyphen_values(&bodlano ami, v: bul) -> Arg` | Builder: set allow hyphen values; mutates the shared handle and returns it for chaining. |
 | `Arg::hyphen_man(&bodlano ami, v: bul) -> Arg` | Banglish alias of `allow_hyphen_values`. |
 | `Arg::allow_negative_numbers(&bodlano ami, v: bul) -> Arg` | Builder: set allow negative numbers; mutates the shared handle and returns it for chaining. |
@@ -460,7 +463,13 @@ what it does.
 | `Arg::args_override_self(&bodlano ami, v: bul) -> Arg` | Allow later occurrences of this arg to override earlier ones; builder. |
 | `Arg::get_long(&ami, out: &bodlano nijlekha) -> bul` | Copy long into `out`; true if set/present. |
 | `Arg::get_long_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_long`. |
-| `Arg::get_short(&ami) -> songkhya` | Introspection: short-flag byte, 0 if none. |
+| `Arg::get_short(&ami) -> songkhya` | Introspection: short-flag char codepoint, 0 if none. |
+| `Arg::get_value_delimiter(&ami) -> songkhya` | Step 19 introspection: value-delimiter char codepoint, 0 if none. |
+| `Arg::man_bhag_nao(&ami) -> songkhya` | Banglish alias of `get_value_delimiter`. |
+| `Arg::মান_ভাগ_নাও(&আমি) -> সংখ্যা` | Bangla alias of `get_value_delimiter`. |
+| `Arg::get_index(&ami) -> songkhya` | Step 19 introspection: explicit positional index (0 stays 0), -1 if unset/auto. |
+| `Arg::suchok_nao(&ami) -> songkhya` | Banglish alias of `get_index`. |
+| `Arg::সূচক_নাও(&আমি) -> সংখ্যা` | Bangla alias of `get_index`. |
 | `Arg::get_help(&ami, out: &bodlano nijlekha) -> bul` | Copy help into `out`; true if set/present. |
 | `Arg::get_help_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_help`. |
 | `Arg::get_long_help(&ami, out: &bodlano nijlekha) -> bul` | Copy long help into `out`; true if set/present. |
