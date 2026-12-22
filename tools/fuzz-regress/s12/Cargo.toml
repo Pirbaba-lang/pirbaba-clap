@@ -1,0 +1,12 @@
+[package]
+name = "s12-fuzz-ref"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+clap = { path = "../../../../clap-upstream", features = ["wrap_help", "env", "unicode", "cargo", "color", "derive"] }
+clap_complete = { path = "../../../../clap-upstream/clap_complete", features = ["unstable-dynamic"] }
+clap_mangen = { path = "../../../../clap-upstream/clap_mangen", features = ["env"] }
+
+[patch.crates-io]
+is_executable = { path = "is_executable" }

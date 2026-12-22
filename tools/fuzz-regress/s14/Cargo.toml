@@ -1,0 +1,10 @@
+[package]
+name = "s14-fuzz-ref"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+clap = { path = "../../../../clap-upstream", features = ["wrap_help", "env", "unicode", "cargo", "color", "derive"] }
+
+[patch.crates-io]
+is_executable = { path = "is_executable" }

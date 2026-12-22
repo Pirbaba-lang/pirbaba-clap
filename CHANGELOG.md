@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.18.0 — Step 15 residue (2026-12-22)
+
+**0.18.0 is the clap package version; the Pirbaba
+compiler is still 0.12.0** (compiler 0.13 checked at
+start and before push — unreleased; nothing built on
+unreleased main). Requires Pirbaba >= 0.12. Signed in
+the hosted registry with the project Ed25519 key.
+Worker A residue (flag-blocked at Step 15) landed on
+the user's go-ahead, plus adjacent slice B. No public
+name removed/renamed, no signature change, no new
+impl methods (415 = 415, CL36 headroom unchanged).
+1.0 verdict unchanged NOT_READY
+(docs/RELEASE_1_0_GATES.md). No new compiler/std
+problems (CL49+: none).
+
+- **BREAKING (named, exactness)**: output/behaviour
+  moves toward measured upstream clap 4.6.10; snapshot
+  consumers will see diffs. (1) Usage / smart-usage /
+  missing-required positional spelling is upstream
+  `render_arg_val`: num_args(2) spells `<REQ> <REQ>`
+  (was `<REQ>...`), a required Vec spells `<REQ>...`
+  in the missing list, `last(true)` num_args 0..=2
+  spells `[-- [REQ]...]`, help-usage lines include
+  required positionals (`Usage: demo <FILE> help
+  [COMMAND]...`). (2) An Append positional with
+  num_args(1) now accepts excess values, reacting per
+  value (was unknown-argument); num_args(2) excess is
+  WrongNumberOfValues with per-occurrence validation.
+  (3) Implicit-group / derive-Vec positional runs
+  record one occurrence + group entry per run (was
+  per value), per upstream `is_multiple_values_set`.
+  (4) `COLUMNS=0` is a real width (word per line; was
+  a documented no-wrap deviation); explicit
+  `term_width(0)` still means no wrap. Narrow-terminal
+  help wrapping is upstream-exact in the measured
+  family: commands-section next-line wrap, auto-version
+  / long-suffix / template about/author/before/after
+  texts wrap, `help help` (tmpl3) wraps, styled
+  segments wrap without breaking style spans.
+- **Fuzz**: round 4 **4177/4200 exact** (was 4119;
+  remaining 23 are the upstream dump-oracle quirk —
+  subcommand-defined globals unreadable at ancestors
+  via public API — including the 5 still classified
+  narrow), dynamic **1200/1200**, locale **300/300**.
+  Persisted regression runners `tools/fuzz-regress`
+  (Steps 12/13/14, previously scratch-only): s12
+  4200/4200 + s13 dynamic 923/923 = **5123/5123**,
+  derive **759/759** (stale d2 fixture aligned to the
+  Step 14 derive rule vec+last = num_args_min(1);
+  B's usage spelling had exposed it), round 3
+  4200/4200 on fresh seed 777001 and on runner-default
+  seed 333332 (tmpl3 divergence fixed). Static diff
+  harness 90/90 grand diff 0, dynamic 372/372; the
+  harness now builds outside the repo tree (in-repo
+  cargo `target/` broke `pirbaba fetch`).
+- **Merged verification**: in-binary **517/517**
+  (+11 A1, +10 A2, +22 B over 0.17.0's
+  474), run_tests pass=186 fail=0, robustness
+  369/369, api-docs names=470 missing=0, zero tracked
+  Python.
+- **Residue (itemised, not hidden)**: fuzz-r4
+  dump-oracle 23 (oracle limit, not a library diff);
+  two-positional reservation (`low_index_mults`)
+  shape; interrupted-react verification incomplete.
+  Compiler gates (CL36 hard, CL40, CL30, CL20/CL28/
+  CL35, CL39, CL41–CL48) and user gates (scope fork +
+  ruling, seed backup, PC hosted-fetch, real-machine
+  verdict) remain.
+- Derive tool version tracks the package (0.18.0).
+
 ## 0.17.0 — Step 15 (2026-12-22)
 
 **0.17.0 is the clap package version; the Pirbaba

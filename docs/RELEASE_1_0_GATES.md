@@ -2,9 +2,9 @@
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
-Step 14 + remainder, Step 15 (2026-12-22), package
-0.17.0 is the API-freeze candidate (clap package
-0.17.0; Pirbaba compiler
+Step 14 + remainder, Step 15 + residue (2026-12-22),
+package 0.18.0 is the API-freeze candidate (clap
+package 0.18.0; Pirbaba compiler
 0.12.0, compiler 0.13 still unreleased).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
@@ -441,3 +441,30 @@ backup, PC hosted-fetch, real-machine verdict) and
 worker A residue remain. The path is sequenced: 0.17.0
 freeze candidate, Pirbaba 0.13 compiler re-pin
 re-verifying CL20-CL48, user checks, then the ruling.
+
+Step 15 residue evidence (2026-12-22, package 0.18.0):
+worker A residue landed (A1 implicit-group occurrence
+per run + required-vec missing spelling, A2 narrow
+COLUMNS/help wrap incl. COLUMNS=0 real width and
+help-usage required positional) plus B (Append
+positional num_args(1) excess per value, usage
+spelling render_arg_val, diff-harness build outside
+tree). Fuzz round 4 4177/4200 (remaining 23
+dump-oracle), dynamic 1200/1200, locale 300/300;
+persisted regression runners (tools/fuzz-regress)
+5123/5123 + derive 759/759 + round 3 4200/4200 on
+both seeds (tmpl3 fixed). Merged verification:
+in-binary 517/517, run_tests pass=186 fail=0,
+robustness 369/369, api-docs names=470 missing=0,
+static diff 90/90, zero tracked Python, impl methods
+415 = 415. Named exactness breaks in CHANGELOG
+0.18.0. No new compiler problems (CL49+: none).
+Residue: dump-oracle 23, two-positional reservation
+(low_index_mults), interrupted-react verification.
+Verdict unchanged NOT_READY: compiler gates (CL36
+hard, CL40, CL30, CL20/CL28/CL35, CL39, CL41-CL48)
+and user gates (scope fork + ruling, seed backup, PC
+hosted-fetch, real-machine verdict) remain. The path
+is sequenced: 0.18.0 freeze candidate, Pirbaba 0.13
+compiler re-pin re-verifying CL20-CL48, user checks,
+then the ruling.

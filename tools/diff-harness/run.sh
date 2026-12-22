@@ -10,12 +10,35 @@
 set -u
 cd "$(dirname "$0")/../.."
 export PATH="$HOME/.cargo/bin:$PATH"
-PIRBABA="${PIRBABA:-$HOME/.local/bin/pirbaba}"
-REF=tools/diff-harness/target/debug/clap-diff-ref
-PR=tools/diff-harness/pirbaba/clap-diff-pr
-(cd tools/diff-harness && CARGO_PROFILE_DEV_DEBUG=0 cargo build --offline -q) || exit 1
-(cd tools/diff-harness/pirbaba && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null) || exit 1
+PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.12.0/pirbaba}"
+export PIRBABA_HOME="${PIRBABA_HOME:-$(dirname "$PIRBABA")}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+# Step 15 residue B: build both sides outside the repo tree.
+# pirbaba fetch walks the whole path-dependency tree and
+# fails ("cannot read dependency files: clap", bare on
+# 0.12.0) once a nested cargo target/debug/build/<crate>/
+# <hash>/out tree (rel depth 8) or in-repo vendor/ copies
+# exist under the repo root, so the old cargo-then-fetch
+# order broke on a clean tree and on any tree with a stale
+# target/. Minimal library copy + TMP target, as in
+# tools/fuzz-r4/run.sh.
+REF="$TMP/target/debug/clap-diff-ref"
+PR="$TMP/prbuild/clap-diff-pr"
+(cd tools/diff-harness && CARGO_TARGET_DIR="$TMP/target" CARGO_PROFILE_DEV_DEBUG=0 cargo build --offline -q) || exit 1
+mkdir -p "$TMP/lib/src" "$TMP/prbuild"
+cp src/lib.prr "$TMP/lib/src/lib.prr"
+cp pirbaba.toml "$TMP/lib/pirbaba.toml"
+cp tools/diff-harness/pirbaba/main.prr "$TMP/prbuild/main.prr"
+cat > "$TMP/prbuild/pirbaba.toml" <<EOF
+[package]
+name = "clap-diff-pr"
+version = "0.1.0"
+entry = "main.prr"
+output = "clap-diff-pr"
+[dependencies]
+clap = { path = "../lib" }
+EOF
+(cd "$TMP/prbuild" && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null) || exit 1
 trees=""
 dynamic=0
 if [ $# = 0 ]; then
@@ -35,8 +58,8 @@ for t in $trees; do
       "$REF" "$t" "$o" >"$TMP/ref" 2>/dev/null; rrc=$?
     env -u COMPLETE -u _CLAP_COMPLETE_INDEX -u _CLAP_IFS \
       -u CLAP_DIFF_TREE -u CLAP_DIFF_BIN -u CLAP_DIFF_COMPLETER \
-      "$PR" "$t" "$o" >"$TMP/pr" 2>/dev/null; prc=$?
-    d=$(diff "$TMP/ref" "$TMP/pr" | grep -c '^[<>]' || true)
+      "$PR" "$t" "$o" >"$TMP/prout" 2>/dev/null; prc=$?
+    d=$(diff "$TMP/ref" "$TMP/prout" | grep -c '^[<>]' || true)
     pairs=$((pairs+1)); grand=$((grand+d))
     if [ "$d" = 0 ] && [ "$rrc" = "$prc" ]; then exact=$((exact+1)); fi
     echo "$t $o diff=$d exit_ref=$rrc exit_pr=$prc"
@@ -47,8 +70,8 @@ echo "TOTAL pairs=$pairs exact=$exact grand_diff=$grand"
 # ---------------- dynamic completion protocol ----------------
 dyn_pairs=0; dyn_exact=0; dyn_grand=0
 if [ "$dynamic" = 1 ]; then
-  REF_ABS="$PWD/$REF"
-  PR_ABS="$PWD/$PR"
+  REF_ABS="$REF"
+  PR_ABS="$PR"
   FIX="$TMP/fixture"
   mkdir -p "$FIX/beta"
   : >"$FIX/alpha.txt"; : >"$FIX/alpine.md"

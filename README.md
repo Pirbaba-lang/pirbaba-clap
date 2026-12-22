@@ -7,21 +7,21 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 15 (package 0.17.0, API-freeze
+**Status: Step 15 residue (package 0.18.0, API-freeze
 candidate, signed in the hosted registry; requires
-Pirbaba >= 0.12) — Arg/Command buf shrink (112-word
-flat -> 80-word core + lazy extension; build/parse/help
-ratios vs real clap narrowed, e.g. large build
-2.39x→2.00x), fuzz widening round 4 (4119/4200 exact,
-dynamic 1200/1200, robustness widening 1357/1400;
-template tag algorithm now upstream-exact —
-`{long_about}` stays literal, a named breaking change),
-elvish/powershell/help perf (byte-identical; elvish
-large 1.79x→0.66x, help large 1.64x→0.44x vs real
-clap). Worker A exactness residue flag-blocked, not
-landed. In-binary 474/474, run_tests pass=186,
-robustness 369/369, static diff 90/90. 1.0 verdict
-still NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
+Pirbaba >= 0.12) — worker A exactness residue landed
+(implicit-group occurrence per run, required-vec /
+usage positional spelling via upstream render_arg_val,
+narrow-COLUMNS help wrap incl. COLUMNS=0 as a real
+width, help-usage required positional) plus Append
+positional num_args(1) excess accepted per value.
+Fuzz round 4 4177/4200 exact (remaining 23 =
+dump-oracle quirk), dynamic 1200/1200, persisted
+regression 5123/5123 + derive 759/759 + round 3
+4200/4200. In-binary 517/517, run_tests pass=186,
+robustness 369/369, static diff 90/90. Named
+exactness breaks in CHANGELOG. 1.0 verdict still
+NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
@@ -148,7 +148,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.17.0
+pirbaba add clap@0.18.0
 pirbaba fetch && pirbaba build
 ```
 

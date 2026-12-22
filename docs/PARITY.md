@@ -10,10 +10,10 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.17.0 (requires Pirbaba >= 0.12; the Pirbaba
+Package 0.18.0 (requires Pirbaba >= 0.12; the Pirbaba
 compiler is still 0.12.0 — compiler 0.13 unreleased at
 ship time), signed in the hosted registry (see Step 15
-movement). 1.0 verdict
+residue movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -918,3 +918,67 @@ NOT_READY (docs/RELEASE_1_0_GATES.md): compiler gates
 and user gates (scope fork + ruling, seed backup, PC
 hosted-fetch, real-machine verdict) remain, plus worker
 A residue above.
+
+## Step 15 residue movement (2026-12-22, package 0.18.0)
+
+Worker A residue (flag-blocked at Step 15) landed on the
+user's go-ahead as A1+A2, plus adjacent slice B, merged
+and re-verified on the merged tree (Pirbaba compiler
+0.12.0; compiler 0.13 still unreleased, checked at ship
+time). Named exactness breaks: see CHANGELOG 0.18.0.
+No new impl methods (415 = 415).
+
+**A1 implicit-group / required-vec**: positional
+continuation is upstream `is_multiple_values_set`
+(`cl_multiple_values`), not the action — an Append
+positional with num_args 1.. (derive Vec, implicit
+group member) accumulates one pending react per run,
+so occurrence and group entry are per run, not per
+value. Missing-required list spells positionals via
+`render_arg_val` with required forced (`<REQ>...` for
+a required Vec, `<REQ> <REQ>` for num_args(2)).
+
+**A2 narrow COLUMNS / help wrap**: COLUMNS=0 is a real
+width (word per line); explicit term_width(0) still
+means no wrap (sentinel split). Commands-section
+next-line wrap, previously unwrapped hard-coded texts
+(auto-version, long-suffix spec segments, template
+about/author/before/after), tmpl3 `help help` wrap,
+help-usage line includes required positionals, styled
+segments wrap via `cl_wrap_jog` without breaking spans.
+
+**B Append excess / usage spelling**: an Append
+positional with num_args(1) accepts excess values and
+reacts per value (`cl_is_multiple` / `cl_pos_advance`;
+per-occurrence validation); num_args(2) excess is
+WrongNumberOfValues. Usage / smart-usage positional
+spelling is `render_arg_val` throughout. Diff harness
+builds outside the repo tree: `pirbaba fetch` fails
+("cannot read dependency files: clap") once a nested
+cargo target/debug/build tree or in-repo vendor copies
+exist under the repo root — root cause of the old
+harness breakage, fixed in `tools/diff-harness/run.sh`.
+
+**Merged verification** (integrator, merged tree):
+in-binary 517/517 (+11 A1, +10 A2, +22 B over
+0.17.0's 474), run_tests pass=186 fail=0, robustness
+369/369, api-docs names=470 missing=0, zero tracked
+Python, static diff 90/90 grand diff 0 + dynamic
+372/372, fuzz round 4 **4177/4200 exact** (remaining
+23 all dump-oracle quirk, incl. 5 narrow-classified),
+dynamic 1200/1200, locale 300/300. Regression runners
+persisted in-repo (`tools/fuzz-regress`, previously
+scratch-only, which is why 5123 could not be re-run at
+Step 15): s12 4200/4200 + s13 dynamic 923/923 =
+**5123/5123**, derive **759/759** (stale d2 fixture
+aligned to Step 14 derive rule vec+last =
+num_args_min(1), exposed by B's usage spelling),
+round 3 4200/4200 on fresh seed 777001 and on
+runner-default seed 333332 (tmpl3 fixed by A2).
+Residue: dump-oracle 23 (oracle limit), two-positional
+reservation (`low_index_mults`) shape, interrupted-
+react verification incomplete. 1.0 verdict unchanged
+NOT_READY (docs/RELEASE_1_0_GATES.md): compiler gates
+(CL36 hard, CL40, CL30, CL20/CL28/CL35, CL39,
+CL41-CL48) and user gates (scope fork + ruling, seed
+backup, PC hosted-fetch, real-machine verdict) remain.

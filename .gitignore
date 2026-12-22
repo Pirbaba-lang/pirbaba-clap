@@ -23,3 +23,7 @@ tools/fuzz-r4/target/
 tools/fuzz-r4/Cargo.lock
 tools/fuzz-r4/pr/clap-fuzz-r4-pr
 tests/thread_render/thread-render
+tools/fuzz-regress/s12/target/
+tools/fuzz-regress/s14/target/
+tools/fuzz-regress/s12/Cargo.lock
+tools/fuzz-regress/s14/Cargo.lock

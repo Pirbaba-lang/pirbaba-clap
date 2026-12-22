@@ -3387,6 +3387,382 @@ kaj mul() -> songkhya {
     dhoro hn2: songkhya = cmd.render_long_help(&bodlano help2);
     dhoro z2: songkhya = check(contains(&help2, "- \x1b[1m\x1b[32mfast\x1b[0m: Fast mode"), "s15 pv name literal styled", &bodlano pass, &bodlano total);
   }
+  // Step 15 residue A1: implicit-group / vec occurrence
+  // recording + required-vec missing-list spelling
+  {
+    // Append positional num_args 1.. (derive Vec) in an
+    // implicit-style group: one occurrence per consecutive
+    // run, one group entry per run (upstream pending react)
+    dhoro bodlano cmd: Command = Command::notun("demo");
+    dhoro bodlano a0: Arg = cmd.arg_new("tag").long("tag").value_name("TAG").action_append();
+    dhoro bodlano a1: Arg = cmd.arg_new("rest").value_name("REST").num_args_min(1).action_append();
+    dhoro bodlano grp: ArgGroup = ArgGroup::notun("Args").multiple(sotto);
+    dhoro bodlano g0: ArgGroup = grp.add_arg("tag");
+    dhoro bodlano g1: ArgGroup = grp.add_arg("rest");
+    dhoro bodlano c2: Command = cmd.add_group(&grp);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "a");
+    dhoro p2: songkhya = push(&bodlano argv, "b");
+    dhoro p3: songkhya = push(&bodlano argv, "--tag");
+    dhoro p4: songkhya = push(&bodlano argv, "t");
+    dhoro p5: songkhya = push(&bodlano argv, "c");
+    dhoro p6: songkhya = push(&bodlano argv, "d");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro z: songkhya = check(m.get_occurrences_count("rest") == 2, "s15a vec occ per run", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_occurrence_count("rest", 0) == 2, "s15a vec occ0 size", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.get_occurrence_count("rest", 1) == 2, "s15a vec occ1 size", &bodlano pass, &bodlano total);
+        dhoro z4: songkhya = check(m.get_occurrences_count("Args") == 3, "s15a group occ per react", &bodlano pass, &bodlano total);
+        dhoro z5: songkhya = check(m.get_occurrence_count("Args", 0) == 1, "s15a group occ0 one member", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "s15a vec group parse", &bodlano pass, &bodlano total); }
+    }
+    // plain Append positional (no num_args) still reacts
+    // per value, group entry per value
+    dhoro bodlano cmd2: Command = Command::notun("demo");
+    dhoro bodlano b0: Arg = cmd2.arg_new("rest").value_name("REST").action_append();
+    dhoro bodlano grp2: ArgGroup = ArgGroup::notun("Args").multiple(sotto);
+    dhoro bodlano h0: ArgGroup = grp2.add_arg("rest");
+    dhoro bodlano c3: Command = cmd2.add_group(&grp2);
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "demo");
+    dhoro q1: songkhya = push(&bodlano argv2, "a");
+    dhoro q2: songkhya = push(&bodlano argv2, "b");
+    dhoro q3: songkhya = push(&bodlano argv2, "c");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => {
+        dhoro z: songkhya = check(m.get_occurrences_count("rest") == 3, "s15a plain append occ per value", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_occurrences_count("Args") == 3, "s15a plain append group per value", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "s15a plain append parse", &bodlano pass, &bodlano total); }
+    }
+  }
+  {
+    // required Vec positional missing list: <REQ>... ;
+    // required_unless Vec likewise (stylized required=true);
+    // num_args(2) list repeats the name; plain required
+    // positional stays bare <REQ>
+    dhoro bodlano cmd: Command = Command::notun("demo");
+    dhoro bodlano a0: Arg = cmd.arg_new("req").value_name("REQ").required(sotto).num_args_min(1).action_append();
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15a reqvec parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "\n  <REQ>...\n"), "s15a reqvec missing spelling", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd2: Command = Command::notun("demo");
+    dhoro bodlano b0: Arg = cmd2.arg_new("flag").long("flag").action_set_true();
+    dhoro bodlano b1: Arg = cmd2.arg_new("req").value_name("REQ").num_args_min(1).action_append().required_unless_present("flag");
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "demo");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15a requnless parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "\n  <REQ>...\n"), "s15a requnless missing spelling", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd3: Command = Command::notun("demo");
+    dhoro bodlano d0: Arg = cmd3.arg_new("req").value_name("REQ").required(sotto).num_args(2);
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv3, "demo");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15a req2 parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "\n  <REQ> <REQ>\n"), "s15a req2 missing spelling", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd4: Command = Command::notun("demo");
+    dhoro bodlano e0: Arg = cmd4.arg_new("req").value_name("REQ").required(sotto);
+    dhoro bodlano argv4: vektor<nijlekha> = argv_notun();
+    dhoro x0: songkhya = push(&bodlano argv4, "demo");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd4.try_get_matches_from(&argv4);
+    milao r4 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15a reqplain parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "\n  <REQ>\n"), "s15a reqplain missing spelling", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+
+  {
+    // Step 15 residue A2: narrow COLUMNS / help wrap family.
+    // COLUMNS=0 is a real width (word per line); explicit
+    // term_width(0) still means no wrap.
+    dhoro e0: bul = poribesh_bosao("COLUMNS", "0");
+    dhoro bodlano cmd: Command = Command::notun("tool").about("alpha beta gamma");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "alpha\nbeta\ngamma\n"), "s15a2 COLUMNS 0 wraps", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool").about("alpha beta gamma").term_width(0);
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro h2: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd2.render_help(&bodlano help2);
+    dhoro z2: songkhya = check(contains(&help2, "alpha beta gamma\n"), "s15a2 term_width 0 no wrap at COLUMNS 0", &bodlano pass, &bodlano total);
+    // Commands section next-line at COLUMNS=10, alias spec
+    // wraps with the about at COLUMNS=2
+    dhoro e1: bul = poribesh_bosao("COLUMNS", "10");
+    dhoro bodlano cmd3: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano sub3: Command = cmd3.subcommand_new("run").about("Run it").visible_alias("r");
+    dhoro bodlano help3: nijlekha = nijlekha_notun();
+    dhoro h3: songkhya = nijlekha_shuru(&bodlano help3);
+    dhoro hn3: songkhya = cmd3.render_help(&bodlano help3);
+    dhoro z3: songkhya = check(contains(&help3, "  run\n          Run\n          it\n          [alias:\n          r]\n"), "s15a2 commands next-line COLUMNS 10", &bodlano pass, &bodlano total);
+    dhoro e2: bul = poribesh_bosao("COLUMNS", "2");
+    dhoro bodlano help4: nijlekha = nijlekha_notun();
+    dhoro h4: songkhya = nijlekha_shuru(&bodlano help4);
+    dhoro hn4: songkhya = cmd3.render_help(&bodlano help4);
+    dhoro z4: songkhya = check(contains(&help4, "  run   Run\n        it\n        [alias:\n        r]\n"), "s15a2 alias wraps COLUMNS 2", &bodlano pass, &bodlano total);
+    dhoro bodlano help4b: nijlekha = nijlekha_notun();
+    dhoro h4b: songkhya = nijlekha_shuru(&bodlano help4b);
+    dhoro hn4b: songkhya = cmd3.render_long_help(&bodlano help4b);
+    dhoro z5: songkhya = check(contains(&help4b, "          Print\n          version\n"), "s15a2 auto version wraps", &bodlano pass, &bodlano total);
+    // template {about} wraps, literal template text does not
+    dhoro e3: bul = poribesh_bosao("COLUMNS", "10");
+    dhoro bodlano cmd5: Command = Command::notun("demo").about("Long about text here").help_template("X{about}Y\n");
+    dhoro bodlano help5: nijlekha = nijlekha_notun();
+    dhoro h5: songkhya = nijlekha_shuru(&bodlano help5);
+    dhoro hn5: songkhya = cmd5.render_help(&bodlano help5);
+    dhoro z6: songkhya = check(contains(&help5, "XLong about\ntext hereY\n"), "s15a2 template about wraps", &bodlano pass, &bodlano total);
+    // long-help possible-value descr wraps at COLUMNS=20
+    dhoro e4: bul = poribesh_bosao("COLUMNS", "20");
+    dhoro bodlano cmd6: Command = Command::notun("demo");
+    dhoro bodlano a6: Arg = cmd6.arg_new("mode").long("mode").help("Mode")
+      .possible_value("fast").possible_value_help("fast", "Fast mode help")
+      .possible_value("slow").possible_value_help("slow", "Slow mode help");
+    dhoro bodlano help6: nijlekha = nijlekha_notun();
+    dhoro h6: songkhya = nijlekha_shuru(&bodlano help6);
+    dhoro hn6: songkhya = cmd6.render_long_help(&bodlano help6);
+    dhoro z7: songkhya = check(contains(&help6, "          - fast:\n            Fast\n            mode\n            help\n"), "s15a2 pv descr wraps COLUMNS 20", &bodlano pass, &bodlano total);
+    // `help help` page wraps at COLUMNS=40 (tmpl3 case) and
+    // the help usage prefix spells a required positional
+    dhoro e5: bul = poribesh_bosao("COLUMNS", "40");
+    dhoro bodlano cmd7: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano sub7: Command = cmd7.subcommand_new("go").about("Go");
+    dhoro bodlano argv7: vektor<nijlekha> = argv_notun();
+    dhoro p7: songkhya = push(&bodlano argv7, "demo");
+    dhoro p8: songkhya = push(&bodlano argv7, "help");
+    dhoro p9: songkhya = push(&bodlano argv7, "help");
+    dhoro r7: folafol<ArgMatches, ClapError> = cmd7.try_get_matches_from(&argv7);
+    milao r7 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15a2 help help parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z8: songkhya = check(contains(&msg, "Print this message or the help of the\ngiven subcommand(s)\n"), "s15a2 help help about wraps 40", &bodlano pass, &bodlano total);
+        dhoro z9: songkhya = check(contains(&msg, "  [COMMAND]...  Print help for the\n                subcommand(s)\n"), "s15a2 help help positional wraps 40", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro e6: bul = poribesh_muchho("COLUMNS");
+    dhoro bodlano cmd8: Command = Command::notun("demo");
+    dhoro bodlano a8: Arg = cmd8.arg_new("file").value_name("FILE").required(sotto);
+    dhoro bodlano sub8: Command = cmd8.subcommand_new("go").about("Go");
+    dhoro bodlano argv8: vektor<nijlekha> = argv_notun();
+    dhoro q7: songkhya = push(&bodlano argv8, "demo");
+    dhoro q8: songkhya = push(&bodlano argv8, "help");
+    dhoro q9: songkhya = push(&bodlano argv8, "help");
+    dhoro r8: folafol<ArgMatches, ClapError> = cmd8.try_get_matches_from(&argv8);
+    milao r8 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15a2 help usage reqpos parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z10: songkhya = check(contains(&msg, "Usage: demo <FILE> help [COMMAND]...\n"), "s15a2 help usage required positional", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  // Step 15 residue B: Append positional num_args(1) excess
+  // accepted per-value; usage positional spelling is
+  // render_arg_val (num_args(2) "<REQ> <REQ>", not "<REQ>...")
+  {
+    dhoro bodlano cmd: Command = Command::notun("demo");
+    dhoro bodlano a0: Arg = cmd.arg_new("rest").value_name("REST").action_append().num_args(1);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "a");
+    dhoro p2: songkhya = push(&bodlano argv, "b");
+    dhoro p3: songkhya = push(&bodlano argv, "c");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro z: songkhya = check(m.get_many_count("rest") == 3, "s15b append num1 excess many", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_occurrences_count("rest") == 3, "s15b append num1 occ per value", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.get_occurrence_count("rest", 2) == 1, "s15b append num1 occ size", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => { dhoro zz: songkhya = check(mittha, "s15b append num1 parse", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z4: songkhya = check(contains(&help, "Usage: demo [REST]...\n"), "s15b append num1 usage", &bodlano pass, &bodlano total);
+  }
+  {
+    // Append num_args(2) excess accumulates: WrongNumber total
+    dhoro bodlano cmd: Command = Command::notun("demo");
+    dhoro bodlano a0: Arg = cmd.arg_new("rest").value_name("REST").action_append().num_args(2);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "a");
+    dhoro p2: songkhya = push(&bodlano argv, "b");
+    dhoro p3: songkhya = push(&bodlano argv, "c");
+    dhoro p4: songkhya = push(&bodlano argv, "d");
+    dhoro p5: songkhya = push(&bodlano argv, "e");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15b append num2 parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(e.kind() == CLAP_ERR_WRONG_NUMBER_OF_VALUES, "s15b append num2 kind", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(contains(&msg, "2 values required for '[REST] [REST]...' but 5 were provided"), "s15b append num2 wording", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(contains(&msg, "Usage: demo [REST] [REST]...\n"), "s15b append num2 usage", &bodlano pass, &bodlano total);
+      }
+    }
+    // Append num_args 1..=2 excess: TooManyValues naming last
+    dhoro bodlano cmd2: Command = Command::notun("demo");
+    dhoro bodlano b0: Arg = cmd2.arg_new("rest").value_name("REST").action_append().num_args_range(1, 2);
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "demo");
+    dhoro q1: songkhya = push(&bodlano argv2, "a");
+    dhoro q2: songkhya = push(&bodlano argv2, "b");
+    dhoro q3: songkhya = push(&bodlano argv2, "c");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15b append range parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(e.kind() == CLAP_ERR_TOO_MANY_VALUES, "s15b append range kind", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(contains(&msg, "unexpected value 'c' for '[REST]...' found; no more were expected"), "s15b append range wording", &bodlano pass, &bodlano total);
+      }
+    }
+    // plain num_args(1) excess stays unknown-argument
+    dhoro bodlano cmd3: Command = Command::notun("demo");
+    dhoro bodlano c0: Arg = cmd3.arg_new("rest").value_name("REST").num_args(1);
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv3, "demo");
+    dhoro w1: songkhya = push(&bodlano argv3, "a");
+    dhoro w2: songkhya = push(&bodlano argv3, "b");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&argv3);
+    milao r3 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15b plain num1 parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro z: songkhya = check(e.kind() == CLAP_ERR_UNKNOWN_ARGUMENT, "s15b plain num1 kind", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // usage-line spelling matrix (help, errors, smart, last)
+    dhoro bodlano cmd: Command = Command::notun("demo");
+    dhoro bodlano a0: Arg = cmd.arg_new("req").value_name("REQ").required(sotto).num_args(2);
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "Usage: demo <REQ> <REQ>\n"), "s15b usage req num2", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("demo");
+    dhoro bodlano b0: Arg = cmd2.arg_new("req").value_name("REQ").num_args(2);
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro hs2: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd2.render_help(&bodlano help2);
+    dhoro z2: songkhya = check(contains(&help2, "Usage: demo [REQ] [REQ]\n"), "s15b usage opt num2", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("demo");
+    dhoro bodlano c0: Arg = cmd3.arg_new("req").value_name("REQ").required(sotto).num_args_min(2);
+    dhoro bodlano help3: nijlekha = nijlekha_notun();
+    dhoro hs3: songkhya = nijlekha_shuru(&bodlano help3);
+    dhoro hn3: songkhya = cmd3.render_help(&bodlano help3);
+    dhoro z3: songkhya = check(contains(&help3, "Usage: demo <REQ> <REQ>...\n"), "s15b usage req num2min", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("demo");
+    dhoro bodlano d0: Arg = cmd4.arg_new("req").value_name("REQ").required(sotto).num_args_range(2, 3);
+    dhoro bodlano help4: nijlekha = nijlekha_notun();
+    dhoro hs4: songkhya = nijlekha_shuru(&bodlano help4);
+    dhoro hn4: songkhya = cmd4.render_help(&bodlano help4);
+    dhoro z4: songkhya = check(contains(&help4, "Usage: demo <REQ> <REQ>...\n"), "s15b usage req num2to3", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd5: Command = Command::notun("demo");
+    dhoro bodlano e0: Arg = cmd5.arg_new("req").value_name("REQ").num_args_range(0, 2);
+    dhoro bodlano help5: nijlekha = nijlekha_notun();
+    dhoro hs5: songkhya = nijlekha_shuru(&bodlano help5);
+    dhoro hn5: songkhya = cmd5.render_help(&bodlano help5);
+    dhoro z5: songkhya = check(contains(&help5, "Usage: demo [REQ]...\n"), "s15b usage num0to2", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd6: Command = Command::notun("demo");
+    dhoro bodlano f0: Arg = cmd6.arg_new("req").value_name("REQ").required(sotto).num_args(2).last(sotto);
+    dhoro bodlano help6: nijlekha = nijlekha_notun();
+    dhoro hs6: songkhya = nijlekha_shuru(&bodlano help6);
+    dhoro hn6: songkhya = cmd6.render_help(&bodlano help6);
+    dhoro z6: songkhya = check(contains(&help6, "Usage: demo -- <REQ> <REQ>\n"), "s15b usage last req num2", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd7: Command = Command::notun("demo");
+    dhoro bodlano g0: Arg = cmd7.arg_new("req").value_name("REQ").num_args(2).last(sotto);
+    dhoro bodlano help7: nijlekha = nijlekha_notun();
+    dhoro hs7: songkhya = nijlekha_shuru(&bodlano help7);
+    dhoro hn7: songkhya = cmd7.render_help(&bodlano help7);
+    dhoro z7: songkhya = check(contains(&help7, "Usage: demo [-- <REQ> <REQ>]\n"), "s15b usage last opt num2", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd8: Command = Command::notun("demo");
+    dhoro bodlano h0: Arg = cmd8.arg_new("req").value_name("REQ").num_args_range(0, 2).last(sotto);
+    dhoro bodlano help8: nijlekha = nijlekha_notun();
+    dhoro hs8: songkhya = nijlekha_shuru(&bodlano help8);
+    dhoro hn8: songkhya = cmd8.render_help(&bodlano help8);
+    dhoro z8: songkhya = check(contains(&help8, "Usage: demo [-- [REQ]...]\n"), "s15b usage last num0to2", &bodlano pass, &bodlano total);
+    // excess plain num_args(2): WrongNumber total, usage spelled
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "a");
+    dhoro p2: songkhya = push(&bodlano argv, "b");
+    dhoro p3: songkhya = push(&bodlano argv, "c");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15b req num2 excess parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z9: songkhya = check(e.kind() == CLAP_ERR_WRONG_NUMBER_OF_VALUES, "s15b req num2 excess kind", &bodlano pass, &bodlano total);
+        dhoro z10: songkhya = check(contains(&msg, "2 values required for '<REQ> <REQ>' but 3 were provided"), "s15b req num2 excess wording", &bodlano pass, &bodlano total);
+        dhoro z11: songkhya = check(contains(&msg, "Usage: demo <REQ> <REQ>\n"), "s15b req num2 excess usage", &bodlano pass, &bodlano total);
+      }
+    }
+    // smart usage after used values + unknown flag
+    dhoro bodlano cmd9: Command = Command::notun("demo");
+    dhoro bodlano i0: Arg = cmd9.arg_new("req").value_name("REQ").required(sotto).num_args(2);
+    dhoro bodlano i1: Arg = cmd9.arg_new("flag").long("flag").action_set_true();
+    dhoro bodlano argv9: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv9, "demo");
+    dhoro q1: songkhya = push(&bodlano argv9, "a");
+    dhoro q2: songkhya = push(&bodlano argv9, "b");
+    dhoro q3: songkhya = push(&bodlano argv9, "--bogus");
+    dhoro r9: folafol<ArgMatches, ClapError> = cmd9.try_get_matches_from(&argv9);
+    milao r9 {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15b smart parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z12: songkhya = check(contains(&msg, "Usage: demo <REQ> <REQ>\n"), "s15b smart usage num2", &bodlano pass, &bodlano total);
+      }
+    }
+  }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);
   dhoro c: songkhya = chhapao("/");
