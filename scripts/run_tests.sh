@@ -736,5 +736,187 @@ if (cd "$TMP/s10pkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/d
 else fail=$((fail+1)); echo "FAIL derive step10 pkg builds"; fi
 
 
+# --- Step 14 remainder: external_subcommand / multicall /
+# vec schema keys ---
+printf 'name = "x"\nexternal_subcommand = "yes"\n' > "$TMP/s14bad.toml"
+check "derive external_subcommand string errors" 1 - "key 'external_subcommand' must be a boolean" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\nmulticall = "yes"\n[[subcommand]]\nname = "ls"\n' > "$TMP/s14bad.toml"
+check "derive multicall string errors" 1 - "key 'multicall' must be a boolean" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "f"\nvec = "yes"\n' > "$TMP/s14bad.toml"
+check "derive vec string errors" 1 - "key 'vec' must be a boolean" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "f"\nvec = true\naction = "set"\n' > "$TMP/s14bad.toml"
+rm -f "$TMP/s14bad.prr"
+check "derive vec+action set errors" 1 - "key 'vec'" "$DERIVE_TOOL" "$TMP/s14bad.toml" -o "$TMP/s14bad.prr"
+if [ ! -e "$TMP/s14bad.prr" ]; then
+  pass=$((pass+1)); echo "ok derive vec bad schema writes no file"
+else fail=$((fail+1)); echo "FAIL derive vec bad schema writes no file"; fi
+printf 'name = "x"\n[[arg]]\nid = "f"\nvec = true\ntype = "bool"\n' > "$TMP/s14bad.toml"
+check "derive vec+bool errors" 1 - "key 'vec'" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\nmulticall = true\n[[arg]]\nid = "v"\ntype = "bool"\n[[subcommand]]\nname = "ls"\n' > "$TMP/s14bad.toml"
+check "derive multicall+args errors" 1 - "key 'multicall'" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\nmulticall = true\n' > "$TMP/s14bad.toml"
+check "derive multicall no subcommand errors" 1 - "key 'multicall'" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\nmulticall = true\nsubcommand_required = false\n[[subcommand]]\nname = "ls"\n' > "$TMP/s14bad.toml"
+check "derive multicall+subcommand_required false errors" 1 - "key 'multicall'" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\nexternal_subcommand = true\n[[arg]]\nid = "external_args"\n' > "$TMP/s14bad.toml"
+check "derive external_args collision errors" 1 - "key 'external_subcommand'" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+printf 'name = "x"\nexternal_subcommand = true\n[[arg]]\nid = "a"\nconflicts = "external_args"\n' > "$TMP/s14bad.toml"
+check "derive external_args relation target errors" 1 - "unknown arg id 'external_args'" "$DERIVE_TOOL" "$TMP/s14bad.toml"
+
+cat > "$TMP/s14.toml" <<'EOF2'
+name = "git"
+external_subcommand = true
+[[arg]]
+id = "tag"
+long = "tag"
+vec = true
+[[subcommand]]
+name = "add"
+[[subcommand.arg]]
+id = "files"
+vec = true
+EOF2
+mkdir -p "$TMP/s14pkg"
+if "$DERIVE_TOOL" "$TMP/s14.toml" -o "$TMP/s14pkg/generated.prr" >/dev/null 2>&1 \
+   && grep -q 'allow_external_subcommands(sotto)' "$TMP/s14pkg/generated.prr" \
+   && grep -q 'external_args: vektor<nijlekha>' "$TMP/s14pkg/generated.prr" \
+   && grep -q 'num_args_min(1)' "$TMP/s14pkg/generated.prr"; then
+  pass=$((pass+1)); echo "ok derive step14 external+vec schema generates"
+else fail=$((fail+1)); echo "FAIL derive step14 external+vec schema generates"; fi
+cat > "$TMP/s14pkg/pirbaba.toml" <<EOF2
+[package]
+name = "s14pkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s14pkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s14pkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj print_vec(label: &lekha, v: &vektor<nijlekha>) -> songkhya {
+  dhoro a: songkhya = chhapao(label);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < vektor_doirgho(v) {
+    dhoro bodlano s: nijlekha = nijlekha_notun();
+    dhoro ss: songkhya = nijlekha_shuru(&bodlano s);
+    jodi clap_vec_str_copy(v, i, &bodlano s) {
+      dhoro b: songkhya = chhapao(" ");
+      dhoro c: songkhya = nijlekha_chhapao(&s);
+    }
+    dhoro r: songkhya = nijlekha_shuru(&bodlano s);
+    i = i + 1;
+  }
+  dhoro d: songkhya = chhapao_line("");
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano args: GitArgs = git_parse();
+  dhoro bodlano sub: nijlekha = nijlekha_notun();
+  dhoro ss: songkhya = nijlekha_shuru(&bodlano sub);
+  dhoro got: bul = git_args_subcommand(&args, &bodlano sub);
+  dhoro a: songkhya = chhapao("sub:");
+  dhoro b: songkhya = nijlekha_chhapao_line(&sub);
+  dhoro bodlano ext: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro es: songkhya = vektor_shuru(&bodlano ext);
+  dhoro n: songkhya = git_args_external_args(&args, &bodlano ext);
+  dhoro p1: songkhya = print_vec("ext:", &ext);
+  dhoro bodlano tag: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro ts: songkhya = vektor_shuru(&bodlano tag);
+  dhoro n2: songkhya = git_args_tag(&args, &bodlano tag);
+  dhoro p2: songkhya = print_vec("tag:", &tag);
+  jodi git_args_add_present(&args) {
+    dhoro bodlano files: vektor<nijlekha> = vektor_notun::<nijlekha>();
+    dhoro fs: songkhya = vektor_shuru(&bodlano files);
+    dhoro n3: songkhya = git_args_add_files(&args, &bodlano files);
+    dhoro p3: songkhya = print_vec("files:", &files);
+  }
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s14pkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive step14 pkg builds"
+  check "derive external capture" 0 "ext: --deep -x y" - "$TMP/s14pkg/s14pkg" frobnicate --deep -x y
+  check "derive external name" 0 "sub:frobnicate" - "$TMP/s14pkg/s14pkg" frobnicate --deep
+  check "derive vec positional subcommand" 0 "files: a b" - "$TMP/s14pkg/s14pkg" add a b
+  check "derive vec option repeat" 0 "tag: x y" - "$TMP/s14pkg/s14pkg" --tag x --tag y add f
+  check "derive external empty on real sub" 0 "ext:" - "$TMP/s14pkg/s14pkg" add f
+else fail=$((fail+1)); echo "FAIL derive step14 pkg builds"; fi
+
+cat > "$TMP/s14multi.toml" <<'EOF2'
+name = "busybox"
+multicall = true
+[[subcommand]]
+name = "ls"
+[[subcommand.arg]]
+id = "path"
+positional = true
+[[subcommand]]
+name = "echo"
+[[subcommand.arg]]
+id = "args"
+vec = true
+EOF2
+mkdir -p "$TMP/s14mpkg"
+if "$DERIVE_TOOL" "$TMP/s14multi.toml" -o "$TMP/s14mpkg/generated.prr" >/dev/null 2>&1 \
+   && grep -q 'multicall(sotto)' "$TMP/s14mpkg/generated.prr"; then
+  pass=$((pass+1)); echo "ok derive step14 multicall schema generates"
+else fail=$((fail+1)); echo "FAIL derive step14 multicall schema generates"; fi
+cat > "$TMP/s14mpkg/pirbaba.toml" <<EOF2
+[package]
+name = "s14mpkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s14mpkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s14mpkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: BusyboxArgs = busybox_parse();
+  dhoro bodlano sub: nijlekha = nijlekha_notun();
+  dhoro ss: songkhya = nijlekha_shuru(&bodlano sub);
+  dhoro got: bul = busybox_args_subcommand(&args, &bodlano sub);
+  dhoro a: songkhya = chhapao("sub:");
+  dhoro b: songkhya = nijlekha_chhapao_line(&sub);
+  jodi busybox_args_ls_present(&args) {
+    dhoro bodlano p: nijlekha = nijlekha_notun();
+    dhoro ps: songkhya = nijlekha_shuru(&bodlano p);
+    jodi busybox_args_ls_path(&args, &bodlano p) {
+      dhoro c: songkhya = chhapao("path:");
+      dhoro d: songkhya = nijlekha_chhapao_line(&p);
+    }
+  }
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s14mpkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive step14 multicall pkg builds"
+  cp "$TMP/s14mpkg/s14mpkg" "$TMP/ls"
+  check "derive multicall argv0 dispatch" 0 "path:/tmp" - "$TMP/ls" /tmp
+  check "derive multicall unknown applet" 2 - "unrecognized subcommand" "$TMP/s14mpkg/s14mpkg" ls /tmp
+else fail=$((fail+1)); echo "FAIL derive step14 multicall pkg builds"; fi
+
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]

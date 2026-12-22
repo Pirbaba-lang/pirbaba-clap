@@ -10,7 +10,7 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.15.0 (requires Pirbaba >= 0.12; the Pirbaba
+Package 0.16.0 (requires Pirbaba >= 0.12; the Pirbaba
 compiler is still 0.12.0 — compiler 0.13 unreleased at
 ship time), signed in the hosted registry (see Step 14
 movement). 1.0 verdict
@@ -755,3 +755,64 @@ in PIRBABA_PROBLEMS.md.
    required or not.
 4. **Close-out**: freeze at 0.15.0 until compiler 0.13
    / 1.0 ruling.
+
+## Step 14 remainder movement (2026-12-22, package 0.16.0)
+
+User plain-words go-ahead for the three flag-blocked
+slices. Package 0.16.0 on Pirbaba compiler 0.12.0
+(compiler 0.13 unreleased, checked start + pre-push).
+
+**A builder-cost perf — DONE.** Profile: fresh-page
+faults (leak bump allocator + 896 B Arg/Command bufs)
+dominant, then debug-assert hash pass/index transform,
+string dups secondary. Fixes: MADV_POPULATE_WRITE
+pre-fault (best-effort), conditional assert scratch,
+short tables only when needed, index-from-assert
+without re-hashing, chunk growth to 256 KiB ceiling.
+Rebuild bench vs real clap: medium build 3.39x→1.92x,
+parse 5.50x→2.78x, error 3.09x→1.82x; large build
+4.00x→2.25x, parse 4.60x→2.53x, error 3.35x→2.15x,
+help 1.87x→1.63x. Byte-identical, asserts still fire.
+Residue: Arg/Command buf shrink (own slice), string
+interning unproven.
+
+**B fish perf — DONE.** Prefix-per-line hypothesis
+verified + zsh-path nijlekha, dead fish canon collect,
+per-line positional rescan, byte-wise escape appends.
+Generation-only: fish large 11.86→2.56 ms/it
+(7.30x→1.58x), medium 4.05x→1.16x; all shells faster
+both trees, byte-identical. Fish no longer worst shell
+(elvish/powershell medium now are).
+
+**C schema — DONE.** external_subcommand + multicall
+keys, vec=true append inference; validation line+key,
+no output on bad schema; old schemas byte-identical;
+derive regression 800/800, new shapes 2113/2400 with
+287 non-exact = three pre-existing library divergences
+(implicit-group per-value recording 199, required-vec
+`<REQ>` vs `<REQ>...` 86, help-usage required
+positional 2), reproduced with old explicit schemas.
+
+**D release**: 0.16.0 signed + live (see CHANGELOG),
+no new compiler problems (CL49+ none), 1.0 NOT_READY.
+
+## Proposed next gates (user chooses)
+
+1. **Pirbaba 0.13 compiler re-pin** when released:
+   verify CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41-CL48
+   by repro, implement unblocks, prebuilt retry.
+2. **1.0 ruling**: Pirbaba-shaped freeze vs
+   upstream-complete, fuzz/perf bars, prebuilt
+   required or not.
+3. **Library residue**: Arg/Command buf shrink,
+   implicit-group occurrence recording, required-vec
+   error spelling.
+4. **Close-out**: freeze at 0.16.0 until compiler
+   0.13 / 1.0 ruling.
+Merged-tree regression re-run (coordinator): Step 12
+static 4200/4200 x3 seeds, dynamic 923/923, derive
+759/759, round-3 fresh seed 777001 4200/4200.
+One pre-existing divergence on runner-default seed:
+tmpl3 `help help` at COLUMNS=40, help-subcommand long
+about not wrapped — reproduced byte-identically with
+the pre-merge library, not a merge regression.

@@ -2,8 +2,8 @@
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
-Step 14 (2026-12-22), package 0.15.0 is the API-freeze
-candidate (clap package 0.15.0; Pirbaba compiler
+Step 14 + remainder (2026-12-22), package 0.16.0 is the API-freeze
+candidate (clap package 0.16.0; Pirbaba compiler
 0.12.0, compiler 0.13 still unreleased).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
@@ -396,7 +396,20 @@ did not land — error path remains builder-bound
 (~3.8-5.0x), fish large remains worst shell, schema
 residue unchanged. New candidate CL48 (out-param
 deref assignment segfault, observed in-library, not
-isolated). The path is sequenced: 0.15.0 freeze
-candidate, flag go-ahead finish or Pirbaba 0.13
-compiler re-pin re-verifying CL20-CL48, user checks,
-then the ruling.
+isolated). Step 14 remainder (user go-ahead) landed
+all three slices: builder-cost perf (error ratio
+3.09x→1.82x medium / 3.35x→2.15x large vs real clap,
+rebuild method; Arg/Command buf shrink remains the
+measured next bound), fish perf (large generation
+7.30x→1.58x, no longer worst shell, byte-identical),
+schema external_subcommand/multicall + Vec append
+inference (old schemas byte-identical; derive
+regression 800/800, new shapes 2113/2400, residue =
+three pre-existing library divergences). No new
+compiler problems. Verdict unchanged NOT_READY:
+compiler gates (CL36 hard, CL40, CL30, CL20/CL28/
+CL35, CL39, CL41-CL48) and user gates (scope fork +
+ruling, seed backup, PC hosted-fetch, real-machine
+verdict) remain. The path is sequenced: 0.16.0 freeze
+candidate, Pirbaba 0.13 compiler re-pin re-verifying
+CL20-CL48, user checks, then the ruling.

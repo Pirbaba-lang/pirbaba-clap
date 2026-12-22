@@ -60,6 +60,18 @@
 // ident, its canonical name or an alias and are emitted as the
 // canonical name (case-insensitively when ignore_case is set);
 // env values are not transformed.
+//
+// Step 14 schema completeness: command keys
+// external_subcommand / multicall (root and [[subcommand]],
+// emitting allow_external_subcommands / multicall; an
+// external command gains a synthetic external_args capture
+// field, <path>_external_args on a subcommand, holding the
+// raw args after the external name -- the chosen name itself
+// is the subcommand / <path>_subcommand field, so name + args
+// is derive's External(Vec<OsString>)) and the arg key
+// vec = true (derive Vec<T>: implies action append; a bare
+// vec arg with no long/short is a positional with
+// num_args 1.., explicit action = "append" still accepted).
 byabohar alloc;
 byabohar io;
 byabohar vec;
@@ -438,6 +450,9 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
     jodi lekha_mil(key, "next_help_heading") { ferot sotto; }
     jodi lekha_mil(key, "hide") { ferot sotto; }
     jodi lekha_mil(key, "use_shared") { ferot sotto; }
+    // Step 14: external_subcommand / multicall command keys
+    jodi lekha_mil(key, "external_subcommand") { ferot sotto; }
+    jodi lekha_mil(key, "multicall") { ferot sotto; }
     // Step 11: parent names the enclosing [[subcommand]];
     // the root has no parent, so it is subcommand-only.
     jodi lekha_mil(key, "parent") {
@@ -540,6 +555,8 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
   jodi lekha_mil(key, "required_unless_present_all") { ferot sotto; }
   jodi lekha_mil(key, "value_parser") { ferot sotto; }
   jodi lekha_mil(key, "default_value_t") { ferot sotto; }
+  // Step 14: vec = true is derive Vec<T> (append inference)
+  jodi lekha_mil(key, "vec") { ferot sotto; }
   ferot mittha;
 }
 // Expected value kind for a key (Step 10 typed values):
@@ -578,6 +595,9 @@ kaj key_expected(key: &nijlekha) -> songkhya {
   jodi lekha_mil(key, "arg_required_else_help") { ferot VAL_BOOL; }
   jodi lekha_mil(key, "subcommand_required") { ferot VAL_BOOL; }
   jodi lekha_mil(key, "args_conflicts_with_subcommands") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "external_subcommand") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "multicall") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "vec") { ferot VAL_BOOL; }
   // integers
   jodi lekha_mil(key, "term_width") { ferot VAL_INT; }
   jodi lekha_mil(key, "max_term_width") { ferot VAL_INT; }
@@ -1641,7 +1661,38 @@ kaj is_string_like(t: &nijlekha) -> bul {
   jodi lekha_mil(t, "value_enum") { ferot sotto; }
   ferot mittha;
 }
+// Step 14: vec = true (derive Vec<T>) implies action append,
+// so no explicit action = "append" is needed (explicit is
+// still accepted; any other action is a schema error).
+kaj is_vec(sc: &Schema, sec: songkhya) -> bul {
+  ferot sc_get_bool(sc, sec, "vec");
+}
+// Step 14: synthetic capture arg injected for a command with
+// external_subcommand = true (inject_external). It carries
+// the generated external_args field/accessors but is not a
+// builder arg: build emission skips it, relation/group
+// targets cannot name it, and its getter/fill read the raw
+// "" values from the external subcommand matches.
+kaj is_external_capture(sc: &Schema, sec: songkhya) -> bul {
+  ferot sc_has(sc, sec, "external_capture");
+}
+// Positional shape for vec inference: explicit positional
+// keys, or a bare vec / no_long arg with no long and no
+// short (derive Vec<T> with no #[arg(long/short)] is a
+// positional; the auto-long must not claim it).
+kaj is_positional_shape(sc: &Schema, sec: songkhya) -> bul {
+  jodi sc_get_bool(sc, sec, "positional") { ferot sotto; }
+  jodi sc_has(sc, sec, "index") { ferot sotto; }
+  jodi sc_get_bool(sc, sec, "last") { ferot sotto; }
+  jodi sc_get_bool(sc, sec, "trailing_var_arg") { ferot sotto; }
+  jodi sc_has(sc, sec, "long") { ferot mittha; }
+  jodi sc_has(sc, sec, "short") { ferot mittha; }
+  jodi is_vec(sc, sec) { ferot sotto; }
+  jodi sc_get_bool(sc, sec, "no_long") { ferot sotto; }
+  ferot mittha;
+}
 kaj is_append(sc: &Schema, sec: songkhya) -> bul {
+  jodi is_vec(sc, sec) { ferot sotto; }
   dhoro bodlano act: nijlekha = nijlekha_notun();
   dhoro acs: songkhya = nijlekha_shuru(&bodlano act);
   jodi sc_get(sc, sec, "action", &bodlano act) {
@@ -1707,6 +1758,12 @@ kaj effective_long(sc: &Schema, sec: songkhya, out: &bodlano nijlekha) -> bul {
   jodi sc_has(sc, sec, "index") { ferot mittha; }
   jodi sc_get_bool(sc, sec, "last") { ferot mittha; }
   jodi sc_get_bool(sc, sec, "trailing_var_arg") { ferot mittha; }
+  // Step 14: a bare vec arg (no long/short) is a positional
+  // like derive Vec<T>; vec with a short keeps the schema
+  // auto-long rule for short-only args.
+  jodi is_vec(sc, sec) {
+    jodi sc_has(sc, sec, "short") == mittha { ferot mittha; }
+  }
   dhoro bodlano id: nijlekha = nijlekha_notun();
   dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
   jodi sc_get(sc, sec, "id", &bodlano id) == mittha { ferot mittha; }
@@ -2290,8 +2347,9 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
     dhoro z25: songkhya = emit_line_int(sc, sec, "num_args_max:num_args_max", var, out);
   }
   dhoro z23: songkhya = emit_line_int(sc, sec, "num_args:num_args", var, out);
-  // Step 13: last positional defaults to num_args 0.. (derive
-  // Vec with last = true) unless num_args keys say otherwise
+  // Step 13: last positional defaults to num_args 0.. unless
+  // num_args keys say otherwise; Step 14: with vec = true it
+  // is derive Vec<T> + last, measured num_args 1...
   jodi sc_get_bool(sc, sec, "last") {
     dhoro bodlano has_na: songkhya = 0;
     jodi sc_has(sc, sec, "num_args") { has_na = 1; }
@@ -2302,7 +2360,33 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
       dhoro lb: songkhya = emit_nij(out, var);
       dhoro lc: songkhya = emit(out, " = ");
       dhoro ld: songkhya = emit_nij(out, var);
-      dhoro le: songkhya = emit(out, ".num_args_min(0);\n");
+      jodi is_vec(sc, sec) {
+        dhoro le: songkhya = emit(out, ".num_args_min(1);\n");
+      } nahole {
+        dhoro le: songkhya = emit(out, ".num_args_min(0);\n");
+      }
+    }
+  }
+  // Step 14: a vec positional (explicit positional/index/
+  // trailing_var_arg, or bare vec) defaults to num_args 1..
+  // like derive Vec<T> unless num_args keys say otherwise.
+  // A vec option keeps one value per occurrence (derive
+  // Vec<T> with #[arg(long)]), so no line is emitted there.
+  jodi is_vec(sc, sec) {
+    jodi sc_get_bool(sc, sec, "last") == mittha {
+      jodi is_positional_shape(sc, sec) {
+        dhoro bodlano has_na2: songkhya = 0;
+        jodi sc_has(sc, sec, "num_args") { has_na2 = 1; }
+        jodi sc_has(sc, sec, "num_args_min") { has_na2 = 1; }
+        jodi sc_has(sc, sec, "num_args_max") { has_na2 = 1; }
+        jodi has_na2 == 0 {
+          dhoro va: songkhya = emit(out, "  ");
+          dhoro vb: songkhya = emit_nij(out, var);
+          dhoro vc: songkhya = emit(out, " = ");
+          dhoro vd: songkhya = emit_nij(out, var);
+          dhoro ve: songkhya = emit(out, ".num_args_min(1);\n");
+        }
+      }
     }
   }
   dhoro z26: songkhya = emit_line_str(sc, sec, "value_delimiter:value_delimiter", var, out);
@@ -2473,6 +2557,13 @@ kaj emit_arg(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijlekha)
     nahole jodi lekha_mil(&act, "append") { dhoro e: songkhya = emit(out, ".action_append();\n"); }
     nahole jodi lekha_mil(&act, "set") { dhoro e: songkhya = emit(out, ".action_set();\n"); }
     nahole { ferot 1; }
+  } nahole jodi is_vec(sc, sec) {
+    // Step 14: vec inference emits the append action
+    dhoro a: songkhya = emit(out, "  ");
+    dhoro b: songkhya = emit_nij(out, var);
+    dhoro c: songkhya = emit(out, " = ");
+    dhoro d: songkhya = emit_nij(out, var);
+    dhoro e: songkhya = emit(out, ".action_append();\n");
   } nahole jodi lekha_mil(&t, "bool") {
     dhoro a: songkhya = emit(out, "  ");
     dhoro b: songkhya = emit_nij(out, var);
@@ -2521,6 +2612,9 @@ kaj emit_cmd_keys(sc: &Schema, sec: songkhya, var: &nijlekha, is_root: songkhya,
   dhoro z29: songkhya = emit_line_int(sc, sec, "display_order:display_order", var, out);
   dhoro z30: songkhya = emit_line_str(sc, sec, "next_help_heading:next_help_heading", var, out);
   dhoro z31: songkhya = emit_line_bool(sc, sec, "hide:hide", var, out);
+  // Step 14: external_subcommand / multicall command keys
+  dhoro z32: songkhya = emit_line_bool(sc, sec, "external_subcommand:allow_external_subcommands", var, out);
+  dhoro z33: songkhya = emit_line_bool(sc, sec, "multicall:multicall", var, out);
   // color = "auto"|"always"|"never"
   dhoro bodlano col: nijlekha = nijlekha_notun();
   dhoro cs: songkhya = nijlekha_shuru(&bodlano col);
@@ -2611,6 +2705,15 @@ kaj emit_getter_one(sc: &Schema, sec: songkhya, fname: &nijlekha, out: &bodlano 
   dhoro tr: songkhya = arg_type(sc, sec, &bodlano t);
   dhoro bodlano dflt: nijlekha = nijlekha_notun();
   dhoro ds: songkhya = nijlekha_shuru(&bodlano dflt);
+  jodi is_external_capture(sc, sec) {
+    // Step 14: raw external args live under "" in the
+    // external subcommand matches of the owning command
+    // (empty when a real subcommand or none was chosen).
+    dhoro a: songkhya = emit(out, "\nkaj ");
+    dhoro b: songkhya = emit_nij(out, fname);
+    dhoro c: songkhya = emit(out, "(m: &ArgMatches, out: &bodlano vektor<nijlekha>) -> songkhya {\n  dhoro bodlano ext_m: ArgMatches = m.subcommand_matches();\n  ferot ext_m.get_many(\"\", out);\n}\n");
+    ferot 0;
+  }
   jodi is_multi_value(sc, sec) {
     dhoro a: songkhya = emit(out, "\nkaj ");
     dhoro b: songkhya = emit_nij(out, fname);
@@ -3427,6 +3530,9 @@ kaj id_known_in_scope(sc: &Schema, scope: songkhya, target: &nijlekha, allow_gro
         }
       }
     }
+    // Step 14: the synthetic external capture is not a
+    // builder arg, so relations/groups cannot target it
+    jodi is_external_capture(sc, sec) { in_scope = 0; }
     jodi in_scope == 1 {
       dhoro bodlano id: nijlekha = nijlekha_notun();
       dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
@@ -3670,6 +3776,55 @@ kaj validate_commands(sc: &Schema) -> songkhya {
       jodi check_empty_items(sc, sec, "aliases") != 0 { ferot 1; }
       jodi check_empty_items(sc, sec, "visible_alias") != 0 { ferot 1; }
       jodi check_empty_items(sc, sec, "visible_aliases") != 0 { ferot 1; }
+      // Step 14: multicall combos upstream debug-asserts or
+      // silently overrides are schema errors naming the key
+      // and its line. A multicall command dispatches on
+      // argv[0] to a subcommand, so it takes no args of its
+      // own (measured: upstream panics "Arguments like X
+      // cannot be set on a multicall command"), needs at
+      // least one subcommand to dispatch to, and always
+      // requires that subcommand.
+      jodi sc_get_bool(sc, sec, "multicall") {
+        dhoro bodlano mkey: nijlekha = nijlekha_notun();
+        dhoro mks: songkhya = nijlekha_shuru(&bodlano mkey);
+        dhoro mkj: bul = lekha_jog(&bodlano mkey, "multicall");
+        dhoro mline: songkhya = sc_key_line(sc, sec, &mkey);
+        jodi sc_has(sc, sec, "subcommand_required") {
+          jodi sc_get_bool(sc, sec, "subcommand_required") == mittha {
+            ferot schema_error_key(mline, &mkey, "= true always requires a subcommand; subcommand_required = false contradicts it (drop one; see docs/SCHEMA.md)");
+          }
+        }
+        dhoro bodlano own_args: songkhya = 0;
+        dhoro bodlano children: songkhya = 0;
+        dhoro bodlano s2: songkhya = 1;
+        jotokkhon s2 < sc_sec_count(sc) {
+          dhoro kind2: songkhya = sc_sec_kind(sc, s2);
+          jodi kind == SEC_ROOT {
+            jodi kind2 == SEC_ARG {
+              jodi is_external_capture(sc, s2) == mittha { own_args = own_args + 1; }
+            }
+            jodi kind2 == SEC_SUB {
+              jodi sc_sec_parent(sc, s2) < 0 { children = children + 1; }
+            }
+          } nahole {
+            jodi kind2 == SEC_SUBARG {
+              jodi sc_sec_parent(sc, s2) == sec {
+                jodi is_external_capture(sc, s2) == mittha { own_args = own_args + 1; }
+              }
+            }
+            jodi kind2 == SEC_SUB {
+              jodi sc_sec_parent(sc, s2) == sec { children = children + 1; }
+            }
+          }
+          s2 = s2 + 1;
+        }
+        jodi own_args > 0 {
+          ferot schema_error_key(mline, &mkey, "= true does not combine with args on the same command (a multicall command only dispatches to subcommands; move the args into a [[subcommand]]; see docs/SCHEMA.md)");
+        }
+        jodi children == 0 {
+          ferot schema_error_key(mline, &mkey, "= true needs at least one [[subcommand]] to dispatch to (see docs/SCHEMA.md)");
+        }
+      }
     }
     sec = sec + 1;
   }
@@ -3832,6 +3987,34 @@ kaj validate_arg_combos(sc: &Schema, sec: songkhya) -> songkhya {
       jodi lekha_mil(&t, "count") { bad = 1; }
       jodi bad == 1 {
         ferot arg_error(&id, "': action = \"set\" does not combine with type bool/count (use set_true/set_false/count)");
+      }
+    }
+  }
+  // Step 14: vec = true implies action append (derive
+  // Vec<T>); explicit append is accepted, anything else --
+  // and the flag types bool/count, which take no values --
+  // is a schema error naming the vec key and its line.
+  jodi is_vec(sc, sec) {
+    dhoro bodlano vkey: nijlekha = nijlekha_notun();
+    dhoro vks: songkhya = nijlekha_shuru(&bodlano vkey);
+    dhoro vkj: bul = lekha_jog(&bodlano vkey, "vec");
+    dhoro vline: songkhya = sc_key_line(sc, sec, &vkey);
+    dhoro bodlano bad_t: songkhya = 0;
+    jodi lekha_mil(&t, "bool") { bad_t = 1; }
+    jodi lekha_mil(&t, "count") { bad_t = 1; }
+    jodi bad_t == 1 {
+      ferot schema_error_key(vline, &vkey, "= true does not combine with type bool/count (flags take no values; use type = \"bool_value\" for a Vec<bool>; see docs/SCHEMA.md)");
+    }
+    dhoro bodlano act2: nijlekha = nijlekha_notun();
+    dhoro ac2s: songkhya = nijlekha_shuru(&bodlano act2);
+    jodi sc_get(sc, sec, "action", &bodlano act2) {
+      jodi lekha_mil(&act2, "append") == mittha {
+        ferot schema_error_key(vline, &vkey, "= true implies action = \"append\"; the explicit action on this arg contradicts it (drop the action, or set it to \"append\"; see docs/SCHEMA.md)");
+      }
+    }
+    jodi sc_has(sc, sec, "num_args") {
+      jodi sc_get_int(sc, sec, "num_args", 1) == 0 {
+        ferot schema_error_key(vline, &vkey, "= true does not combine with num_args = 0 (a Vec arg takes values; see docs/SCHEMA.md)");
       }
     }
   }
@@ -4911,6 +5094,26 @@ kaj emit_fill(sc: &Schema, sec_mode: songkhya, pfx: &nijlekha, mvar: &nijlekha, 
     // _present straddling into this chunk recomputes from
     // value_source (Step 10, all types).
     ferot emit_present_assign(pfx, &sid, &id, mvar, out);
+  }
+  jodi is_external_capture(sc, sec) {
+    // Step 14: fill external_args from the "" values of the
+    // external subcommand matches (see emit_getter_one).
+    dhoro a: songkhya = emit(out, "  dhoro bodlano ext_");
+    dhoro b: songkhya = emit_nij(out, pfx);
+    dhoro c: songkhya = emit_nij(out, &sid);
+    dhoro d: songkhya = emit(out, ": ArgMatches = ");
+    dhoro e: songkhya = emit_nij(out, mvar);
+    dhoro f: songkhya = emit(out, ".subcommand_matches();\n  dhoro n_");
+    dhoro g: songkhya = emit_nij(out, pfx);
+    dhoro h: songkhya = emit_nij(out, &sid);
+    dhoro k: songkhya = emit(out, ": songkhya = ext_");
+    dhoro l: songkhya = emit_nij(out, pfx);
+    dhoro m2: songkhya = emit_nij(out, &sid);
+    dhoro n2: songkhya = emit(out, ".get_many(\"\", &bodlano out.");
+    dhoro o: songkhya = emit_nij(out, pfx);
+    dhoro p: songkhya = emit_nij(out, &sid);
+    dhoro q: songkhya = emit(out, ");\n");
+    ferot 0;
   }
   jodi is_multi_value(sc, sec) {
     // bool_value multi fields are vektor<nijlekha> of the raw
@@ -7299,13 +7502,19 @@ kaj owner_no(sc: &Schema, sec: songkhya) -> songkhya {
   dhoro bodlano s: songkhya = 1;
   jotokkhon s < sec {
     jodi sc_sec_kind(sc, s) == sc_sec_kind(sc, sec) {
-      jodi sc_sec_parent(sc, s) == sc_sec_parent(sc, sec) { n = n + 1; }
+      jodi sc_sec_parent(sc, s) == sc_sec_parent(sc, sec) {
+        // Step 14: capture args emit no builder arg, so they
+        // consume no variable number
+        jodi is_external_capture(sc, s) == mittha { n = n + 1; }
+      }
     }
     s = s + 1;
   }
   ferot n;
 }
 kaj emit_build_arg(sc: &Schema, sec: songkhya, cmdvar: &nijlekha, var: &nijlekha, out: &bodlano nijlekha) -> songkhya {
+  // Step 14: the external capture is not a builder arg
+  jodi is_external_capture(sc, sec) { ferot 0; }
   dhoro bodlano id: nijlekha = nijlekha_notun();
   dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
   jodi sc_get(sc, sec, "id", &bodlano id) == mittha {
@@ -7707,6 +7916,120 @@ kaj resolve_nested(sc: &Schema, out_sc: &bodlano Schema) -> songkhya {
   }
   ferot 0;
 }
+// ---- external subcommand capture (Step 14) ----
+// Runs after resolve_nested. A command with
+// external_subcommand = true gains a synthetic capture arg
+// (id external_args, type os_string, action append, internal
+// external_capture marker) right after the root section /
+// its [[subcommand]] section, so the generated struct field
+// is external_args / <path>_external_args beside the
+// subcommand name field. Every other section is copied in
+// order with parent pointers remapped, so a schema without
+// external_subcommand generates byte-identical output.
+kaj add_capture(out_sc: &bodlano Schema, kind: songkhya, parent: songkhya, line: songkhya) -> songkhya {
+  dhoro new_sec: songkhya = sc_add_sec(out_sc, kind, parent);
+  dhoro bodlano k: nijlekha = nijlekha_notun();
+  dhoro ks: songkhya = nijlekha_shuru(&bodlano k);
+  dhoro bodlano v: nijlekha = nijlekha_notun();
+  dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+  dhoro kj: bul = lekha_jog(&bodlano k, "id");
+  dhoro vj: bul = lekha_jog(&bodlano v, "external_args");
+  dhoro a1: songkhya = sc_add(out_sc, new_sec, &k, &v, line * 4 + VAL_STRING);
+  dhoro kz: songkhya = nijlekha_khali(&bodlano k);
+  dhoro vz: songkhya = nijlekha_khali(&bodlano v);
+  dhoro kj2: bul = lekha_jog(&bodlano k, "type");
+  dhoro vj2: bul = lekha_jog(&bodlano v, "os_string");
+  dhoro a2: songkhya = sc_add(out_sc, new_sec, &k, &v, line * 4 + VAL_STRING);
+  dhoro kz2: songkhya = nijlekha_khali(&bodlano k);
+  dhoro vz2: songkhya = nijlekha_khali(&bodlano v);
+  dhoro kj3: bul = lekha_jog(&bodlano k, "action");
+  dhoro vj3: bul = lekha_jog(&bodlano v, "append");
+  dhoro a3: songkhya = sc_add(out_sc, new_sec, &k, &v, line * 4 + VAL_STRING);
+  dhoro kz3: songkhya = nijlekha_khali(&bodlano k);
+  dhoro vz3: songkhya = nijlekha_khali(&bodlano v);
+  dhoro kj4: bul = lekha_jog(&bodlano k, "no_long");
+  dhoro vj4: bul = lekha_jog(&bodlano v, "true");
+  dhoro a4: songkhya = sc_add(out_sc, new_sec, &k, &v, line * 4 + VAL_BOOL);
+  dhoro kz4: songkhya = nijlekha_khali(&bodlano k);
+  dhoro vz4: songkhya = nijlekha_khali(&bodlano v);
+  dhoro kj5: bul = lekha_jog(&bodlano k, "external_capture");
+  dhoro vj5: bul = lekha_jog(&bodlano v, "true");
+  dhoro a5: songkhya = sc_add(out_sc, new_sec, &k, &v, line * 4 + VAL_BOOL);
+  ferot new_sec;
+}
+// owner < 0: root args; else that subcommand's args. A user
+// arg already named external_args would collide with the
+// generated capture field: error naming the
+// external_subcommand key and its line.
+kaj check_external_collision(sc: &Schema, owner: songkhya, line: songkhya) -> songkhya {
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, sec);
+    dhoro bodlano own: songkhya = 0;
+    jodi owner < 0 {
+      jodi kind == SEC_ARG { own = 1; }
+    } nahole {
+      jodi kind == SEC_SUBARG {
+        jodi sc_sec_parent(sc, sec) == owner { own = 1; }
+      }
+    }
+    jodi own == 1 {
+      dhoro bodlano id: nijlekha = nijlekha_notun();
+      dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
+      jodi sc_get(sc, sec, "id", &bodlano id) {
+        jodi lekha_mil(&id, "external_args") {
+          dhoro bodlano ekey: nijlekha = nijlekha_notun();
+          dhoro eks: songkhya = nijlekha_shuru(&bodlano ekey);
+          dhoro ekj: bul = lekha_jog(&bodlano ekey, "external_subcommand");
+          ferot schema_error_key(line, &ekey, "= true generates an external_args field, but this command already has an arg with id \"external_args\"; rename that arg (see docs/SCHEMA.md)");
+        }
+      }
+      dhoro r: songkhya = nijlekha_shuru(&bodlano id);
+    }
+    sec = sec + 1;
+  }
+  ferot 0;
+}
+kaj external_line(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano ekey: nijlekha = nijlekha_notun();
+  dhoro eks: songkhya = nijlekha_shuru(&bodlano ekey);
+  dhoro ekj: bul = lekha_jog(&bodlano ekey, "external_subcommand");
+  ferot sc_key_line(sc, sec, &ekey);
+}
+kaj inject_external(sc: &Schema, out_sc: &bodlano Schema) -> songkhya {
+  dhoro rc: songkhya = copy_keys(sc, 0, out_sc, 0, 0);
+  dhoro bodlano map_old: vektor<songkhya> = vektor_notun::<songkhya>();
+  dhoro mos: songkhya = vektor_shuru(&bodlano map_old);
+  dhoro bodlano map_new: vektor<songkhya> = vektor_notun::<songkhya>();
+  dhoro mns: songkhya = vektor_shuru(&bodlano map_new);
+  dhoro p0: songkhya = map_put(&bodlano map_old, &bodlano map_new, 0, 0);
+  jodi sc_get_bool(sc, 0, "external_subcommand") {
+    dhoro line: songkhya = external_line(sc, 0);
+    jodi check_external_collision(sc, 0 - 1, line) != 0 { ferot 1; }
+    dhoro cap: songkhya = add_capture(out_sc, SEC_ARG, 0 - 1, line);
+  }
+  dhoro bodlano sec: songkhya = 1;
+  jotokkhon sec < sc_sec_count(sc) {
+    dhoro kind: songkhya = sc_sec_kind(sc, sec);
+    dhoro old_parent: songkhya = sc_sec_parent(sc, sec);
+    dhoro bodlano new_parent: songkhya = 0 - 1;
+    jodi old_parent >= 0 {
+      new_parent = map_get(&map_old, &map_new, old_parent);
+    }
+    dhoro new_sec: songkhya = sc_add_sec(out_sc, kind, new_parent);
+    dhoro c: songkhya = copy_keys(sc, sec, out_sc, new_sec, 0);
+    dhoro p: songkhya = map_put(&bodlano map_old, &bodlano map_new, sec, new_sec);
+    jodi kind == SEC_SUB {
+      jodi sc_get_bool(sc, sec, "external_subcommand") {
+        dhoro line: songkhya = external_line(sc, sec);
+        jodi check_external_collision(sc, sec, line) != 0 { ferot 1; }
+        dhoro cap: songkhya = add_capture(out_sc, SEC_SUBARG, new_sec, line);
+      }
+    }
+    sec = sec + 1;
+  }
+  ferot 0;
+}
 kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano name: nijlekha = nijlekha_notun();
   dhoro ns: songkhya = nijlekha_shuru(&bodlano name);
@@ -7800,7 +8123,10 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano cur_sub_no: songkhya = 0 - 1;
   dhoro bodlano sec: songkhya = 1;
   jotokkhon sec < sc_sec_count(sc) {
-    dhoro kind: songkhya = sc_sec_kind(sc, sec);
+    dhoro bodlano kind: songkhya = sc_sec_kind(sc, sec);
+    // Step 14: the external capture emits no builder arg and
+    // consumes no variable number
+    jodi is_external_capture(sc, sec) { kind = 0 - 1; }
     jodi kind == SEC_ARG {
       dhoro bodlano id: nijlekha = nijlekha_notun();
       dhoro is0: songkhya = nijlekha_shuru(&bodlano id);
@@ -7906,7 +8232,7 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
 
 kaj mul() -> songkhya {
   dhoro bodlano cmd: Command = Command::notun("pirbaba-clap-derive");
-  cmd = cmd.version("0.15.0");
+  cmd = cmd.version("0.16.0");
   cmd = cmd.about("Generate Pirbaba builder code + typed struct from a schema");
   dhoro bodlano schema_arg: Arg = cmd.arg_new("schema");
   schema_arg = schema_arg.help("Schema file (TOML subset)").required(sotto);
@@ -7929,9 +8255,13 @@ kaj mul() -> songkhya {
   jodi expand_shared(&sc, &bodlano expanded) != 0 { ferot 1; }
   dhoro bodlano resolved: Schema = sc_new();
   jodi resolve_nested(&expanded, &bodlano resolved) != 0 { ferot 1; }
+  // Step 14: external capture fields (verbatim copy when no
+  // command sets external_subcommand = true)
+  dhoro bodlano injected: Schema = sc_new();
+  jodi inject_external(&resolved, &bodlano injected) != 0 { ferot 1; }
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro os: songkhya = nijlekha_shuru(&bodlano out);
-  jodi generate(&resolved, &bodlano out) != 0 {
+  jodi generate(&injected, &bodlano out) != 0 {
     dhoro e: songkhya = bhul_chhapao_line("error: schema generation failed (see above)");
     ferot 1;
   }

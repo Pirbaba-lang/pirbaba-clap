@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.16.0 — Step 14 remainder (2026-12-22)
+
+User go-ahead in plain words for the three
+flag-blocked Step 14 slices (builder / fish / schema
+scratch clones, build/test/bench/git-diff).
+**0.16.0 is the clap package version; the Pirbaba
+compiler is still 0.12.0** (compiler 0.13 checked at
+start and before push — unreleased; nothing built on
+unreleased main). Requires Pirbaba >= 0.12. Signed in
+the hosted registry with the project Ed25519 key.
+1.0 verdict still NOT_READY
+(docs/RELEASE_1_0_GATES.md). No new compiler/std
+problems (CL49+ none).
+
+- **Builder-cost perf**: fresh-page faults from the
+  leak bump allocator were dominant. MADV_POPULATE_WRITE
+  pre-faulting on fresh bump/arena chunks (best-effort,
+  failure ignored), conditional debug-assert scratch,
+  short byte tables only when byte-range shorts exist,
+  index-from-assert transform without re-hashing,
+  bump chunk growth 64→256 KiB ceiling. Bench
+  (rebuild-per-iteration, CPU best-of-5, medium =
+  60 opts + 10 subs, large = 1000 opts + 300 subs):
+  medium build 3.39x→1.92x, parse 5.50x→2.78x,
+  error 3.09x→1.82x, help 2.30x→2.07x vs real clap;
+  large build 4.00x→2.25x, parse 4.60x→2.53x,
+  error 3.35x→2.15x, help 1.87x→1.63x. Output
+  byte-identical; debug asserts still fire. Memory:
+  pre-faulted chunk tail resident (≤256 KiB).
+  Arg/Command buffer shrink measured as the next
+  bound, not done (own slice).
+- **Fish completion perf**: per-node prefix cache
+  (was recomputed per line), zsh path raw-buffer join,
+  dead canon collect dropped for fish, per-node
+  positional scan hoisted, escape plain-run memcpy.
+  Generation-only bench (medium 50 opts/30 subs,
+  large 200 opts/300 subs): fish large
+  11.86→2.56 ms/it (7.30x→1.58x real clap), fish
+  medium 4.05x→1.16x; every shell faster both trees
+  (large bash 0.74x→0.51x, zsh 1.00x→0.59x,
+  elvish 2.70x→1.85x, powershell 2.21x→1.57x).
+  All-shell output byte-identical before/after.
+  Fish is no longer the worst shell.
+- **Schema completeness**: `external_subcommand`
+  and `multicall` keys (root + subcommand, validation
+  errors line+key, no output on bad schema;
+  external capture via synthetic `external_args`
+  field), `vec = true` implies append (bare vec is
+  positional, `num_args_min(1)`; explicit
+  `action = "append"` still accepted). Old schemas
+  generate byte-identical output (verified, example
+  drift green). Derive fuzz: regression 800/800,
+  new shapes 2113/2400 — all 287 non-exact traced
+  to three pre-existing library divergences
+  (implicit-group per-value vs per-occurrence
+  recording, required-vec `<REQ>` vs `<REQ>...`,
+  help-usage omits required positional), reproduced
+  with old explicit schemas, not schema-introduced.
+- Derive tool version tracks the package (0.16.0).
+
+Breaking: none for existing schemas or builder API
+(byte-identical output proven on bench/example
+trees). New-key-only: `external_args` is a reserved
+id inside external commands; multicall combination
+validation errors.
+
 ## 0.15.0 — Step 14 (2026-12-22)
 
 User ordered "Step 14 sob chalao" (all directions).

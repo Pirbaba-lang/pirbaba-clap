@@ -266,3 +266,50 @@ instead of surfacing as a generated-field collision, and
 `[[subcommand.subcommand]]` now points at `parent = "..."`.
 Generated code remains free functions/accessors only; no
 method-cap headroom is consumed.
+
+## Step 14 remainder: external / multicall / Vec schema keys
+
+The Step 13 residue — no `external_subcommand`/`multicall`
+schema keys, Vec positional needing explicit
+`action = "append"` — is closed. Full reference: the Vec
+args, External subcommands and Multicall sections of
+[SCHEMA.md](SCHEMA.md).
+
+- `vec = true` is the derive `Vec<T>` field: it implies
+  the append action (explicit `action = "append"` still
+  accepted, any other action an error naming the `vec`
+  key/line), a bare vec arg with no long/short is a
+  positional (the auto-long does not claim it), a vec
+  positional defaults to `num_args` 1.. (measured against
+  clap derive, including `last = true`), and a vec option
+  takes one value per occurrence. `type = "bool"`/`count`
+  and `num_args = 0` are errors.
+- `external_subcommand = true` (root or subcommand) emits
+  `allow_external_subcommands(true)` and injects a
+  synthetic capture arg after shared expansion and nested
+  resolution: `external_args` / `<path>_external_args`
+  (`vektor<nijlekha>`, raw args after the external name;
+  the name is the `subcommand` / `<path>_subcommand`
+  field, so together they are derive's
+  `External(Vec<OsString>)`). The capture reuses the
+  ordinary multi-value field/accessor/twin/chunk machinery
+  but emits no builder arg, joins no implicit group, and
+  cannot be a relation/group target; its getter/fill read
+  the `""` values from the external subcommand matches.
+  A user arg already named `external_args` in that command
+  is an error naming the `external_subcommand` key/line.
+- `multicall = true` (root or subcommand) emits
+  `multicall(true)`; the applet name lands in the
+  `subcommand` field as usual. Args on the multicall
+  command itself (upstream debug-asserts), no subcommand
+  to dispatch to, and `subcommand_required = false` are
+  schema errors naming the `multicall` key/line.
+  Multicall + external combines (unknown applet name is
+  captured externally), as upstream.
+
+Compatibility: schemas without the new keys generate
+byte-identical output to before (the injection pass copies
+verbatim, the example drift check is unchanged), and no
+existing key changed meaning. Generated code remains free
+functions/accessors only; no method-cap headroom is
+consumed.

@@ -95,6 +95,8 @@ nothing there (it hides a subcommand from help).
 | `display_order` | int | help ordering (not negative) |
 | `next_help_heading` | string | heading for following args |
 | `hide` | bool | hide subcommand from help |
+| `external_subcommand` | bool | unknown subcommand names capture raw args (External subcommands below) |
+| `multicall` | bool | dispatch on argv[0] basename to a subcommand (Multicall below) |
 | `use_shared` | string-or-list | shared groups to expand here |
 | `parent` | string | subcommand only: name of the enclosing `[[subcommand]]` (nested subcommands below); rejected at the root |
 
@@ -112,6 +114,7 @@ id in the same command.
 | `id` | string | arg id / struct field base (required) |
 | `type` | string | `string` (default), `i64`, `u64`, `f64`, `bool`, `bool_value`, `count`, `os_string`, `path_buf`, `value_enum` |
 | `action` | string | `set`, `append`, `count`, `set_true`, `set_false`; must agree with `type` (`set_true`/`set_false` need `bool`, `count` needs `count`, `append`/`set` reject `bool`/`count`) |
+| `vec` | bool | derive `Vec<T>` field: implies `action = "append"` (Vec args below) |
 | `short` | string | exactly one character |
 | `long` | string | long name without `--`; non-empty, no leading `-`, `=` or spaces |
 | `no_long` | bool | suppress the auto-long (short-only arg) |
@@ -217,7 +220,7 @@ args. Self-references are errors.
 `num_args` must not combine with `num_args_min`/`num_args_max`.
 Positive counts and `value_delimiter` reject `bool`/`count`
 flags. An arg is **multi-value** when any of these hold:
-`action = "append"`, `trailing_var_arg = true`,
+`vec = true`, `action = "append"`, `trailing_var_arg = true`,
 `value_delimiter` is set, `num_args > 1`, `num_args_max > 1`,
 or `num_args_min` is set without `num_args_max`/`num_args`
 (unbounded). Multi-value args get a `vektor<...>` field and a
@@ -367,6 +370,147 @@ required = true
   followed by its children. Schemas without `parent` generate
   byte-identical output to before Step 11.
 
+## Vec args
+
+`vec = true` on an arg is the derive `Vec<T>` field shape;
+no explicit `action = "append"` is needed (explicit
+`action = "append"` is still accepted and generates the
+same code; any other action is an error naming the `vec`
+key and its line):
+
+```toml
+name = "tool"
+
+[[arg]]
+id = "files"
+vec = true
+
+[[arg]]
+id = "tag"
+long = "tag"
+vec = true
+```
+
+- A **bare** vec arg (no `long`, no `short`) is a
+  positional, like a derive `Vec<T>` field with no
+  `#[arg(long/short)]`: the auto-long does not claim it.
+  `positional = true`, `index`, `last = true` and
+  `trailing_var_arg = true` say the same explicitly.
+- A vec **positional** defaults to `num_args` 1.. (derive
+  measured), unless `num_args` / `num_args_min` /
+  `num_args_max` say otherwise. It is not required unless
+  `required = true`, so zero values parse to an empty
+  vector. With `last = true` the default is also 1..
+  (a plain `last = true` without `vec` keeps its 0..
+  default).
+- A vec **option** (`long` and/or `short`) takes one value
+  per occurrence, repeated: `--tag a --tag b`. A short-only
+  vec arg still gains the schema auto-long, like any
+  short-only arg; add `long` or `no_long = true` to shape
+  it. `no_long = true` with no short is positional.
+- The field is `vektor<...>` with the usual `get_many`
+  accessor, exactly like `action = "append"`.
+- Errors, each naming the `vec` key and its line:
+  `vec = true` with `type = "bool"` / `type = "count"`
+  (flags take no values; use `type = "bool_value"` for a
+  `Vec<bool>`), with an action other than `"append"`, or
+  with `num_args = 0`. `vec = false` is accepted and
+  changes nothing.
+
+## External subcommands
+
+`external_subcommand = true` on the root or a
+`[[subcommand]]` emits `allow_external_subcommands(true)`:
+an unknown subcommand name is captured with its raw
+arguments instead of erroring, like derive's
+`#[command(external_subcommand)] External(Vec<OsString>)`
+variant. `external_subcommand = false` emits the explicit
+false and generates no capture field.
+
+```toml
+name = "git"
+external_subcommand = true
+
+[[subcommand]]
+name = "add"
+
+[[subcommand.arg]]
+id = "file"
+positional = true
+required = true
+```
+
+- The generated struct gains an `external_args:
+  vektor<nijlekha>` field (on a subcommand,
+  `<path>_external_args`, right after its
+  `<path>_present` / `<path>_subcommand` fields; at the
+  root it is the first field), with the usual accessors
+  (`<prefix>_args_external_args` /
+  `<prefix>_args_set_external_args`, twin included) and an
+  ArgMatches getter `<prefix>_external_args(m, &mut out)`
+  taking the owning command's matches. It holds the raw
+  arguments **after** the external name; the name itself
+  is the trailing `subcommand` field (or
+  `<path>_subcommand`), so name + `external_args` together
+  are derive's `External(Vec<OsString>)`. When a real
+  subcommand or none is chosen, `external_args` is empty.
+- The capture is not a builder arg: it appears in no help,
+  usage, implicit group or completion, and relation/group
+  keys cannot target `external_args` (unknown-id error).
+  A command with `external_subcommand = true` may not also
+  define its own arg with `id = "external_args"`; that is
+  an error naming the `external_subcommand` key and its
+  line. Rename the arg.
+- External capture combines with real subcommands, nested
+  subcommands, shared args and `multicall = true` (the
+  applet name is then the external name). A command with
+  no `[[subcommand]]` at all may still be external (every
+  name is captured).
+
+## Multicall
+
+`multicall = true` on the root or a `[[subcommand]]`
+emits `multicall(true)`: dispatch is on the argv[0]
+basename (busybox-style applets), like derive's
+`#[command(multicall = true)]`. `multicall = false` emits
+the explicit false.
+
+```toml
+name = "busybox"
+multicall = true
+
+[[subcommand]]
+name = "ls"
+
+[[subcommand.arg]]
+id = "path"
+positional = true
+
+[[subcommand]]
+name = "echo"
+
+[[subcommand.arg]]
+id = "args"
+vec = true
+```
+
+- The chosen applet name lands in the trailing
+  `subcommand` field (or `<path>_subcommand` for a
+  multicall subcommand); applet args flatten as usual.
+  A multicall command always requires a subcommand
+  (upstream behaviour), so `subcommand_required = false`
+  beside `multicall = true` is an error.
+- Errors, each naming the `multicall` key and its line:
+  args on the multicall command itself (root `[[arg]]`s,
+  shared args expanded into it, or a multicall
+  subcommand's own `[[subcommand.arg]]`s — upstream
+  debug-asserts this; move the args into a subcommand),
+  and `multicall = true` with no subcommand to dispatch
+  to.
+- `multicall = true` combines with
+  `external_subcommand = true`: an argv[0] basename that
+  names no applet is captured as the external subcommand.
+
 ## Generated surface
 
 For root `name = "greet"` (prefix `greet`, struct
@@ -378,7 +522,9 @@ For root `name = "greet"` (prefix `greet`, struct
 - Struct `GreetArgs` with one field per arg; subcommand args
   flatten as `<sub>_<field>` plus `<sub>_present` (nested:
   `<sub>_<subsub>_<field>`, plus a `<path>_subcommand` chosen-
-  child name field per parent subcommand), and a trailing
+  child name field per parent subcommand), an
+  `external_args` / `<path>_external_args` capture field
+  per `external_subcommand = true` command, and a trailing
   `subcommand` name field. Structs chunk at 8
   fields (max 56 flattened fields + `subcommand`).
 - Free-function accessors `greet_args_<field>(&args, ...)`
@@ -412,7 +558,12 @@ layout and chunking versus Step 9.
   path form (`parent = "add/remote"` is an error); rename a
   duplicated subcommand to nest under it.
 - Max 56 flattened struct fields (7 chunks of 8) plus the
-  trailing `subcommand` field.
+  trailing `subcommand` field. Each
+  `external_subcommand = true` command spends one of those
+  fields on its `external_args` capture.
+- `external_args` is a reserved arg id in a command with
+  `external_subcommand = true` (see External subcommands);
+  in other commands it is an ordinary id.
 - Multi-value/append `value_enum` fields hold the raw stored
   values, not canonicalised per item (single-value fields
   canonicalise). Multi-value `bool_value` fields are
