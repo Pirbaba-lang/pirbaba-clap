@@ -24,7 +24,7 @@ run() {
   esac
 }
 D=examples/demo/demo; S=examples/subcommand/subcommand-demo
-G=examples/generate/generate-demo
+G=examples/generate/generate-demo; O=examples/os_env/os-env-demo
 run invalid-utf8-val $D -n "$(printf '\377\376abc')"
 run invalid-utf8-flag $D "$(printf -- '--\377')"
 run invalid-utf8-pos $S add "$(printf '\377')"
@@ -131,6 +131,71 @@ flag_flood=""; i=1; while [ $i -le 100 ]; do flag_flood="$flag_flood -d"; i=$((i
 # shellcheck disable=SC2086 # deliberate word splitting
 run missing-val-after-flood $D $flag_flood --name
 run unicode-flood $D -n "$(head -c 30000 /dev/zero | tr '\0' 'a' | sed 's/a/é/g')"
+# Step 18 robustness widening (oracle-compared where feasible;
+# all timeout-guarded, exit 0/2): invalid UTF-8 variants and
+# lossy echoes, control/ANSI echoes, huge tokens, deep argv
+# chains, COLUMNS extremes, COMPLETE protocol garbage, env
+# extremes.
+run invalid-utf8-overlong $D -n "$(printf '\300\257')"
+run invalid-utf8-surrogate $D -n "$(printf '\355\240\200')"
+run invalid-utf8-truncated $D -n "$(printf '\342\202')"
+run invalid-utf8-embedded $D -n "$(printf 'a\377b')"
+run invalid-utf8-eq $D "--name=$(printf '\377')"
+run invalid-utf8-short-attached $D "-n$(printf '\377')"
+run invalid-utf8-count $D --count "$(printf '\377')" -n World
+run invalid-utf8-unknown-long $D "--$(printf '\377')"
+run invalid-utf8-unknown-short $D "-$(printf '\377')"
+run invalid-utf8-unknown-sub $S "$(printf '\377')"
+run invalid-utf8-help-sub $S help "$(printf '\377')"
+run invalid-utf8-possible $G --color "$(printf '\377')"
+run bom-val $D -n "$(printf '\357\273\277World')"
+run ansi-unknown $D "$(printf -- '--a\033[31mb')"
+run ansi-unknown-sub $S "$(printf 'add\033[31m')"
+run ansi-possible $G --color "$(printf 'r\033[31med')"
+run control-unknown-pos $D -n World "$(printf 'x\007y')"
+run osc-val $D -n "$(printf '\033]8;;http://x\007link\033]8;;\007')"
+run cr-val $D -n "$(printf 'a\rb')"
+run huge-count-digits $D --count "$(head -c 100000 /dev/zero | tr '\0' '9')" -n World
+run huge-unknown-sub $S "$(head -c 100000 /dev/zero | tr '\0' 'a')"
+run huge-help-sub $S help "$(head -c 100000 /dev/zero | tr '\0' 'a')"
+run delim-storm-50k $D --name "$(head -c 50000 /dev/zero | tr '\0' ',')"
+run equals-storm-50k $D --name="$(head -c 50000 /dev/zero | tr '\0' '=')"
+deep_argv=""; i=1; while [ $i -le 1000 ]; do deep_argv="$deep_argv add"; i=$((i+1)); done
+# shellcheck disable=SC2086 # deliberate word splitting
+run deep-argv-1000 $S $deep_argv
+# shellcheck disable=SC2086 # deliberate word splitting
+run deep-help-argv-1000 $S help $deep_argv
+for cols in 0 1 2 3 5 10 40 -1 +40 abc 1000000 99999999999999999999; do
+  run "columns-$cols" env COLUMNS="$cols" NO_COLOR=1 $D --help
+done
+run columns-0-error env COLUMNS=0 NO_COLOR=1 $D --bogus
+run columns-1-error env COLUMNS=1 NO_COLOR=1 $D --bogus
+run complete-empty env COMPLETE= $G --name World
+run complete-zero env COMPLETE=0 $G --name World
+run complete-one env COMPLETE=1 $G
+run complete-upper env COMPLETE=BASH $G
+run complete-tcsh env COMPLETE=tcsh $G
+run complete-bash-register env COMPLETE=bash $G
+run complete-bash-space env "COMPLETE=bash " $G
+run complete-invalid-utf8 env "COMPLETE=$(printf '\377')" $G
+run complete-huge-shell env "COMPLETE=$(head -c 10000 /dev/zero | tr '\0' 'a')" $G
+run complete-bash-index env COMPLETE=bash _CLAP_COMPLETE_INDEX=1 $G -- demo ""
+run complete-bash-index-neg env COMPLETE=bash _CLAP_COMPLETE_INDEX=-1 $G -- demo ""
+run complete-bash-index-abc env COMPLETE=bash _CLAP_COMPLETE_INDEX=abc $G -- demo ""
+run complete-bash-index-huge env COMPLETE=bash _CLAP_COMPLETE_INDEX=99999999999999999999 $G -- demo ""
+run complete-fish env COMPLETE=fish $G -- demo ""
+run complete-zsh env COMPLETE=zsh _CLAP_COMPLETE_INDEX=1 $G -- demo ""
+run complete-elvish env COMPLETE=elvish _CLAP_COMPLETE_INDEX=1 $G -- demo ""
+run complete-powershell env COMPLETE=powershell $G -- demo ""
+run env-name-invalid-utf8 env "OS_NAME=$(printf '\377')" $O
+run env-path-invalid-utf8 env "OS_PATH=$(printf '\200\277')" $O
+run env-name-empty env OS_NAME= $O
+run env-path-empty env OS_PATH= $O
+run env-name-huge env "OS_NAME=$(head -c 100000 /dev/zero | tr '\0' 'a')" $O
+run env-name-control env "OS_NAME=$(printf '\033[31mred\007')" $O
+run env-no-color-invalid env "NO_COLOR=$(printf '\377')" $D --help
+run env-clicolor-force-garbage env CLICOLOR_FORCE=xyz $D --help
+run env-term-ansi env "TERM=$(printf '\033[31mx')" $D --help
 i=1; while [ $i -le 300 ]; do
   run "rand$i" $D --name "v$i" --count $((i % 7)) -d
   i=$((i+1))

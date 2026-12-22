@@ -201,9 +201,40 @@ kaj sc_sec_parent(sc: &Schema, sec: songkhya) -> songkhya {
   jodi clap_vec_word_copy(&sc.sec_parent, sec, &bodlano v) { ferot v; }
   ferot 0 - 1;
 }
+// Step 18 robustness: entries are appended section by
+// section (parser and every expansion create sections in
+// order and fill each before the next), so secs is
+// nondecreasing and one section's entries are contiguous.
+// Binary-search the range instead of scanning every entry
+// per lookup: a 2000-arg schema's field-capacity rejection
+// took >5s of quadratic rescans, a 500-deep parent chain
+// likewise.
+kaj sc_sec_first(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano lo: songkhya = 0;
+  dhoro bodlano hi: songkhya = vektor_doirgho(&sc.keys);
+  jotokkhon lo < hi {
+    dhoro mid: songkhya = (lo + hi) / 2;
+    dhoro bodlano s: songkhya = 0;
+    dhoro got: bul = clap_vec_word_copy(&sc.secs, mid, &bodlano s);
+    jodi s < sec { lo = mid + 1; } nahole { hi = mid; }
+  }
+  ferot lo;
+}
+kaj sc_sec_end(sc: &Schema, sec: songkhya) -> songkhya {
+  dhoro bodlano lo: songkhya = 0;
+  dhoro bodlano hi: songkhya = vektor_doirgho(&sc.keys);
+  jotokkhon lo < hi {
+    dhoro mid: songkhya = (lo + hi) / 2;
+    dhoro bodlano s: songkhya = 0;
+    dhoro got: bul = clap_vec_word_copy(&sc.secs, mid, &bodlano s);
+    jodi s <= sec { lo = mid + 1; } nahole { hi = mid; }
+  }
+  ferot lo;
+}
 kaj sc_get(sc: &Schema, sec: songkhya, key: &lekha, out: &bodlano nijlekha) -> bul {
-  dhoro bodlano i: songkhya = 0;
-  jotokkhon i < vektor_doirgho(&sc.keys) {
+  dhoro bodlano i: songkhya = sc_sec_first(sc, sec);
+  dhoro end: songkhya = sc_sec_end(sc, sec);
+  jotokkhon i < end {
     dhoro bodlano s: songkhya = 0;
     jodi clap_vec_word_copy(&sc.secs, i, &bodlano s) {
       jodi s == sec {
@@ -246,8 +277,9 @@ kaj sc_get_bool(sc: &Schema, sec: songkhya, key: &lekha) -> bul {
 }
 
 kaj sc_get_nij(sc: &Schema, sec: songkhya, key: &nijlekha, out: &bodlano nijlekha) -> bul {
-  dhoro bodlano i: songkhya = 0;
-  jotokkhon i < vektor_doirgho(&sc.keys) {
+  dhoro bodlano i: songkhya = sc_sec_first(sc, sec);
+  dhoro end: songkhya = sc_sec_end(sc, sec);
+  jotokkhon i < end {
     dhoro bodlano s: songkhya = 0;
     jodi clap_vec_word_copy(&sc.secs, i, &bodlano s) {
       jodi s == sec {
@@ -313,8 +345,9 @@ kaj sc_add(sc: &bodlano Schema, sec: songkhya, key: &nijlekha, val: &nijlekha, m
 }
 // Line a key was defined on in sec, 0 - 1 when absent.
 kaj sc_key_line(sc: &Schema, sec: songkhya, key: &nijlekha) -> songkhya {
-  dhoro bodlano i: songkhya = 0;
-  jotokkhon i < vektor_doirgho(&sc.keys) {
+  dhoro bodlano i: songkhya = sc_sec_first(sc, sec);
+  dhoro end: songkhya = sc_sec_end(sc, sec);
+  jotokkhon i < end {
     dhoro bodlano s: songkhya = 0;
     jodi clap_vec_word_copy(&sc.secs, i, &bodlano s) {
       jodi s == sec {
@@ -7122,8 +7155,9 @@ kaj emit_struct(sc: &Schema, prefix: &nijlekha, pascal_name: &nijlekha, out: &bo
 // sees the same shapes as a hand-written schema. A shared
 // definition nobody uses is an error (typo guard).
 kaj copy_keys(sc: &Schema, from_sec: songkhya, out_sc: &bodlano Schema, to_sec: songkhya, skip_use_shared: songkhya) -> songkhya {
-  dhoro bodlano i: songkhya = 0;
-  jotokkhon i < vektor_doirgho(&sc.keys) {
+  dhoro bodlano i: songkhya = sc_sec_first(sc, from_sec);
+  dhoro end: songkhya = sc_sec_end(sc, from_sec);
+  jotokkhon i < end {
     dhoro bodlano s: songkhya = 0;
     jodi clap_vec_word_copy(&sc.secs, i, &bodlano s) {
       jodi s == from_sec {

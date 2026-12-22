@@ -522,3 +522,14 @@ Compiler gates remaining: CL50 (f64 vec), CL51/CL40
 CL38/CL47 partial. User gates unchanged (scope fork +
 ruling, seed backup, PC hosted-fetch, real-machine
 verdict). Verdict unchanged NOT_READY.
+
+Step 18 evidence (2026-12-22, package 0.22.0, Pirbaba
+0.13.1): perf large build 0.92x / medium build 2.88x
+real clap, fuzz r7 4200/4200 both seeds + dynamic
+3500/3500, robustness 435/435, in-binary 687/687.
+Deviation closure flag-blocked (go-ahead owed).
+Compiler gates remaining: CL50 (f64 vec), CL51/CL40
+(prebuilt), CL20/CL28/CL35/CL5/CL10 design gates,
+CL38/CL47 partial. User gates unchanged (scope fork +
+ruling, seed backup, PC hosted-fetch, real-machine
+verdict). Verdict unchanged NOT_READY.

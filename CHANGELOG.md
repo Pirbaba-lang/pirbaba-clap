@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.22.0 — Step 18 (2026-12-22)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor). Signed
+source-only in the hosted registry; prebuilt still
+blocked (CL51). Deviation-closure slice flag-blocked,
+no diff. 1.0 verdict unchanged NOT_READY.
+
+- **Perf** (Step 18 bench shape, vs real clap): mmap
+  bump/arena chunks (no boraddo zeroing), hash
+  finalizer, entries-sized presence table, finish
+  phase gates, inlined ext fast path, id/long dup
+  sharing. Medium build 4.84x -> 2.88x, parse 5.53x ->
+  2.46x, error 2.91x -> 1.79x, help 0.88x -> 0.63x;
+  large build 1.67x -> 0.92x, parse 3.52x -> 1.46x,
+  error 2.45x -> 1.38x, help 0.81x -> 0.61x.
+  Byte-identical dumps.
+- **Fuzz round 7** (`tools/fuzz-r7`): 4200/4200 exact
+  both seeds, dynamic 3500/3500, locale 300/300;
+  round 6 4186/4200 unchanged. Fixes: reservation
+  peek `--` with negative positionals, dynamic
+  attached-value collecting, known digit shorts,
+  overrides before defaults.
+- **Robustness widened** 369 -> 435 cases, oracle
+  51/51 byte-exact: deep-subcommand exponential
+  global propagation fixed (depth 10000 completes),
+  group-requires cycles, group self-conflict, builder
+  assert widening, template empty/unterminated,
+  lossy UTF-8 echo, ANSI/control stripping, empty
+  possible-value display, derive schema lookup
+  quadratic fixed. Named exactness breaks: empty
+  arg id now parses (upstream), empty/unterminated
+  help template renders `"\n"`, control chars stripped
+  from rendered text when colour off.
+- In-binary 687/687 (649 kept + 15 fuzz + 23
+  robustness), run_tests pass=186, api-docs 508/0,
+  zero Python. No new compiler problem (CL52+: none).
+
 ## 0.21.0 — Step 17 (2026-12-22)
 
 **Named break: requires Pirbaba >= 0.13.1.** 0.20.0 is

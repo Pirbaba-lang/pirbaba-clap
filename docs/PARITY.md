@@ -1209,3 +1209,133 @@ CL verify: CL49/CL30/CL44/CL45/CL48 fixed, CL32 still
 broken (CL50), CL38/CL47 partial, CL40 partial (CL51
 prebuilt asm limit), design gates CL20/CL28/CL35/CL5/
 CL10 unchanged. 1.0 NOT_READY.
+
+## Step 18 worker D movement (2026-12-22, unreleased)
+
+Robustness widening on Pirbaba 0.13.1 against real clap
+4.6.10 oracle. Fixes: deep subcommand global propagation
+was exponential (2^depth pair merges; depth 26 took
+seconds, 100 never finished) — now one bottom-up + one
+top-down adjacent-pair pass, depth 100/500/2000 parse +
+help measured, depth 10000 parse + help complete (bash
+generation at that depth is output-size-bound upstream
+too); group requires a group (cyclic g1->g2->g1 now
+MissingRequiredArgument with `<--b>` smart usage, and
+many args requiring one missing group no longer overflow
+the missing-group buffer); group conflicting with itself
+reports the member as used multiple times; builder
+asserts (FORMAT/exit 101) for arg/subcommand alias
+collisions incl. auto --help/--version/help-subcommand,
+long starting with '-', inverted num_args range, and
+explicit positional index beyond the positional count,
+while an empty argument id now parses like upstream;
+empty/unterminated help templates render as just "\n"
+and trailing template spaces/tabs are trimmed; invalid
+UTF-8 in echoed user tokens is lossy (U+FFFD, Rust
+from_utf8_lossy maximal-subpart semantics) and, with
+colour off, ANSI/control bytes are stripped from
+help/error/version/usage and man text fields (man
+name/version/author keep raw bytes, oracle-measured;
+leading-quote roff escape no longer double-escaped);
+empty possible values display as `""` in help/error/man
+lists. Derive schema lookups binary-search the section
+entry range: 2000-arg field-capacity rejection
+>5s -> ~0.3s, 500-deep parent rejection >5s -> ~1.2s.
+Verification: in-binary 672/672 (649 kept + 23 new),
+robustness 435/435 (369 kept + 66 new), shell oracle
+comparisons 51/51 byte-exact (invalid UTF-8 variants,
+ANSI/control echoes, COLUMNS 0/1/huge/invalid, COMPLETE
+garbage + callback index garbage, env invalid UTF-8).
+Divergences itemised: requires-cycle smart-usage order
+(`--b --a` here, `--a --b` upstream; simple requires
+matches); empty long treated as positional here vs
+set-but-empty upstream; long containing `=`/space help
+length differs by 2; multi-char short/delimiter take
+first byte (upstream types are one char); index(0)
+indistinguishable from auto in this storage; huge
+num_args expands the invocation linearly like upstream
+(resource-bound, not capped); derive still generates
+alias-collision schemas (generated code now asserts at
+runtime like upstream panic) and rejects unicode short.
+No new Pirbaba compiler problem (CL52+: none). 1.0
+verdict unchanged NOT_READY.
+
+## Step 18 worker B movement (2026-12-22, unreleased)
+
+Builder/parse/error perf on 0.13.1. Bench shape (new,
+documented in scratch bench tooling; no prior shape was
+persisted in repo): root `tool` 1.0 "Bench tool", opts
+`opt{i}` long=value_name VALUE help "an option", bare subs
+`sub{j}`; rebuild-per-iteration, CPU (user+sys) best-of-5,
+interleaved vs real clap 4.6.10 same shape, names
+precomputed both sides. Medium 60 opts+10 subs x4000,
+large 1000+300 x400. Machine load varied between the
+before and after runs, so ratios vs the interleaved Rust
+oracle are the comparable figure.
+
+Profile ranking (callgrind Ir + ablation): (1) boraddo
+chunk refill zeroing the whole 256 KiB block in user space
+(~17% of medium build Ir) on top of MADV_POPULATE_WRITE
+and cl_buf_notun defensive zeroing; (2) djb low-bit hash
+clustering for suffix-numbered keys (opt0..opt999 insert
+probes 20072, max 252, in the assert/index tables);
+(3) presence table sized by tree (2048x10 words zeroed
+per large parse for a handful of present ids) plus
+cl_finish/cl_check_multiple per-arg presence hash lookups
+for args that cannot apply; (4) cl_fld/cl_fldset call per
+ext-field access; (5) duplicate id/long string dups.
+
+Fixes (src/lib.prr only, no API/semantic change):
+anonymous-mmap chunk backing (kernel-zero, never freed,
+same lifetime as leaked boraddo chunks; arena epochs keep
+defensive zeroing, bump mode skips it as offsets are
+handed out once from kernel-zero pages); hash finalizer
+mix (probes 20072 -> 1540, max 11; table layout internal
+only); presence table sized by present entries
+(cl_pres_add grows/rehashes when many defaults land --
+amortised O(n), bounded extra copies vs ~160 KiB zeroing
+saved per large parse); cl_finish phase/user-values/
+requires gates and cl_check_multiple presence pre-scan
+(pure queries skipped, declaration-order reporting
+unchanged); inlined ext fast path in cl_aw/cl_cw/setters;
+Arg.long shares the id dup when long == id (read-only
+fields, neither freed individually).
+
+Before -> after (pir ms/it, ratio vs real clap):
+medium build 0.0895 4.84x -> 0.0498 2.88x; parse 0.1480
+5.53x -> 0.0690 2.46x; error 0.1192 2.91x -> 0.0757
+1.79x; help 0.1373 0.88x -> 0.0988 0.63x. Large build
+1.2525 1.67x -> 0.7175 0.92x; parse 2.6400 3.52x ->
+1.1025 1.46x; error 2.6000 2.45x -> 1.4925 1.38x; help
+2.6250 0.81x -> 1.8400 0.61x. A second after run measured
+medium build 2.30x / parse 3.23x / error 2.10x (load
+variance; large ratios stable within 0.1x).
+
+Verification: dump byte-identical vs real clap medium+
+large x build/parse/error/help (8/8 cmp), in-binary
+649/649 (debug-assert cases included, still fire),
+run_tests pass=186 fail=0, robustness 369/369, api-docs
+names=508 missing=0, zero Python. No new Pirbaba
+compiler problem (CL52+: none). Memory: chunk tail
+retention unchanged (<=256 KiB); mmap chunks are not
+returned to the OS, exactly as the leaked boraddo chunks
+were not; presence table now entries-sized. 1.0 verdict
+unchanged NOT_READY.
+
+## Step 18 movement (2026-12-22, package 0.22.0)
+
+Worker A deviation closure BLOCKED by execution-risk
+flag at scratch clone, no diff: allow_negative
+propagation once-per-arg, assert wording suffix, and
+visible subcommand aliases / long_about fallback
+remain documented deviations; exact go-ahead returned
+to the user. Worker B perf, C fuzz round 7
+(4200/4200 both seeds, dynamic 3500/3500), D
+robustness widen (435/435) integrated as above.
+Merged verification on Pirbaba 0.13.1: in-binary
+687/687 (649 kept + 15 + 23, 0 changed), run_tests
+pass=186 fail=0, robustness 435/435, api-docs
+names=508 missing=0, zero Python. CL50/CL51 status
+unchanged (0.13.1 still latest at final check;
+prebuilt source-only). No new compiler problem
+(CL52+: none). 1.0 verdict unchanged NOT_READY.
