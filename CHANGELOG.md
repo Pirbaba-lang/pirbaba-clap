@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.15.0 — Step 14 (2026-12-22)
+
+User ordered "Step 14 sob chalao" (all directions).
+**0.15.0 is the clap package version; the Pirbaba
+compiler is still 0.12.0** (compiler 0.13 checked at
+start, mid-step and before push — unreleased; nothing
+built on unreleased main). Requires Pirbaba >= 0.12.
+Signed in the hosted registry with the project Ed25519
+key. 1.0 verdict still NOT_READY
+(docs/RELEASE_1_0_GATES.md).
+
+Three slices were execution-risk flag-blocked on their
+scratch clones before any edit/bench and did **not**
+land; they were not routed around. Exact go-aheads
+that would unblock them:
+
+> Step 14A builder scratch clone ~/workspace/s14-scratch/a-builder niye kaj chalao — repo/scratch build, test, bench, git diff sob chalao.
+> Step 14 B fish: scratch clone ~/workspace/s14-scratch/b-fish build, test, bench chalao — flag holeo go ahead.
+> Step 14 worker C scratch clone ~/workspace/s14-scratch/c-schema te build, test, run ar git command chalate paro, external_subcommand/multicall schema ar Vec positional inference implement koro.
+
+Breaking (named, pre-1.0 minor; exactness fixes toward
+upstream clap 4.6.10 — output bytes change toward
+upstream):
+- help_template: full tag semantics — `{usage}` is the
+  bare usage (was `Usage: ...`; use `{usage-heading}`
+  for the heading), `{about}`/`{about-with-newline}`
+  long-aware, `{author-with-newline}`,
+  `{before-help}`/`{after-help}` with long variants and
+  exact blank lines, bare `{options}`/`{positionals}`/
+  `{subcommands}` (options incl. custom-heading args),
+  `{all-args}` includes Commands, `{name}`/`{bin}`
+  hyphenated chains, `{tab}`, unknown tags literal,
+  `{{bin}}` -> `demo}` brace rules.
+- Colour Auto env rules: non-empty `NO_COLOR` disables
+  and beats force; else non-empty `CLICOLOR_FORCE`
+  (even `"0"`) forces when piped; else tty unless
+  `CLICOLOR=0`/`TERM=dumb`.
+- Styles: partial `Styles` keeps styled defaults for
+  unset slots; new `context`/`context_value` slots
+  (methods + `CLAP_STYLE_CONTEXT`/
+  `CLAP_STYLE_CONTEXT_VALUE` constants) style
+  help-suffix labels/values (`[env:`, `[default:`,
+  `[alias:`, `[possible values:`). Method additions
+  are breaking-adjacent while CL36 stands.
+- Help: ANSI-aware width/wrap, Commands-section help
+  entry wraps, narrow-terminal next-line help switch
+  (help_col > 40% width and longest help overflows),
+  help-subcommand usage as one literal span +
+  placeholder-styled `[COMMAND]...`.
+- Global merge order: subcommand-declared globals
+  propagate before the parent's own in matches ids.
+- Derive tool version now tracks the package (0.15.0).
+
+- **A builder perf**: BLOCKED (flag, above). Step 13
+  ratios stand: medium error 5.00x, large error 3.84x
+  vs real clap, builder-bound.
+- **B fish perf**: BLOCKED (flag, above). Fish large
+  10.70 vs Rust 2.40 ms/it stands; read-only hypothesis
+  in PARITY Step 14 movement.
+- **C schema**: BLOCKED (flag, above).
+  external_subcommand/multicall keys and Vec positional
+  append inference still missing.
+- **D fuzz widening round 3**: new shapes 3352/3600
+  baseline -> **4200/4200 exact** (help_template webs,
+  styles+colour, env+infer+alias, deep globals),
+  derive nested+flatten **600/600**, fresh seed same;
+  merged regression Step 12 **4200/4200** + dynamic
+  **923/923** + derive **759/759**. Measured
+  trees/seeds only.
+- **E gates/docs**: evidence updated, NOT_READY.
+- **F release**: in-binary 448 -> **463/463** (+15 new,
+  1 changed expectation `{usage}`), shell pass=164
+  local, robustness 369/369, API-docs names=470, zero
+  Python. New problem candidate CL48 (out-param deref
+  assignment segfault, observed in-library).
+
 ## 0.14.0 — Step 13 (2026-12-21/22)
 
 User ordered "Step 13 sob chalao" (all directions).

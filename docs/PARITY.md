@@ -10,9 +10,9 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.14.0 (requires Pirbaba >= 0.12; the Pirbaba
+Package 0.15.0 (requires Pirbaba >= 0.12; the Pirbaba
 compiler is still 0.12.0 — compiler 0.13 unreleased at
-ship time), signed in the hosted registry (see Step 13
+ship time), signed in the hosted registry (see Step 14
 movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
@@ -40,7 +40,7 @@ slice below in one file, `src/lib.prr` (~14,200 lines), plus
 | Help rendering | `render_help/usage/version` | DONE | + long-help render; English `String` variants (`render_help_string`, …) |
 | Usage strings | auto `[OPTIONS] <ARGS> [COMMAND]` | DONE | required options/groups spelled out; `override_usage` tested |
 | Help wrapping | `wrap_help`, term width | PARTIAL | Step 6 upstream semantics: explicit `term_width` (0 = no wrap) wins and ignores `max_term_width`; else terminal width (stdout/stderr/stdin), else `COLUMNS` strict-usize parse, else 100; max caps terminal/COLUMNS/default, not explicit; term width propagates to subcommands; tested in-binary + shell (COLUMNS end-to-end). Deviation: `COLUMNS=0` = no wrap here, upstream wraps at 0 |
-| help_template / headings / display_order | | DONE | template tokens `{about} {usage} {options} …` tested; `help_heading`/`next_help_heading`; Step 6 display_order upstream-exact: explicit 0 ≠ unset (unset → 999 when auto-assignment disabled/bypassed), args+subcommands share one counter, explicit still consumes a slot, positionals neither get nor consume, alphabetical tie-break (option_sort_key), `clap_next_display_order` reseed/disable (free function, CL36), dynamic candidate order 999 for help/version pseudo-entries; residue: explicit order ≥1000 sorts before help/version here, after upstream |
+| help_template / headings / display_order | | DONE | Step 14 fuzz: full template tag set measured vs upstream (`{before-help}`/`{after-help}` with long variants, `{about}`/`{about-with-newline}` long-aware, `{author-with-newline}`, `{usage}` bare + `{usage-heading}`, bare `{options}`/`{positionals}`/`{subcommands}`, `{all-args}` incl Commands, `{name}`/`{bin}` hyphenated chains, `{tab}`, unknown tags literal, `{{bin}}` brace rules); narrow-terminal next-line help switch measured (help_col > 40% width and longest help overflows); `help_heading`/`next_help_heading`; Step 6 display_order upstream-exact: explicit 0 ≠ unset (unset → 999 when auto-assignment disabled/bypassed), args+subcommands share one counter, explicit still consumes a slot, positionals neither get nor consume, alphabetical tie-break (option_sort_key), `clap_next_display_order` reseed/disable (free function, CL36), dynamic candidate order 999 for help/version pseudo-entries; residue: explicit order ≥1000 sorts before help/version here, after upstream |
 | Arg identity | `Arg::new(id)`, `.long()`, `.short()` | DONE | short takes `&lekha` (+ `short_akkhor`) |
 | Arg help | `.help()`, `.value_name()`, `.long_help()`, `.next_line_help()` | PARTIAL | help/value_name tested; long_help/next_line_help implemented |
 | Required | `.required(true)` | DONE | option + positional |
@@ -75,7 +75,7 @@ slice below in one file, `src/lib.prr` (~14,200 lines), plus
 | Errors: exit behaviour | `Error::exit()` stderr+2, help/version stdout+0 | DONE | |
 | Errors: kinds | `ErrorKind` set | PARTIAL | Step 6: all 17 upstream kinds present; typed/custom/ranged/boolish failures = ValueValidation, possible-values + strict bool + empty_value = InvalidValue, num-args split WrongNumberOfValues/TooFewValues/TooManyValues with upstream wording + value-name repetition in invocation; legacy EmptyValue/ValueParser/TooManyOccurrences constants kept as documented aliases of InvalidValue/ValueValidation/ArgumentConflict; Io constant only (print failure swallowed), Format used for debug-assert exit 101 (documented deviation) |
 | Errors: format | usage line, tips, "For more information…" | PARTIAL | Step 3 exactness: Jaro >0.7 suggestions (upstream pool incl. hidden), exclusive distinct message, conflict subject/order/multi-list + group unroll, defaults never trigger/satisfy/excuse (env does), ambiguous inference = unknown + similar tip, bool `[possible values: true, false]`, boolish `value was not a boolean`, Rust parse suffixes, smart usage for conflicts/missing-required; Step 4: unknown-long smart usage (required+used+suggested spelled; unknown short/positional keep full usage), args-conflicts wording, deferred value validation ordering (unknown beats invalid value; invalid beats help/version/missing-value/conflict/missing-required; env invalid beats conflict, CLI overrides env), hidden possible-value help/hide — all measured vs upstream probes + tested; error kinds now also InvalidUtf8 |
-| Styling/colour | `color`, `Styles`, `ColorChoice` | PARTIAL | `color(...)` + Step 3 full `Styles` (header/usage/literal/placeholder/error/valid/invalid) as ANSI SGR code strings, not upstream `anstyle` types; header/error/literal/placeholder wired + tested, valid/invalid defined/defaulted |
+| Styling/colour | `color`, `Styles`, `ColorChoice` | PARTIAL | `color(...)` + Step 3 full `Styles` (header/usage/literal/placeholder/error/valid/invalid) as ANSI SGR code strings, not upstream `anstyle` types; header/error/literal/placeholder wired + tested, valid/invalid defined/defaulted; Step 14 fuzz: `context`/`context_value` slots added (help-suffix labels/values), partial `Styles` keeps styled defaults for unset slots, colour Auto env rules measured (NO_COLOR non-empty beats CLICOLOR_FORCE non-empty incl "0"; CLICOLOR=0/TERM=dumb disable on tty), ANSI-aware wrap/width, help-subcommand usage literal+placeholder spans |
 | value_hint | | DONE | Step 4 full hint table measured vs clap_complete probe (Unknown/AnyPath/FilePath/DirPath/ExecutablePath/CommandName/CommandString/CommandWithArguments/Username/Hostname/Url/EmailAddress/Other) wired into bash/zsh/fish templates; elvish/PowerShell have no value candidates upstream either |
 | Macros | `command!`, `arg!`, `value_parser!` | PARTIAL | Step 4: textual `command!("name","ver","about")` / `arg!("id","long","help")` macros shipped + tested; upstream literal-token `arg!(-n --name <NAME>)` not expressible (macro args are expressions, CL28); Step 5: `value_parser!` string-name macro DONE; literal-token `arg!` still CL28, zero-arg `command!()` still CL35 (both re-proved blocked on 0.11.0) |
 | Derive API | `#[derive(Parser/Args/Subcommand/ValueEnum)]` | PARTIAL | no native derive (CL20); Step 3: Pirbaba codegen tool (`tools/derive/`, Python removed), wider validated schema, generated typed struct + getters, drift + error-path + wide-schema CI tests; Step 4 chunked structs to 56 fields; Step 5: schema `default_os`/`defaults_os`, `value_enum`/`os_string`/`path_buf` types, String-twin struct, wider validation — see [DERIVE_DESIGN.md](DERIVE_DESIGN.md) |
@@ -680,13 +680,78 @@ Measured trees/seeds only — not universal parity.
 robustness 369/369, API-docs names=468, zero Python.
 No new compiler problems (CL48+ none).
 
-## Proposed Step 14 gates (user chooses)
+## Step 14 movement (2026-12-22, package 0.15.0)
 
-1. **Pirbaba 0.13 compiler re-pin** when it lands:
-   verify CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41-CL47
+User ordered "Step 14 sob chalao". Package 0.15.0 on
+**Pirbaba compiler 0.12.0** (compiler 0.13 checked at
+start, mid-step and before push — still unreleased;
+nothing built on unreleased main, no re-pin).
+
+**A builder-cost perf — BLOCKED (execution-risk flag).**
+Worker stopped on the scratch clone before any
+profile/edit/bench. No Step 14 numbers; Step 13 ratios
+stand (medium error 5.00x, large error 3.84x,
+builder-bound ~8x Rust build cost).
+
+**B fish completion perf — BLOCKED (flag).** Same stop
+on the scratch clone; read-only hypothesis only
+(`cl_comp_fish_prefix` recomputed per emitted line,
+O(lines x siblings) small appends; planned prefix
+cache, unverified). Fish large 10.70 vs Rust
+2.40 ms/it stands as last measured.
+
+**C schema completeness — BLOCKED (flag).** Same stop;
+external_subcommand/multicall schema keys and Vec
+positional append inference did not land. Residue
+unchanged from Step 13.
+
+**D fuzz widening round 3 — DONE.** New shapes, seeded
+byte-exact stdout/stderr/exit + matches dump, 600/tree:
+help_template webs (rich/edge/styled, subcommand
+templates, COLUMNS 40-200), styles+colour Always/Auto
+error trees (all slots distinct, NO_COLOR/CLICOLOR/
+CLICOLOR_FORCE/TERM matrix), env+infer+alias combined,
+deep 3-level global propagation — baseline 3352/3600
+-> **4200/4200 exact** (7 trees incl. tmpl3), derive
+nested+flatten vs real derive **600/600**; fresh seed
+777001 same 4200/4200 + 600/600. Fixes: colour Auto
+env rules (non-empty NO_COLOR beats non-empty
+CLICOLOR_FORCE incl "0"; CLICOLOR=0/TERM=dumb disable
+on tty), full help_template tag semantics, partial
+Styles keeps styled defaults, new `context`/
+`context_value` slots, ANSI-aware width/wrap,
+narrow-terminal next-line help switch, help-subcommand
+usage spans, global merge order (subcommand-declared
+globals before parent's). Merged-tree regression:
+Step 12 harness **4200/4200**, dynamic **923/923**,
+derive **759/759**. Residue: possible-values-with-help
+long-suffix styling unprobed, `{long_about}` underscore
+extension unprobed vs upstream, template
+unterminated-brace edge not modeled exactly. Measured
+trees/seeds only — not universal parity.
+
+**E 1.0 gates/docs — DONE (evidence), NOT_READY.**
+Gates doc updated; verdict unchanged.
+
+**F release**: 0.15.0 signed + live, in-binary
+448 -> **463/463** (+15 new, 1 changed expectation:
+`{usage}` bare semantics), shell pass=164 local,
+robustness 369/369, API-docs names=470, zero Python.
+New compiler problem candidate CL48 (out-param deref
+assignment segfault, observed in-library, not isolated)
+in PIRBABA_PROBLEMS.md.
+
+## Proposed Step 15 gates (user chooses)
+
+1. **Flag go-ahead finish**: builder-cost perf, fish
+   perf, schema external_subcommand/multicall + Vec
+   positional inference (exact lines in CHANGELOG
+   0.15.0).
+2. **Pirbaba 0.13 compiler re-pin** when it lands:
+   verify CL20/CL28/CL30/CL35/CL36/CL39/CL40/CL41-CL48
    by repro, implement unblocks, prebuilt retry.
-2. **1.0 ruling**: Pirbaba-shaped freeze vs
+3. **1.0 ruling**: Pirbaba-shaped freeze vs
    upstream-complete, fuzz/perf bars, prebuilt
    required or not.
-3. **Close-out**: freeze at 0.14.0 until compiler 0.13
+4. **Close-out**: freeze at 0.15.0 until compiler 0.13
    / 1.0 ruling.

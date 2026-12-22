@@ -1,11 +1,14 @@
-# pirbaba-clap API reference (Step 13)
+# pirbaba-clap API reference (Step 14)
 
-Complete public surface of `src/lib.prr` at package 0.14.0
-(requires Pirbaba >= 0.12): **413 methods + 90 free
-functions + 4 macros + 89 constants** (463 names per
+Complete public surface of `src/lib.prr` at package 0.15.0
+(requires Pirbaba >= 0.12): **415 methods + 90 free
+functions + 4 macros + 91 constants** (470 names per
 `scripts/check_api_docs.sh`, which enforces missing=0;
-Step 11 added 11 arena names, no methods — CL36
-headroom untouched).
+Step 14 added `Styles::context`/`context_value` methods
++ `CLAP_STYLE_CONTEXT`/`CLAP_STYLE_CONTEXT_VALUE`
+constants — method additions are breaking-adjacent
+while CL36 stands, consuming 2 of the lean-import
+consumer headroom).
 Thread-safety (Step 13): concurrent use of *separate*
 Command trees is supported for parse, help/version/error
 rendering and completion generation; sharing handles is
@@ -525,7 +528,7 @@ what it does.
 | `Man::get_filename(&ami, out: &bodlano nijlekha) -> bul` | Copy `<title>.<section>` filename into `out` (ignores title override, like upstream); always true. |
 | `Man::get_filename_string(&ami, out: &bodlano String) -> bul` | English `String` out-param variant of `get_filename`. |
 
-## Styles (11 methods)
+## Styles (13 methods)
 
 | Signature (as in src/lib.prr) | Semantics |
 |---|---|
@@ -538,6 +541,8 @@ what it does.
 | `Styles::error(&bodlano ami, code: &lekha) -> Styles` | Builder: set error; mutates the shared handle and returns it for chaining. |
 | `Styles::valid(&bodlano ami, code: &lekha) -> Styles` | Builder: set valid; mutates the shared handle and returns it for chaining. |
 | `Styles::invalid(&bodlano ami, code: &lekha) -> Styles` | Builder: set invalid; mutates the shared handle and returns it for chaining. |
+| `Styles::context(&bodlano ami, code: &lekha) -> Styles` | Builder: set context; mutates the shared handle and returns it for chaining. |
+| `Styles::context_value(&bodlano ami, code: &lekha) -> Styles` | Builder: set context_value; mutates the shared handle and returns it for chaining. |
 | `Styles::shironam(&bodlano ami, code: &lekha) -> Styles` | Banglish alias of `header`. |
 | `Styles::bhul_rong(&bodlano ami, code: &lekha) -> Styles` | Banglish alias of `error`. |
 

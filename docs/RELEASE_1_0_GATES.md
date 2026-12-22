@@ -1,9 +1,9 @@
 # Release 1.0 gates — pirbaba-clap
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
-evidence pack, Step 12 + remainder burn-down, Step 13
-(2026-12-21/22), package 0.14.0 is the API-freeze
-candidate (clap package 0.14.0; Pirbaba compiler
+evidence pack, Step 12 + remainder burn-down, Step 13,
+Step 14 (2026-12-22), package 0.15.0 is the API-freeze
+candidate (clap package 0.15.0; Pirbaba compiler
 0.12.0, compiler 0.13 still unreleased).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
@@ -384,6 +384,19 @@ help 1.58x; error still builder-bound ~3.8-5.0x),
 13/18 process globals removed (separate Command trees
 concurrent-safe with arena off, probe 0/10800 wrong),
 dynamic 923/923 + derive trees 759/759 exact, merged
-regression 5123/5123. The path is sequenced: 0.14.0
-freeze candidate, Pirbaba 0.13 compiler re-pin
-re-verifying CL20-CL47, user checks, then the ruling.
+regression 5123/5123. Step 14 widened fuzz round 3
+exact on new measured shapes (help_template webs,
+styles+colour, env+infer+alias, deep globals
+4200/4200; derive nested+flatten 600/600; fresh seed
+same; merged regression 5123/5123 + derive 759/759),
+but builder-cost perf, fish perf and schema
+external_subcommand/multicall slices were
+execution-risk flag-blocked before any edit/bench and
+did not land — error path remains builder-bound
+(~3.8-5.0x), fish large remains worst shell, schema
+residue unchanged. New candidate CL48 (out-param
+deref assignment segfault, observed in-library, not
+isolated). The path is sequenced: 0.15.0 freeze
+candidate, flag go-ahead finish or Pirbaba 0.13
+compiler re-pin re-verifying CL20-CL48, user checks,
+then the ruling.

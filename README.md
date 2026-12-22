@@ -7,19 +7,18 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 13 (package 0.14.0, API-freeze candidate,
+**Status: Step 14 (package 0.15.0, API-freeze candidate,
 signed in the hosted registry; requires Pirbaba >= 0.12)
-— clap 0.13.0 publish finished and live, typed f64 parse
-correctly rounded (0 ULP on a 2442-case corpus vs Rust),
-13 of 18 process globals removed (separate Command trees
-parse/render/complete concurrently, probe wrong-output
-~15% -> 0/10800; arena + env/tty cache remain
-process-wide by design), dynamic completion 923/923 and
-derive-generated trees 759/759 byte-exact vs real clap,
-Step 12 harness still 4200/4200 on the merged tree,
-help/bash/error perf narrowed (large bash 0.80x real
-clap, medium help 1.58x). 1.0 verdict still NOT_READY
-(docs/RELEASE_1_0_GATES.md).** This is
+— fuzz widening round 3 exact on measured shapes
+(help_template webs, styles+colour error trees,
+env+infer+alias, deep global propagation: 4200/4200;
+derive nested+flatten 600/600; fresh seed same), Step 12
+harness still 4200/4200, dynamic 923/923, derive trees
+759/759 on the merged tree. Builder-cost perf, fish
+completion perf and schema external_subcommand/multicall
+slices were execution-risk flag-blocked this step and did
+not land (see CHANGELOG 0.15.0). 1.0 verdict still
+NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
@@ -146,7 +145,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.14.0
+pirbaba add clap@0.15.0
 pirbaba fetch && pirbaba build
 ```
 

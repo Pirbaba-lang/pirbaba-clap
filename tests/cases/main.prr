@@ -1337,8 +1337,76 @@ kaj mul() -> songkhya {
     dhoro s0: songkhya = nijlekha_shuru(&bodlano help);
     dhoro hn: songkhya = cmd.render_help(&bodlano help);
     dhoro z: songkhya = check(contains(&help, "My about"), "template about", &bodlano pass, &bodlano total);
-    dhoro z2: songkhya = check(contains(&help, "USAGE-LINE: Usage: t"), "template usage", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&help, "USAGE-LINE: t"), "template usage", &bodlano pass, &bodlano total);
     dhoro z3: songkhya = check(contains(&help, "--name"), "template options", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 14 fuzz: help_template tag semantics vs upstream
+    dhoro bodlano cmd: Command = Command::notun("t").version("1.0").author("Au")
+      .about("About").long_about("Long about")
+      .before_help("BH").after_help("AH")
+      .before_long_help("BLH").after_long_help("ALH")
+      .help_template("{before-help}== {bin} {version} {author-with-newline}{about-with-newline}{usage-heading} {usage}\n\n{all-args}{after-help}\n");
+    dhoro bodlano a1: Arg = cmd.arg_new("name").long("name").value_name("NAME").help("Name");
+    dhoro bodlano sub: Command = cmd.subcommand_new("go").about("Go");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "BH\n\n== t 1.0 Au\nAbout\nUsage: t"), "template before/author/about/usage-heading", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&help, "Commands:\n  go"), "template all-args has commands", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&help, "\n\nAH\n"), "template after-help", &bodlano pass, &bodlano total);
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro s1: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd.render_long_help(&bodlano help2);
+    dhoro z4: songkhya = check(contains(&help2, "BLH\n\n== t"), "template before long", &bodlano pass, &bodlano total);
+    dhoro z5: songkhya = check(contains(&help2, "Long about\nUsage:"), "template about long", &bodlano pass, &bodlano total);
+    dhoro z6: songkhya = check(contains(&help2, "\n\nALH\n"), "template after long", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 14 fuzz: bare section tags, {tab}, {{bin}}, unknown literal
+    dhoro bodlano cmd: Command = Command::notun("t").version("9")
+      .help_template("{tab}X{name}Y\n{options}--subs--\n{subcommands}END {{bin}} {bogus}\n");
+    dhoro bodlano a1: Arg = cmd.arg_new("only").long("only").value_name("ONLY").help("Only");
+    dhoro bodlano sub: Command = cmd.subcommand_new("go").about("Go");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "  XtY\n"), "template tab/name", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&help, "--only <ONLY>  Only\n"), "template options bare", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&help, "END t} {bogus}\n"), "template double-brace bin + unknown", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 14 fuzz: context/context_value suffix styles and
+    // partial Styles keeping styled defaults
+    dhoro bodlano styles: Styles = Styles::notun().context("37").context_value("36");
+    dhoro bodlano cmd: Command = Command::notun("t").color(CLAP_COLOR_ALWAYS).styles(&styles);
+    dhoro bodlano a1: Arg = cmd.arg_new("mode").long("mode").value_name("MODE")
+      .possible_value("fast").possible_value("slow").default_value("fast").help("Mode");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "[37m[default: "), "styles context label", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&help, "[36mfast"), "styles context_value", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&help, "[37m[possible values: "), "styles context possible", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(contains(&help, "[1m"), "styles partial keeps defaults", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 14 fuzz: narrow terminal next-line help, and
+    // CLICOLOR_FORCE forcing colour in auto mode
+    dhoro bodlano cmd: Command = Command::notun("t").term_width(40);
+    dhoro bodlano a1: Arg = cmd.arg_new("only").long("only").value_name("ONLY")
+      .help("Only help text that is quite long");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "--only <ONLY>\n          Only help"), "narrow next-line help", &bodlano pass, &bodlano total);
+    dhoro e0: bul = poribesh_bosao("CLICOLOR_FORCE", "1");
+    dhoro bodlano cmd2: Command = Command::notun("t").about("About");
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro s1: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd2.render_help(&bodlano help2);
+    dhoro z2: songkhya = check(contains(&help2, "[1m"), "CLICOLOR_FORCE forces colour", &bodlano pass, &bodlano total);
+    dhoro e1: bul = poribesh_muchho("CLICOLOR_FORCE");
   }
   // English + Bangla out-param surface
   {

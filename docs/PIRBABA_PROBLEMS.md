@@ -878,3 +878,25 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   hash/lexer code. Related CL19 (no wrapping arithmetic).
 - Severity: low-medium. Version: released Pirbaba
   0.12.0. Agents: 1-2.
+
+## CL48 — out-param deref assignment segfaults (Step 14, candidate)
+
+- Observed in-library (Pirbaba 0.12.0, Step 14 fuzz
+  fixes): a helper taking a `&bodlano songkhya`
+  out-param and assigning through the deref
+  (`*tp = ...`) segfaulted (exit 139) on every
+  template help render. Rewriting the helper to return
+  the length instead fixed it; the shipped library does
+  not contain the pattern.
+- Not isolated to a minimal repro outside the library
+  (isolation attempt blocked on std API naming), so
+  this is logged as observed-in-library, needing
+  creator-chat isolation before it counts as proven.
+  Related family: CL27 (scalar `&mut` out-param
+  assignment rejected — this shape compiled, then
+  crashed at runtime).
+- Expected: either the deref assignment works, or the
+  compiler rejects it with a diagnostic; never a
+  segfault. Severity: high if isolated (silent crash),
+  candidate until then. Version: released Pirbaba
+  0.12.0. Agents: 1-2 to isolate, then fix.
