@@ -1,11 +1,13 @@
 #!/bin/sh
-# Step 7 F: every public callable in src/lib.prr must be named
-# in docs/API.md. Public = impl methods (indented kaj/কাজ) +
-# top-level free functions not prefixed cl_ (internal helpers).
-# No Python; awk/grep only.
+# Step 7 F: every public callable in the library sources
+# (src/lib.prr entry + src/clap/*.prr modules, CL52 split) must
+# be named in docs/API.md. Public = impl methods (indented
+# kaj/কাজ) + top-level free functions not prefixed cl_
+# (internal helpers). No Python; awk/grep only.
 set -eu
 cd "$(dirname "$0")/.."
 names=$(awk '
+  FNR == 1 { inimpl = 0 }
   /^bastobayon / { inimpl = 1 }
   /^\}/ { inimpl = 0 }
   inimpl && /^[[:space:]]+(kaj|কাজ) / {
@@ -20,7 +22,7 @@ names=$(awk '
     sub(/\(.*/, "", line)
     if (line !~ /^cl_/) print line
   }
-' src/lib.prr | sort -u)
+' src/lib.prr src/clap/*.prr | sort -u)
 missing=0
 total=0
 for n in $names; do

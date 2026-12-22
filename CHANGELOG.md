@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.25.0 — Step 20 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). 1.0 verdict unchanged NOT_READY.
+
+- **CL52 structural split (A)**: single 991,197 B
+  `src/lib.prr` split into `src/clap/*.prr` modules
+  (core/builder/render/matches/parse/asserts/entry/
+  man/completions/dynamic/macros; largest parse.prr
+  122,453 B, ~926 KB headroom to the ~1 MiB cap)
+  spliced by a 3,088 B `src/lib.prr` in original
+  source order. Consumer-transparent: `byabohar
+  clap;` unchanged, rebuilt demo/cases binaries
+  byte-identical to pre-split. Named widening:
+  handle structs' `st` field is no longer `gopon`
+  (Pirbaba field privacy is per-file with no
+  pub(crate) form, CL53) — additive only, treat
+  `st` as internal.
+- **Residue (B)**: all-subcommands-hidden root no
+  longer shows `[COMMAND]` usage slot or Commands
+  section (template `{subcommands}` ungated,
+  upstream-style); args_conflicts error usage and
+  missing-subcommand list upstream-exact;
+  ordering-assert Debug quoting widened.
+- **Fuzz round 9 (C)** (`tools/fuzz-r9`, 7 new
+  families): 4197/4200 + 4199/4200 two seeds
+  (remaining ignerr partial-parsing residue,
+  itemised), dynamic 4900/4900, locale 600/600.
+  Fixes: trailing_var_arg hyphen, ignore_errors
+  propagation, flag-action default display,
+  empty possible-value rendering, tip order,
+  next-line-help boundary.
+- **Perf (D)**: assert/finish/jaro/hash hot spots;
+  callgrind Ir medium parse -15.3%, error -10.1%;
+  same-session A/B parse -11..-21%, error
+  -4..-22% vs before; dumps byte-identical.
+- **Named breaks** (upstream-exact): hidden-only
+  usage/section, missing-subcommand list contents,
+  trailing_var_arg flag-like first token is unknown
+  arg, ignore_errors subcommand propagation,
+  `[default: …]` hidden for flag actions, `st`
+  field visibility widening (above).
+- In-binary 855/855 (830 kept + 25 new),
+  run_tests pass=186 fail=0, robustness 435/435,
+  api-docs names=592 missing=0, zero tracked
+  Python.
+
 ## 0.24.0 — Step 19 (2026-12-23)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1

@@ -20,9 +20,10 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 # Minimal library package copy: fetching the whole repo tree
 # recurses through in-repo vendor/ copies and fails; the
-# library is the single src/lib.prr + manifest.
+# library is src/lib.prr + src/clap/*.prr modules + manifest (CL52 split).
 mkdir -p "$TMP/lib/src" "$TMP/pr"
 cp "$ROOT/src/lib.prr" "$TMP/lib/src/lib.prr"
+cp -r "$ROOT/src/clap" "$TMP/lib/src/clap"
 cp "$ROOT/pirbaba.toml" "$TMP/lib/pirbaba.toml"
 cp pr/main.prr "$TMP/pr/main.prr"
 cat > "$TMP/pr/pirbaba.toml" <<EOF

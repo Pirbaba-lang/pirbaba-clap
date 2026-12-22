@@ -1567,3 +1567,46 @@ Integration of workers A-D on Pirbaba 0.13.1
   "module too large"; Step-19 lib comments trimmed
   to 991,197 bytes. Headroom ~8.8 KB. 1.0 verdict
   unchanged NOT_READY.
+
+## Step 20 movement (2026-12-23, package 0.25.0)
+
+Integration of workers A-D on Pirbaba 0.13.1
+(latest release rechecked start + before push;
+floor >= 0.13.1):
+
+- **A CL52 split DONE**: lib.prr 991,197 B ->
+  src/lib.prr 3,088 B + src/clap/*.prr (core
+  80,372 / builder 92,862 / render 115,231 /
+  matches 94,054 / parse 122,453 / asserts
+  106,052 / entry 83,576 / man 42,536 /
+  completions 117,428 / dynamic 118,518 /
+  macros 29,674 B; largest headroom ~926 KB).
+  Splice imports in original order, decl bridges
+  for 8 cross-module forward refs, rebuilt
+  binaries byte-identical pre/post split.
+  `gopon` dropped from 11 handle `st` fields
+  (CL53: no pub(crate)/friend privacy).
+- **B residue DONE**: hidden-only [COMMAND]/
+  Commands section, args_conflicts usage,
+  missing-subcommand list, Debug quoting.
+  Observed not fixed: empty-help trailing
+  column padding.
+- **C fuzz r9 DONE**: 4197/4200 + 4199/4200,
+  dynamic 4900/4900, locale 600/600; ignerr
+  partial-parsing residue itemised (4 cases).
+  Integration dropped C's duplicate hidden-sub
+  helper (B's version kept).
+- **D perf DONE**: callgrind Ir parse -15.3%,
+  error -10.1%; A/B parse/error faster both
+  sessions; build no measured win claimed.
+- Verification (integrated tree): in-binary
+  855/855 (830 kept + 25 new), run_tests
+  pass=186 fail=0, robustness 435/435,
+  api-docs 592/0, fuzz r9 dynamic 4900/4900 +
+  locale 600/600 re-run at integration, zero
+  tracked Python. Regression 5123/5123 stands
+  from Step 19 (not re-run this step).
+- New compiler problem CL53 (no pub(crate)
+  field privacy). CL50/CL51/CL52 unchanged
+  compiler-side; CL52 worked around by split.
+  1.0 verdict unchanged NOT_READY.

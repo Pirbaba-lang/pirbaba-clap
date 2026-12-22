@@ -548,3 +548,12 @@ CL10 design gates, CL38/CL47 partial. User gates
 unchanged (scope fork + ruling, seed backup, PC
 hosted-fetch, real-machine verdict). Verdict
 unchanged NOT_READY.
+
+Step 20 evidence (2026-12-23, package 0.25.0,
+Pirbaba 0.13.1): CL52 split done (largest module
+122,453 B), fuzz r9 4197/4200 + dyn 4900/4900,
+in-binary 855/855, robustness 435/435. Compiler
+gates remaining: CL50, CL51/CL40, CL52 (cap,
+worked around), CL53 (no pub(crate) privacy),
+CL20/CL28/CL35/CL5/CL10 design gates, CL38/CL47
+partial. User gates unchanged. Verdict NOT_READY.

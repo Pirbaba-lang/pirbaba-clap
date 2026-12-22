@@ -170,6 +170,13 @@ kaj s17_argv4(a: &lekha, b: &lekha, c: &lekha, d: &lekha) -> vektor<nijlekha> {
   dhoro p3: songkhya = push(&bodlano v, d);
   ferot v;
 }
+kaj s20_help_has(cmd: &bodlano Command, needle: &lekha, want: bul) -> bul {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro h: songkhya = cmd.render_help(&bodlano out);
+  jodi contains(&out, needle) == want { ferot sotto; }
+  ferot mittha;
+}
 kaj s17_helpcmd() -> Command {
   dhoro bodlano cmd: Command = Command::notun("tool")
     .about("Short about").long_about("Long about text here");
@@ -5616,6 +5623,207 @@ kaj mul() -> songkhya {
         dhoro z1: songkhya = check(mittha, "s19 nested global reaches root", &bodlano pass, &bodlano total);
         dhoro z2: songkhya = check(mittha, "s19 external globals ancestor first", &bodlano pass, &bodlano total);
         dhoro z3: songkhya = check(mittha, "s19 external globals nested last", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 20 residue B: all-subcommands-hidden root has no
+    // [COMMAND] usage slot and no Commands section upstream
+    // (has_visible_subcommands gates both); external alone
+    // earns the slot but not the section; a subcommand named
+    // "help" is not visible for either gate
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0").about("T");
+    dhoro bodlano sub: Command = cmd.subcommand_new("secret").hide(sotto).about("shh");
+    dhoro z1: songkhya = check(s20_help_has(&bodlano cmd, "Usage: tool\n\nOptions:", sotto), "s20 all-hidden usage no command slot", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(s20_help_has(&bodlano cmd, "Commands:", mittha), "s20 all-hidden no commands section", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool").allow_external_subcommands(sotto);
+    dhoro bodlano sub2: Command = cmd2.subcommand_new("secret").hide(sotto);
+    dhoro z3: songkhya = check(s20_help_has(&bodlano cmd2, "Usage: tool [COMMAND]\n\nOptions:", sotto), "s20 external hidden keeps slot no section", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool").disable_help_subcommand(sotto);
+    dhoro bodlano sub3: Command = cmd3.subcommand_new("help").about("mine");
+    dhoro z4: songkhya = check(s20_help_has(&bodlano cmd3, "Usage: tool\n\nOptions:", sotto), "s20 help-named sub not visible", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("tool");
+    dhoro bodlano sub4: Command = cmd4.subcommand_new("secret").hide(sotto);
+    dhoro bodlano sub5: Command = cmd4.subcommand_new("open").about("o");
+    dhoro z5: songkhya = check(s20_help_has(&bodlano cmd4, "Usage: tool [COMMAND]\n\nCommands:", sotto), "s20 mixed visible keeps slot and section", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd5: Command = Command::notun("tool").help_template("{usage-heading} {usage}\n\n{subcommands}\n{all-args}");
+    dhoro bodlano sub6: Command = cmd5.subcommand_new("secret").hide(sotto).about("shh");
+    dhoro z6: songkhya = check(s20_help_has(&bodlano cmd5, "Usage: tool\n\n  help  Print this message", sotto), "s20 template subcommands lists help entry", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 20 residue B: missing-subcommand list is
+    // all_subcommand_names (hidden + plain aliases, flag
+    // aliases excluded, auto help last even with the help
+    // flag disabled); no subcommands omits the list line
+    dhoro bodlano cmd: Command = Command::notun("tool").subcommand_required(sotto);
+    dhoro bodlano sub: Command = cmd.subcommand_new("secret").hide(sotto).alias("shh").visible_alias("vis");
+    dhoro bodlano sub2: Command = cmd.subcommand_new("open").alias("o").visible_alias("op");
+    dhoro bodlano v: vektor<nijlekha> = s17_argv2("tool", "x");
+    dhoro bodlano v1: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano v1, "tool");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v1, "[subcommands: secret, shh, vis, open, o, op, help]"), "s20 missing list hidden and aliases", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool").subcommand_required(sotto).disable_help_flag(sotto);
+    dhoro bodlano sub3: Command = cmd2.subcommand_new("open");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd2, &v1, "[subcommands: open, help]"), "s20 missing list help despite no help flag", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool").subcommand_required(sotto);
+    dhoro bodlano a1: Arg = cmd3.arg_new("a").long("a").action_set_true().conflicts_with("b");
+    dhoro bodlano a2: Arg = cmd3.arg_new("b").long("b").action_set_true();
+    dhoro bodlano v3: vektor<nijlekha> = s17_argv3("tool", "--a", "--b");
+    dhoro z3: songkhya = check(s17_err_has(&bodlano cmd3, &v3, "not provided\n\nUsage: tool [OPTIONS]"), "s20 missing no subs omits list", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("tool").subcommand_required(sotto);
+    dhoro bodlano sub4: Command = cmd4.subcommand_new("secret").hide(sotto);
+    dhoro z4: songkhya = check(s17_err_has(&bodlano cmd4, &v1, "[subcommands: secret, help]\n\nUsage: tool\n"), "s20 missing all-hidden usage no slot", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 20 residue B: args_conflicts error usage is the
+    // full help usage (single line all-hidden, value name
+    // honoured on the two-line form)
+    dhoro bodlano cmd: Command = Command::notun("tool").args_conflicts_with_subcommands(sotto);
+    dhoro bodlano a1: Arg = cmd.arg_new("x").long("x").action_set_true();
+    dhoro bodlano sub: Command = cmd.subcommand_new("secret").hide(sotto);
+    dhoro bodlano v: vektor<nijlekha> = s17_argv3("tool", "--x", "secret");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v, "Usage: tool [OPTIONS]\n\nFor more information"), "s20 acws all-hidden single-line usage", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool").args_conflicts_with_subcommands(sotto).subcommand_value_name("THING");
+    dhoro bodlano a2: Arg = cmd2.arg_new("x").long("x").action_set_true();
+    dhoro bodlano sub2: Command = cmd2.subcommand_new("open");
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv3("tool", "--x", "open");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd2, &v2, "       tool <THING>\n\nFor more information"), "s20 acws value name in error usage", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 20 residue B: delimiter num_args counts raw
+    // tokens (Step 17) -- regression-locked interrupted
+    // range shape; ordering-assert id is Rust-Debug-escaped
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("items").value_name("ITEM").num_args_range(2, 3).value_delimiter(",").action_append();
+    dhoro bodlano a2: Arg = cmd.arg_new("flag").long("flag").action_set_true();
+    dhoro bodlano v: vektor<nijlekha> = s17_argv3("tool", "a,b", "--flag");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v, "2 values required by '[ITEM] [ITEM]...'; only 1 was provided"), "s20 delimiter interrupted raw count", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("a\nb");
+    dhoro bodlano b2: Arg = cmd2.arg_new("b").required(sotto);
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv2("tool", "x");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd2, &v2, "\"a\\nb\" index Some(1)"), "s20 ordering assert debug escape newline", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano c1: Arg = cmd3.arg_new("a\tb");
+    dhoro bodlano c2: Arg = cmd3.arg_new("b").required(sotto);
+    dhoro z3: songkhya = check(s17_err_has(&bodlano cmd3, &v2, "\"a\\tb\" index Some(1)"), "s20 ordering assert debug escape tab", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 20 fuzz r9: hidden-only subcommands earn no
+    // [COMMAND] usage slot and no Commands section
+    dhoro bodlano cmd: Command = Command::notun("t").about("T");
+    dhoro bodlano sub: Command = cmd.subcommand_new("secret").about("S").hide(sotto);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--help");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro z1: songkhya = check(mittha, "s20 hidden-only no COMMAND slot", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s20 hidden-only no Commands section", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro bodlano out: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+        dhoro g: bul = e.message(&bodlano out);
+        dhoro z1: songkhya = check(contains(&out, "[COMMAND]") == mittha, "s20 hidden-only no COMMAND slot", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(contains(&out, "Commands:") == mittha, "s20 hidden-only no Commands section", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 20 fuzz r9: trailing_var_arg does not imply
+    // allow_hyphen_values (flag-like first token errors)
+    dhoro bodlano cmd: Command = Command::notun("t");
+    dhoro bodlano a1: Arg = cmd.arg_new("cmd").trailing_var_arg(sotto);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--flag");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro z: songkhya = check(mittha, "s20 trailing flag-first fails", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z: songkhya = check(sotto, "s20 trailing flag-first fails", &bodlano pass, &bodlano total); }
+    }
+    dhoro bodlano cmd2: Command = Command::notun("t");
+    dhoro bodlano b1: Arg = cmd2.arg_new("cmd").trailing_var_arg(sotto);
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "t");
+    dhoro q1: songkhya = push(&bodlano argv2, "echo");
+    dhoro q2: songkhya = push(&bodlano argv2, "--flag");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => { dhoro z: songkhya = check(m.get_many_count("cmd") == 2, "s20 trailing value-first captures", &bodlano pass, &bodlano total); }
+      bhul(e) => { dhoro z: songkhya = check(mittha, "s20 trailing value-first captures", &bodlano pass, &bodlano total); }
+    }
+  }
+  {
+    // Step 20 fuzz r9: ignore_errors keeps the subcommand
+    // linked and still applies defaults on the error path
+    dhoro bodlano cmd: Command = Command::notun("t").ignore_errors(sotto);
+    dhoro bodlano a1: Arg = cmd.arg_new("force").long("force").action_set_true();
+    dhoro bodlano sub: Command = cmd.subcommand_new("leaf").about("Leaf");
+    dhoro bodlano s1: Arg = sub.arg_new("need").long("need").required(sotto);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "leaf");
+    dhoro p2: songkhya = push(&bodlano argv, "--bogus");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.has_subcommand(), "s20 ignore_errors sub linked", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.contains_id("force"), "s20 ignore_errors default applied", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s20 ignore_errors sub linked", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s20 ignore_errors default applied", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 20 fuzz r9: SetFalse default is not rendered;
+    // empty possible value renders raw in long-help list
+    dhoro bodlano cmd: Command = Command::notun("t").about("T");
+    dhoro bodlano a1: Arg = cmd.arg_new("cache").long("cache").action_set_false().default_value("true").help("Cache");
+    dhoro bodlano a2: Arg = cmd.arg_new("tag").long("tag").possible_value("a").possible_value_help("a", "Aye").possible_value("").possible_value_help("", "Empty").help("Tag");
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--help");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro z1: songkhya = check(mittha, "s20 setfalse default hidden", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s20 empty pv alignment", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s20 empty pv raw name", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro bodlano out: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+        dhoro g: bul = e.message(&bodlano out);
+        dhoro z1: songkhya = check(contains(&out, "[default: true]") == mittha, "s20 setfalse default hidden", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(contains(&out, "- a: Aye"), "s20 empty pv alignment", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(contains(&out, "- :  Empty"), "s20 empty pv raw name", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 20 fuzz r9: to-pass tip precedes subcommand tip
+    dhoro bodlano cmd: Command = Command::notun("t");
+    dhoro bodlano a1: Arg = cmd.arg_new("first").value_name("FIRST");
+    dhoro bodlano a2: Arg = cmd.arg_new("tail").value_name("TAIL").last(sotto).num_args_any().action_append();
+    dhoro bodlano sub: Command = cmd.subcommand_new("gap").about("Gap");
+    dhoro bodlano s1: Arg = sub.arg_new("opt").long("opt");
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--opt=y");
+    dhoro p2: songkhya = push(&bodlano argv, "gap");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro z: songkhya = check(mittha, "s20 tip order", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "to pass '--opt' as a value, use '-- --opt'\n  tip: 'gap --opt' exists"), "s20 tip order", &bodlano pass, &bodlano total);
       }
     }
   }

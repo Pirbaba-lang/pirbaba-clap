@@ -996,8 +996,24 @@ prebuilt publish still fails — see CL51.
   830/830. So there is an undocumented ~1,000,000-byte
   per-module source cap; the error names no file,
   size, or limit, and points at the import line.
-  Workaround: keep lib.prr under the cap (comments
+  Workaround Step 20: split into src/clap/*.prr modules (largest 122,453 B); formerly keep lib.prr under cap (comments
   trimmed; ~8.8 KB headroom at 0.24.0). Expected:
   raise/stream the cap, or name file+size+limit.
   Severity: high for large single-module libraries.
   Agents: 1 (integrator).
+
+## CL53 — no pub(crate)/friend field privacy (Step 20)
+
+- Observed (Pirbaba 0.13.1): field privacy `gopon`
+  is per defining file, no crate/friend form
+  (LANGUAGE.md section 4). Minimal repro: struct
+  with `gopon st` in a.prr, `w.st` read in b.prr
+  -> private field error rc=1. A multi-module
+  library whose modules read handle fields must
+  drop privacy entirely (pirbaba-clap Step 20:
+  11 handle structs, 687 .st accesses), making
+  the field consumer-reachable/forgeable.
+  Workaround: dropped `gopon`, documented treat
+  as internal. Expected: pub(crate)-style or
+  module-group privacy. Severity: medium.
+  Agents: 1-2.

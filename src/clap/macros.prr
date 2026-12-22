@@ -1,0 +1,648 @@
+// pirbaba-clap internal module: macros
+// Macros, ValueParser handle, typed try-getters, free-function API tail.
+// Spliced by src/lib.prr in original source order (CL52:
+// per-module source cap ~1 MiB on Pirbaba 0.13.1). Internal
+// splice unit, not a standalone import: names are global
+// after splicing and earlier modules must come first.
+
+// ---- macros (Step 4 D) ----
+// Pirbaba textual macros: command!/arg! equivalents. Upstream
+// arg!(-n --name <NAME> "help") token syntax is not expressible
+// (macro args are expressions; `--name` is not one — measured),
+// so the Pirbaba form takes string expressions:
+//   command!("demo", "1.0", "About")
+//   arg!("name", "name", "The name").required(sotto)
+// Each macro argument is expanded exactly once.
+// Zero-arg command!() is a documented placeholder: upstream
+// fills name/version/about from crate metadata, which needs
+// compile-time manifest access Pirbaba does not expose to
+// macros (CL35). Until CL35 lands it expands to the literal
+// name "prog"; when CL35 lands its meaning changes to the
+// crate name — a named pre-1.0 breaking change (see
+// docs/RELEASE_1_0_GATES.md). Do not rely on "prog".
+macro command {
+  () => { Command::new("prog") };
+  ($name) => { Command::new($name) };
+  ($name, $ver) => { Command::new($name).version($ver) };
+  ($name, $ver, $about) => { Command::new($name).version($ver).about($about) }
+}
+macro arg {
+  ($id) => { Arg::new($id) };
+  ($id, $long) => { Arg::new($id).long($long) };
+  ($id, $long, $help) => { Arg::new($id).long($long).help($help) }
+}
+makro command_bn {
+  ($name) => { Command::notun($name) };
+  ($name, $ver) => { Command::notun($name).version($ver) }
+}
+
+// ============================================================
+// Step 5 public API: sequence width opt-in, OsString defaults,
+// ValueParser + value_parser!, typed try-getters with downcast
+// ============================================================
+bastobayon Command {
+  // Opt-in sequence-aware help width (Step 5 E). Default mittha =
+  // per-char width, exact clap parity. Sotto = ZWJ/skin-tone/
+  // keycap/Bangla-syllable sequence width (cl_str_width_seq).
+  // Propagates to subcommands at parse/help time.
+  kaj sequence_width(&bodlano ami, v: bul) -> Command {
+    dhoro bodlano x: songkhya = 0; jodi v { x = 1; }
+    dhoro z: songkhya = cl_wset(ami.st, 65, x);
+    ferot Command { st: ami.st };
+  }
+
+
+}
+bastobayon Arg {
+  // default_value_os (Step 5 C): raw-byte default. Bytes are
+  // mirrored into the default slots (10/11) so help/man display
+  // and the finish-time store share one path; slot 84 marks the
+  // default as OsString-sourced. Does not switch the parser to
+  // OsString (upstream default_value_os does not either): a
+  // String-typed arg with invalid-UTF8 os default errors
+  // InvalidUtf8 when the default is applied, an OsString arg
+  // keeps the bytes.
+  kaj default_value_os(&bodlano ami, v: &OsString) -> Arg {
+    dhoro z: songkhya = cl_wset(ami.st, 10, cl_dup(cl_w(v.st, 0), cl_w(v.st, 1)));
+    dhoro z2: songkhya = cl_wset(ami.st, 11, cl_w(v.st, 1));
+    dhoro z3: songkhya = cl_awset(ami.st, 84, 1);
+    ferot Arg { st: ami.st };
+  }
+
+
+  kaj default_values_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg {
+    dhoro bodlano i: songkhya = 0;
+    dhoro bodlano h: songkhya = 0;
+    dhoro hbuf: songkhya = cl_buf_notun(1);
+    jotokkhon cl_vec_word_copy(vals, i, hbuf) {
+      h = cl_w(hbuf, 0);
+      dhoro p: songkhya = cl_dup(cl_w(h, 0), cl_w(h, 1));
+      dhoro a: songkhya = cl_arr_push(ami.st, 37, 38, 39, p);
+      dhoro b: songkhya = cl_arr_push(ami.st, 37, 38, 39, cl_w(h, 1));
+      i = i + 1;
+    }
+    dhoro z: songkhya = cl_awset(ami.st, 85, 1);
+    ferot Arg { st: ami.st };
+  }
+
+}
+// ---- ValueParser handle (Step 5 D, upstream ValueParser) ----
+kathamo ValueParser { st: songkhya }
+kaj cl_value_parser_buf(k: songkhya, lo: songkhya, hi: songkhya, has_range: songkhya) -> songkhya {
+  dhoro buf: songkhya = cl_buf_notun(4);
+  dhoro a: songkhya = cl_wset(buf, 0, k);
+  dhoro b: songkhya = cl_wset(buf, 1, lo);
+  dhoro c: songkhya = cl_wset(buf, 2, hi);
+  dhoro d: songkhya = cl_wset(buf, 3, has_range);
+  ferot buf;
+}
+kaj clap_value_parser_kind(name: &lekha) -> songkhya {
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "i64") { ferot CLAP_PARSER_I64; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "u64") { ferot CLAP_PARSER_U64; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "f64") { ferot CLAP_PARSER_F64; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "bool") { ferot CLAP_PARSER_BOOL; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "boolish") { ferot CLAP_PARSER_BOOLISH; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "string") { ferot CLAP_PARSER_STRING; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "non_empty_string") { ferot CLAP_PARSER_NON_EMPTY_STRING; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "os_string") { ferot CLAP_PARSER_OS_STRING; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "path_buf") { ferot CLAP_PARSER_PATH_BUF; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "ranged_i64") { ferot CLAP_PARSER_RANGED_I64; }
+  jodi cl_ptr_eq_lekha(cl_lekha_ptr(name), name.doirgho(), "ranged_u64") { ferot CLAP_PARSER_RANGED_U64; }
+  ferot 0 - 1;
+}
+// Step 9 freeze-candidate trap fix: an unknown parser name
+// used to fall back silently to the string parser (a typo in
+// value_parser!("i63") parsed as string, no error). Builder
+// misuse is a debug-assert-class error: message + exit 101,
+// like upstream's compile-time type error, as close as a
+// runtime string name can get.
+kaj cl_value_parser_name_error(name: &lekha) -> songkhya {
+  dhoro a: songkhya = cl_chhapao_ptr(2, cl_lekha_ptr("error: debug assertion failed: unknown value_parser name '"), 58);
+  dhoro b: songkhya = cl_chhapao_ptr(2, cl_lekha_ptr(name), name.doirgho());
+  dhoro c: songkhya = cl_chhapao_ptr(2, cl_lekha_ptr("' (expected i64, u64, f64, bool, boolish, string, non_empty_string, os_string, path_buf, ranged_i64, ranged_u64)\n"), 113);
+  ferot cl_exit(101);
+}
+bastobayon ValueParser {
+  kaj notun(k: songkhya) -> ValueParser {
+    ferot ValueParser { st: cl_value_parser_buf(k, 0, 0, 0) };
+  }
+  kaj from_name(name: &lekha) -> ValueParser {
+    dhoro bodlano k: songkhya = clap_value_parser_kind(name);
+    jodi k < 0 { dhoro e: songkhya = cl_value_parser_name_error(name); }
+    ferot ValueParser { st: cl_value_parser_buf(k, 0, 0, 0) };
+  }
+  kaj from_name_range(name: &lekha, lo: songkhya, hi: songkhya) -> ValueParser {
+    dhoro bodlano k: songkhya = clap_value_parser_kind(name);
+    jodi k == CLAP_PARSER_I64 { k = CLAP_PARSER_RANGED_I64; }
+    jodi k == CLAP_PARSER_U64 { k = CLAP_PARSER_RANGED_U64; }
+    jodi k != CLAP_PARSER_RANGED_I64 {
+      jodi k != CLAP_PARSER_RANGED_U64 {
+        dhoro e: songkhya = cl_value_parser_name_error(name);
+      }
+    }
+    ferot ValueParser { st: cl_value_parser_buf(k, lo, hi, 1) };
+  }
+
+
+
+}
+bastobayon Arg {
+  kaj value_parser(&bodlano ami, vp: &ValueParser) -> Arg {
+    dhoro k: songkhya = cl_w(vp.st, 0);
+    dhoro a: songkhya = cl_wset(ami.st, 40, k);
+    dhoro b: songkhya = cl_awset(ami.st, 100, cl_w(vp.st, 1));
+    dhoro c: songkhya = cl_awset(ami.st, 101, cl_w(vp.st, 2));
+    dhoro d: songkhya = cl_awset(ami.st, 102, cl_w(vp.st, 3));
+    jodi k == CLAP_PARSER_OS_STRING { dhoro e: songkhya = cl_awset(ami.st, 83, 1); }
+    jodi k == CLAP_PARSER_PATH_BUF {
+      dhoro e: songkhya = cl_awset(ami.st, 83, 1);
+      jodi cl_w(ami.st, 46) == 0 { dhoro f: songkhya = cl_wset(ami.st, 46, CLAP_HINT_ANY_PATH); }
+    }
+    ferot Arg { st: ami.st };
+  }
+
+
+}
+// ---- typed try-getters with downcast (Step 5 C) ----
+// Upstream try_get_one::<T> returns MatchesError::Downcast when
+// the stored type differs from T, UnknownArgument for unknown
+// ids. Pirbaba form: 1 present, 0 absent, -1 unknown id,
+// -2 downcast (parser-kind family mismatch). Families:
+// 0 string, 1 i64, 2 u64, 3 f64, 4 bool, 5 os_string.
+kaj cl_parser_family(jarg: songkhya) -> songkhya {
+  dhoro kind: songkhya = cl_w(jarg, 40);
+  jodi kind == CLAP_PARSER_I64 { ferot 1; }
+  jodi kind == CLAP_PARSER_RANGED_I64 { ferot 1; }
+  jodi kind == CLAP_PARSER_U64 { ferot 2; }
+  jodi kind == CLAP_PARSER_RANGED_U64 { ferot 2; }
+  jodi kind == CLAP_PARSER_F64 { ferot 3; }
+  jodi kind == CLAP_PARSER_BOOL { ferot 4; }
+  jodi kind == CLAP_PARSER_BOOLISH { ferot 4; }
+  jodi kind == CLAP_PARSER_OS_STRING { ferot 5; }
+  jodi kind == CLAP_PARSER_PATH_BUF { ferot 5; }
+  dhoro act: songkhya = cl_w(jarg, 12);
+  jodi act == CLAP_ACTION_SET_TRUE { ferot 4; }
+  jodi act == CLAP_ACTION_SET_FALSE { ferot 4; }
+  ferot 0;
+}
+kaj cl_family_name(fam: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi fam == 1 { ferot cl_jog(out, "i64"); }
+  jodi fam == 2 { ferot cl_jog(out, "u64"); }
+  jodi fam == 3 { ferot cl_jog(out, "f64"); }
+  jodi fam == 4 { ferot cl_jog(out, "bool"); }
+  jodi fam == 5 { ferot cl_jog(out, "OsString"); }
+  ferot cl_jog(out, "String");
+}
+// upstream MatchesError Display forms
+kaj clap_matches_error_downcast(expected_fam: songkhya, actual_fam: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro a: songkhya = cl_jog(out, "Could not downcast to ");
+  dhoro b: songkhya = cl_family_name(expected_fam, out);
+  dhoro c: songkhya = cl_jog(out, ", need to downcast to ");
+  dhoro d: songkhya = cl_family_name(actual_fam, out);
+  dhoro e: songkhya = cl_jog(out, "\n");
+  ferot 0;
+}
+kaj clap_matches_error_unknown(out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  ferot cl_jog(out, "Unknown argument or group id.  Make sure you are using the argument id and not the short or long flags\n");
+}
+// 0 = family matches (or id is a group / not an arg), -2 downcast.
+// Also writes the actual family to actual_out when arg found.
+kaj cl_try_family_check(m: songkhya, id: &lekha, want_fam: songkhya, actual_out: &bodlano songkhya) -> songkhya {
+  dhoro cmd: songkhya = cl_w(m, 0);
+  jodi cmd == 0 { ferot 0; }
+  dhoro jarg: songkhya = cl_find_arg_id(cmd, cl_lekha_ptr(id), id.doirgho());
+  jodi jarg == 0 { ferot 0; }
+  dhoro fam: songkhya = cl_parser_family(jarg);
+  onirapod {
+    dhoro t: songkhya = lekho64(dhar_thikana(actual_out), 0, fam);
+  }
+  jodi fam == want_fam { ferot 0; }
+  ferot 0 - 2;
+}
+bastobayon ArgMatches {
+  kaj try_get_one_i64(&ami, id: &lekha, out: &bodlano songkhya) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 1, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.contains_id(id) == mittha { ferot 0; }
+    dhoro v: songkhya = ami.get_one_i64(id, 0);
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, v); }
+    ferot 1;
+  }
+  kaj try_get_one_u64(&ami, id: &lekha, out: &bodlano songkhya) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 2, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.contains_id(id) == mittha { ferot 0; }
+    dhoro v: songkhya = ami.get_one_u64(id, 0);
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, v); }
+    ferot 1;
+  }
+  kaj try_get_one_f64(&ami, id: &lekha, out: &bodlano doshomik64) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 3, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.contains_id(id) == mittha { ferot 0; }
+    dhoro v: doshomik64 = ami.get_one_f64(id, 0.0);
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, doshomik64_bit(v)); }
+    ferot 1;
+  }
+  kaj try_get_one_bool(&ami, id: &lekha, out: &bodlano bul) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 4, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.contains_id(id) == mittha { ferot 0; }
+    dhoro v: bul = ami.get_one_bool(id, mittha);
+    dhoro bodlano x: songkhya = 0;
+    jodi v { x = 1; }
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, x); }
+    ferot 1;
+  }
+  kaj try_get_one_os(&ami, id: &lekha, out: &bodlano OsString) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 5, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    jodi ami.get_one_os(id, out) { ferot 1; }
+    ferot 0;
+  }
+  // actual stored family for an id (for downcast messages), -1 unknown
+
+}
+// Free-function forms (Step 5): the released compiler has a
+// total impl-method cap (~512 incl. std; CL36) and pirbaba-clap
+// is within ~13 methods of it, so secondary Step 5 API ships as
+// free functions instead of methods.
+kaj clap_is_sequence_width(cmd: &Command) -> bul {
+  jodi cl_w(cmd.st, 65) == 1 { ferot sotto; }
+  ferot mittha;
+}
+kaj clap_arg_is_default_os(a: &Arg) -> bul {
+  jodi cl_aw(a.st, 84) == 1 { ferot sotto; }
+  jodi cl_aw(a.st, 85) == 1 { ferot sotto; }
+  ferot mittha;
+}
+kaj clap_arg_default_value_os_add(a: &bodlano Arg, v: &OsString) -> Arg {
+  dhoro p: songkhya = cl_dup(cl_w(v.st, 0), cl_w(v.st, 1));
+  dhoro x: songkhya = cl_arr_push(a.st, 37, 38, 39, p);
+  dhoro y: songkhya = cl_arr_push(a.st, 37, 38, 39, cl_w(v.st, 1));
+  dhoro z: songkhya = cl_awset(a.st, 85, 1);
+  ferot Arg { st: a.st };
+}
+kaj clap_value_parser_ranged_i64(lo: songkhya, hi: songkhya) -> ValueParser {
+  ferot ValueParser { st: cl_value_parser_buf(CLAP_PARSER_RANGED_I64, lo, hi, 1) };
+}
+kaj clap_value_parser_ranged_u64(lo: songkhya, hi: songkhya) -> ValueParser {
+  ferot ValueParser { st: cl_value_parser_buf(CLAP_PARSER_RANGED_U64, lo, hi, 1) };
+}
+kaj clap_value_parser_kind_of(vp: &ValueParser) -> songkhya { ferot cl_w(vp.st, 0); }
+kaj clap_value_family(m: &ArgMatches, id: &lekha) -> songkhya {
+  dhoro cmd: songkhya = cl_w(m.st, 0);
+  jodi cmd == 0 { ferot 0 - 1; }
+  dhoro jarg: songkhya = cl_find_arg_id(cmd, cl_lekha_ptr(id), id.doirgho());
+  jodi jarg == 0 { ferot 0 - 1; }
+  ferot cl_parser_family(jarg);
+}
+// Man per-section renderers (Step 5 A). Free functions, not
+// methods (CL36 method cap). Each emits the roff preamble
+// first, exactly like upstream clap_mangen single-section
+// calls, and does not apply render()'s section conditions.
+// clap_man_render_version_section returns -1 when the command
+// has no version (upstream panics; documented divergence).
+kaj clap_man_render_title(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_title(man.st, out);
+}
+kaj clap_man_render_name_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_name(man.st, out);
+}
+kaj clap_man_render_synopsis_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_synopsis(man.st, out);
+}
+kaj clap_man_render_description_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_description(man.st, out);
+}
+kaj clap_man_render_options_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_options(man.st, out);
+}
+kaj clap_man_render_subcommands_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_subcommands(man.st, out);
+}
+kaj clap_man_render_extra_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_extra(man.st, out);
+}
+kaj clap_man_render_version_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_version(man.st, out);
+}
+kaj clap_man_render_authors_section(man: &Man, out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = cl_man_preamble(out);
+  ferot cl_man_sec_authors(man.st, out);
+}
+// Man::generate_to equivalent: write this one page into dir,
+// returns 1 on success, negative on error.
+kaj clap_man_generate_to(man: &Man, dir: &lekha) -> songkhya {
+  dhoro bodlano page: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano page);
+  dhoro n: songkhya = cl_man_render(man.st, &bodlano page);
+  dhoro bodlano path: nijlekha = nijlekha_notun();
+  dhoro p0: songkhya = nijlekha_shuru(&bodlano path);
+  dhoro p1: songkhya = cl_jog_ptr(&bodlano path, cl_lekha_ptr(dir), dir.doirgho());
+  dhoro p2: songkhya = cl_jog(&bodlano path, "/");
+  dhoro p3: songkhya = cl_man_title(cl_w(man.st, 0), &bodlano path);
+  dhoro p4: songkhya = cl_jog(&bodlano path, ".");
+  jodi cl_w(man.st, 4) > 0 { dhoro p5: songkhya = cl_jog_ptr(&bodlano path, cl_w(man.st, 3), cl_w(man.st, 4)); }
+  nahole { dhoro p5: songkhya = cl_jog(&bodlano path, "1"); }
+  dhoro w: songkhya = cl_write_file(cl_nij_ptr(&path), nijlekha_doirgho(&path), cl_nij_ptr(&page), nijlekha_doirgho(&page));
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano page);
+  dhoro fr2: songkhya = nijlekha_mukto(&bodlano path);
+  jodi w < 0 { ferot w; }
+  ferot 1;
+}
+// Command.subcommand_help_heading equivalent (free function,
+// CL36): heading text for the subcommands section in help/man
+// and the synopsis subcommand word when no value_name is set.
+kaj clap_subcommand_help_heading(cmd: &bodlano Command, v: &lekha) -> Command {
+  dhoro z: songkhya = cl_set_lekha(cmd.st, 67, 68, v);
+  ferot Command { st: cmd.st };
+}
+// ---- value_parser! macro (Step 5 D) ----
+// Upstream value_parser!(u64) takes a type token; Pirbaba macro
+// args are expressions (CL28), so the Pirbaba form takes the type
+// name as a string and yields a ValueParser handle:
+//   dhoro vp: ValueParser = value_parser!("i64");
+//   dhoro a: Arg = cmd.arg_new("n").long("n").value_parser(&vp);
+//   dhoro vp2: ValueParser = value_parser!("ranged_i64", 1, 10);
+macro value_parser {
+  ($t) => { ValueParser::from_name($t) };
+  ($t, $lo, $hi) => { ValueParser::from_name_range($t, $lo, $hi) }
+}
+kaj clap_next_display_order(cmd: &bodlano Command, n: songkhya) -> Command {
+  jodi n < 0 {
+    dhoro z: songkhya = cl_wset(cmd.st, 73, 0);
+  } nahole {
+    dhoro z: songkhya = cl_wset(cmd.st, 72, n);
+    dhoro z2: songkhya = cl_wset(cmd.st, 73, 1);
+  }
+  ferot Command { st: cmd.st };
+}
+kaj clap_poroborti_dekhanor_krom(cmd: &bodlano Command, n: songkhya) -> Command {
+  ferot clap_next_display_order(cmd, n);
+}
+// ---- Step 16 residue A free-function API (CL36: no new
+// impl methods; upstream spellings are
+// Command::allow_missing_positional /
+// Arg::value_terminator + getters) ----
+// allow_missing_positional: the second-to-last positional
+// may be skipped when the next token looks like a new
+// argument or a subcommand (or is absent), reserving the
+// last positional (upstream missing_pos).
+kaj clap_command_allow_missing_positional(cmd: &bodlano Command, v: bul) -> Command {
+  dhoro bodlano x: songkhya = 0;
+  jodi v { x = 1; }
+  dhoro z: songkhya = cl_cwset(cmd.st, 94, x);
+  ferot Command { st: cmd.st };
+}
+kaj clap_adeshe_harano_obosthan_onumoti(cmd: &bodlano Command, v: bul) -> Command {
+  ferot clap_command_allow_missing_positional(cmd, v);
+}
+kaj clap_command_is_allow_missing_positional_set(cmd: &Command) -> bul {
+  jodi cl_cw(cmd.st, 94) == 1 { ferot sotto; }
+  ferot mittha;
+}
+kaj clap_adeshe_harano_obosthan_onumoti_ache(cmd: &Command) -> bul {
+  ferot clap_command_is_allow_missing_positional_set(cmd);
+}
+// value_terminator: token that ends this arg's values and
+// is consumed, not stored (separate option values and
+// positional values; `--` counts for a positional whose
+// terminator is "--"). An empty terminator is real.
+kaj clap_arg_value_terminator(jarg: &bodlano Arg, v: &lekha) -> Arg {
+  dhoro z: songkhya = cl_set_lekha_slot(jarg.st, 109, 110, v, 63);
+  ferot Arg { st: jarg.st };
+}
+kaj clap_juktir_man_shesh_chinho(jarg: &bodlano Arg, v: &lekha) -> Arg {
+  ferot clap_arg_value_terminator(jarg, v);
+}
+kaj clap_arg_get_value_terminator(jarg: &Arg, out: &bodlano nijlekha) -> bul {
+  jodi cl_aw(jarg.st, 109) == 0 { ferot mittha; }
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro n: songkhya = cl_jog_ptr(out, cl_aw(jarg.st, 109), cl_aw(jarg.st, 110));
+  ferot sotto;
+}
+kaj clap_juktir_man_shesh_chinho_nao(jarg: &Arg, out: &bodlano nijlekha) -> bul {
+  ferot clap_arg_get_value_terminator(jarg, out);
+}
+// Step 17: clearing the terminator (upstream
+// value_terminator(None)); after this the token is an
+// ordinary value again and the getter reports unset
+kaj clap_arg_value_terminator_clear(jarg: &bodlano Arg) -> Arg {
+  ferot jarg.value_terminator_clear();
+}
+kaj clap_juktir_man_shesh_chinho_muchho(jarg: &bodlano Arg) -> Arg {
+  ferot clap_arg_value_terminator_clear(jarg);
+}
+// Command::args_override_self: later occurrences of any
+// arg override earlier ones instead of conflicting.
+kaj clap_command_args_override_self(cmd: &bodlano Command, v: bul) -> Command {
+  dhoro bodlano x: songkhya = 0;
+  jodi v { x = 1; }
+  dhoro z: songkhya = cl_cwset(cmd.st, 95, x);
+  ferot Command { st: cmd.st };
+}
+kaj clap_adeshe_jukti_nijeke_bodlay(cmd: &bodlano Command, v: bul) -> Command {
+  ferot clap_command_args_override_self(cmd, v);
+}
+kaj clap_command_is_args_override_self(cmd: &Command) -> bul {
+  jodi cl_cw(cmd.st, 95) == 1 { ferot sotto; }
+  ferot mittha;
+}
+kaj clap_adeshe_jukti_nijeke_bodlay_ache(cmd: &Command) -> bul {
+  ferot clap_command_is_args_override_self(cmd);
+}
+// ---- Step 6 C free-function API (CL36: impl-method cap is
+// exactly full at 0.5.0, so new surface ships as free
+// functions until the compiler cap lifts) ----
+// Upstream get_matches_mut / try_get_matches_from_mut exist
+// because the plain forms consume self; Pirbaba Command is a
+// shared handle, so every form is already reusable — these
+// are honest aliases, re-parse tested in tests/cases.
+kaj clap_try_get_matches_from_mut(cmd: &bodlano Command, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError> {
+  ferot cmd.try_get_matches_from(argv);
+}
+kaj clap_chesta_mil_nao_hote_bodlano(cmd: &bodlano Command, argv: &vektor<nijlekha>) -> folafol<ArgMatches, ClapError> {
+  ferot cmd.try_get_matches_from(argv);
+}
+kaj clap_get_matches_mut(cmd: &bodlano Command) -> ArgMatches {
+  ferot cmd.get_matches();
+}
+kaj clap_mil_nao_bodlano(cmd: &bodlano Command) -> ArgMatches {
+  ferot cmd.get_matches();
+}
+kaj clap_command_display_order(cmd: &Command) -> songkhya {
+  jodi cl_w(cmd.st, 28) != 0 {
+    dhoro z: songkhya = cl_disp_finalize(cl_w(cmd.st, 28));
+  }
+  ferot cl_cmd_disp_ord(cmd.st);
+}
+// ---- Step 6 A public API (free functions, CL36 cap) ----
+// Upstream spelling is Arg::add(ArgValueCompleter::new(f)) /
+// ArgValueCandidates / PathCompleter and
+// Command::add(SubcommandCandidates); Pirbaba spelling:
+//   dhoro c: CompletionCandidate = clap_candidate_new("fast");
+//   dhoro z: songkhya = clap_arg_add_candidate(&bodlano arg, &c);
+//   dhoro z2: songkhya = clap_arg_value_completer(&bodlano arg, my_fn);
+//   kaj my_fn(ctx: songkhya) -> songkhya {
+//     dhoro i: songkhya = clap_completer_arg_index(ctx);
+//     ferot clap_completer_push_value(ctx, "candidate");
+//   }
+kaj clap_candidate_new(v: &lekha) -> CompletionCandidate {
+  dhoro buf: songkhya = cl_buf_notun(12);
+  dhoro z: songkhya = cl_set_lekha(buf, 0, 1, v);
+  ferot CompletionCandidate { st: buf };
+}
+kaj clap_candidate_help(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya {
+  ferot cl_set_lekha(cand.st, 2, 3, v);
+}
+kaj clap_candidate_id(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya {
+  ferot cl_set_lekha(cand.st, 4, 5, v);
+}
+kaj clap_candidate_tag(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya {
+  ferot cl_set_lekha(cand.st, 6, 7, v);
+}
+kaj clap_candidate_display_order(cand: &bodlano CompletionCandidate, n: songkhya) -> songkhya {
+  jodi n < 0 {
+    ferot cl_wset(cand.st, 10, 0);
+  }
+  dhoro z: songkhya = cl_wset(cand.st, 8, n);
+  ferot cl_wset(cand.st, 10, 1);
+}
+kaj clap_candidate_hide(cand: &bodlano CompletionCandidate, v: bul) -> songkhya {
+  dhoro bodlano x: songkhya = 0;
+  jodi v { x = 1; }
+  ferot cl_wset(cand.st, 9, x);
+}
+kaj clap_arg_add_candidate(jarg: &bodlano Arg, cand: &CompletionCandidate) -> songkhya {
+  // static ArgValueCandidates entry (prefix-filtered)
+  dhoro hdr: songkhya = cl_buf_notun(4);
+  dhoro a: songkhya = cl_wset(hdr, 0, cl_aw(jarg.st, 94));
+  dhoro b: songkhya = cl_wset(hdr, 1, cl_aw(jarg.st, 95));
+  dhoro c: songkhya = cl_wset(hdr, 2, cl_aw(jarg.st, 96));
+  dhoro z: songkhya = cl_cand_list_push(hdr, cand.st);
+  dhoro d: songkhya = cl_awset(jarg.st, 94, cl_w(hdr, 0));
+  dhoro e: songkhya = cl_awset(jarg.st, 95, cl_w(hdr, 1));
+  dhoro f: songkhya = cl_awset(jarg.st, 96, cl_w(hdr, 2));
+  ferot cl_aw(jarg.st, 95) / 12;
+}
+kaj clap_arg_value_completer(jarg: &bodlano Arg, f: fn(songkhya) -> songkhya) -> songkhya {
+  // lazy ArgValueCompleter: output is not prefix-filtered
+  onirapod {
+    dhoro code: songkhya = fn_code(f);
+    dhoro env: songkhya = fn_env(f);
+    dhoro a: songkhya = cl_awset(jarg.st, 86, code);
+    dhoro b: songkhya = cl_awset(jarg.st, 87, env);
+  }
+  ferot 0;
+}
+kaj clap_arg_path_completer(jarg: &bodlano Arg, hint: songkhya) -> songkhya {
+  // PathCompleter: hint is CLAP_HINT_ANY_PATH / FILE_PATH /
+  // DIR_PATH / EXECUTABLE_PATH; 0 clears
+  ferot cl_awset(jarg.st, 97, hint);
+}
+kaj clap_candidate_add_prefix(cand: &bodlano CompletionCandidate, prefix: &lekha) -> songkhya {
+  // Step 13: upstream CompletionCandidate::add_prefix
+  dhoro bodlano val: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano val);
+  dhoro a: songkhya = cl_jog_ptr(&bodlano val, cl_lekha_ptr(prefix), prefix.doirgho());
+  dhoro b: songkhya = cl_jog_ptr(&bodlano val, cl_w(cand.st, 0), cl_w(cand.st, 1));
+  dhoro c: songkhya = cl_wset(cand.st, 0, cl_dup(cl_nij_ptr(&val), nijlekha_doirgho(&val)));
+  dhoro d: songkhya = cl_wset(cand.st, 1, nijlekha_doirgho(&val));
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano val);
+  ferot 0;
+}
+kaj clap_arg_path_stdio(jarg: &bodlano Arg) -> songkhya {
+  // Step 13: upstream PathCompleter::stdio (adds "-" / "stdio"
+  // when the current value is empty)
+  ferot cl_awset(jarg.st, 106, 1);
+}
+kaj clap_arg_path_current_dir(jarg: &bodlano Arg, dir: &lekha) -> songkhya {
+  // Step 13: upstream PathCompleter::current_dir override
+  ferot cl_set_lekha_slot(jarg.st, 107, 108, dir, 63);
+}
+kaj clap_arg_path_extension(jarg: &bodlano Arg, ext: &lekha) -> songkhya {
+  // PathCompleter::file_extensions entry (no leading dot);
+  // list header is slots 98/104/105 (extension slots)
+  dhoro hdr: songkhya = cl_buf_notun(4);
+  dhoro a: songkhya = cl_wset(hdr, 0, cl_aw(jarg.st, 98));
+  dhoro b: songkhya = cl_wset(hdr, 1, cl_aw(jarg.st, 104));
+  dhoro c: songkhya = cl_wset(hdr, 2, cl_aw(jarg.st, 105));
+  dhoro z: songkhya = cl_pair_push(hdr, 0, ext);
+  dhoro d: songkhya = cl_awset(jarg.st, 98, cl_w(hdr, 0));
+  dhoro e: songkhya = cl_awset(jarg.st, 104, cl_w(hdr, 1));
+  dhoro f: songkhya = cl_awset(jarg.st, 105, cl_w(hdr, 2));
+  ferot cl_aw(jarg.st, 104) / 2;
+}
+kaj clap_command_subcommand_completer(cmd: &bodlano Command, f: fn(songkhya) -> songkhya) -> songkhya {
+  onirapod {
+    dhoro code: songkhya = fn_code(f);
+    dhoro env: songkhya = fn_env(f);
+    dhoro a: songkhya = cl_cwset(cmd.st, 84, code);
+    dhoro b: songkhya = cl_wset(cmd.st, 70, env);
+  }
+  ferot 0;
+}
+kaj clap_command_add_sub_candidate(cmd: &bodlano Command, cand: &CompletionCandidate) -> songkhya {
+  dhoro hdr: songkhya = cl_buf_notun(4);
+  dhoro a: songkhya = cl_wset(hdr, 0, cl_w(cmd.st, 74));
+  dhoro b: songkhya = cl_wset(hdr, 1, cl_w(cmd.st, 75));
+  dhoro c: songkhya = cl_wset(hdr, 2, cl_w(cmd.st, 76));
+  dhoro z: songkhya = cl_cand_list_push(hdr, cand.st);
+  dhoro d: songkhya = cl_wset(cmd.st, 74, cl_w(hdr, 0));
+  dhoro e: songkhya = cl_wset(cmd.st, 75, cl_w(hdr, 1));
+  dhoro f: songkhya = cl_wset(cmd.st, 76, cl_w(hdr, 2));
+  ferot cl_w(cmd.st, 75) / 12;
+}
+kaj clap_completer_arg_index(ctx: songkhya) -> songkhya { ferot cl_w(ctx, 2); }
+kaj clap_completer_current(ctx: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  ferot cl_jog_ptr(out, cl_w(ctx, 0), cl_w(ctx, 1));
+}
+kaj clap_completer_push(ctx: songkhya, cand: &CompletionCandidate) -> songkhya {
+  ferot cl_cand_list_push(cl_w(ctx, 3), cand.st);
+}
+kaj clap_completer_push_value(ctx: songkhya, v: &lekha) -> songkhya {
+  dhoro cand: CompletionCandidate = clap_candidate_new(v);
+  ferot cl_cand_list_push(cl_w(ctx, 3), cand.st);
+}
+kaj clap_arg_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya {
+  dhoro a: songkhya = cl_arr_push_slot(jarg.st, 90, 91, 92, c, 63);
+  dhoro b: songkhya = cl_arr_push_slot(jarg.st, 90, 91, 92, 0, 63);
+  ferot cl_aw(jarg.st, 91) / 2;
+}
+kaj clap_arg_visible_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya {
+  dhoro a: songkhya = cl_arr_push_slot(jarg.st, 90, 91, 92, c, 63);
+  dhoro b: songkhya = cl_arr_push_slot(jarg.st, 90, 91, 92, 1, 63);
+  ferot cl_aw(jarg.st, 91) / 2;
+}

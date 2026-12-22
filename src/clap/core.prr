@@ -1,0 +1,1665 @@
+// pirbaba-clap internal module: core
+// Constants, handle structs, buffer offsets, arena, hash table, Unicode width.
+// Spliced by src/lib.prr in original source order (CL52:
+// per-module source cap ~1 MiB on Pirbaba 0.13.1). Internal
+// splice unit, not a standalone import: names are global
+// after splicing and earlier modules must come first.
+
+// ---- action constants (clap ArgAction) ----
+sthir CLAP_ACTION_SET: songkhya = 0;
+sthir CLAP_ACTION_SET_TRUE: songkhya = 1;
+sthir CLAP_ACTION_COUNT: songkhya = 2;
+sthir CLAP_ACTION_APPEND: songkhya = 3;
+sthir CLAP_ACTION_SET_FALSE: songkhya = 4;
+sthir CLAP_ACTION_HELP: songkhya = 5;
+sthir CLAP_ACTION_VERSION: songkhya = 6;
+// Step 17: distinct HelpShort / HelpLong actions (upstream
+// ArgAction::HelpShort always renders short help, HelpLong
+// always long help, whatever flag spelling invoked them;
+// plain Help follows the spelling: long flag / positional
+// index = long, short flag = short).
+sthir CLAP_ACTION_HELP_SHORT: songkhya = 7;
+sthir CLAP_ACTION_HELP_LONG: songkhya = 8;
+sthir kaj_boshao: songkhya = 0;
+sthir kaj_sotto_boshao: songkhya = 1;
+sthir kaj_gona: songkhya = 2;
+sthir kaj_jog_koro: songkhya = 3;
+sthir kaj_mittha_boshao: songkhya = 4;
+sthir kaj_sahajjo: songkhya = 5;
+sthir kaj_shongskoron: songkhya = 6;
+sthir kaj_sahajjo_chhoto: songkhya = 7;
+sthir kaj_sahajjo_lomba: songkhya = 8;
+স্থির কাজ_বসাও: সংখ্যা = ০;
+স্থির কাজ_সত্য_বসাও: সংখ্যা = ১;
+স্থির কাজ_গণনা: সংখ্যা = ২;
+স্থির কাজ_যোগ_করো: সংখ্যা = ৩;
+স্থির কাজ_মিথ্যা_বসাও: সংখ্যা = ৪;
+স্থির কাজ_সাহায্য: সংখ্যা = ৫;
+স্থির কাজ_সংস্করণ: সংখ্যা = ৬;
+স্থির কাজ_সাহায্য_ছোট: সংখ্যা = ৭;
+স্থির কাজ_সাহায্য_লম্বা: সংখ্যা = ৮;
+
+// ---- error kinds (clap ErrorKind, all 17 upstream kinds) ----
+// Step 6 C: EMPTY_VALUE / VALUE_PARSER / TOO_MANY_OCCURRENCES
+// were extra kinds upstream does not have; they are now aliases
+// of the upstream kind for the same failure (empty_value is
+// InvalidValue, multiple-use is ArgumentConflict, value-parser
+// failures are ValueValidation), keeping source compatibility.
+sthir CLAP_ERR_UNKNOWN_ARGUMENT: songkhya = 1;
+sthir CLAP_ERR_INVALID_VALUE: songkhya = 2;
+sthir CLAP_ERR_EMPTY_VALUE: songkhya = 2;
+sthir CLAP_ERR_WRONG_NUMBER_OF_VALUES: songkhya = 4;
+sthir CLAP_ERR_VALUE_VALIDATION: songkhya = 5;
+sthir CLAP_ERR_TOO_MANY_VALUES: songkhya = 6;
+sthir CLAP_ERR_TOO_FEW_VALUES: songkhya = 7;
+sthir CLAP_ERR_VALUE_PARSER: songkhya = 5;
+sthir CLAP_ERR_MISSING_REQUIRED_ARGUMENT: songkhya = 9;
+sthir CLAP_ERR_MISSING_SUBCOMMAND: songkhya = 10;
+sthir CLAP_ERR_INVALID_SUBCOMMAND: songkhya = 11;
+sthir CLAP_ERR_NO_EQUALS: songkhya = 12;
+sthir CLAP_ERR_DISPLAY_HELP: songkhya = 13;
+sthir CLAP_ERR_DISPLAY_VERSION: songkhya = 14;
+sthir CLAP_ERR_DISPLAY_HELP_ON_MISSING: songkhya = 15;
+sthir CLAP_ERR_IO: songkhya = 16;
+sthir CLAP_ERR_FORMAT: songkhya = 17;
+sthir CLAP_ERR_ARGUMENT_CONFLICT: songkhya = 18;
+sthir CLAP_ERR_TOO_MANY_OCCURRENCES: songkhya = 18;
+sthir CLAP_ERR_INVALID_UTF8: songkhya = 20;
+// colour choice (clap ColorChoice)
+sthir CLAP_COLOR_AUTO: songkhya = 0;
+sthir CLAP_COLOR_ALWAYS: songkhya = 1;
+sthir CLAP_COLOR_NEVER: songkhya = 2;
+// shells (clap_complete Shell)
+sthir CLAP_SHELL_BASH: songkhya = 0;
+sthir CLAP_SHELL_ZSH: songkhya = 1;
+sthir CLAP_SHELL_FISH: songkhya = 2;
+sthir CLAP_SHELL_ELVISH: songkhya = 3;
+sthir CLAP_SHELL_POWERSHELL: songkhya = 4;
+// value_hint (clap ValueHint subset)
+sthir CLAP_HINT_UNKNOWN: songkhya = 0;
+sthir CLAP_HINT_ANY_PATH: songkhya = 1;
+sthir CLAP_HINT_FILE_PATH: songkhya = 2;
+sthir CLAP_HINT_DIR_PATH: songkhya = 3;
+sthir CLAP_HINT_EXECUTABLE_PATH: songkhya = 4;
+sthir CLAP_HINT_COMMAND_NAME: songkhya = 5;
+sthir CLAP_HINT_COMMAND_STRING: songkhya = 6;
+sthir CLAP_HINT_COMMAND_WITH_ARGUMENTS: songkhya = 7;
+sthir CLAP_HINT_USERNAME: songkhya = 8;
+sthir CLAP_HINT_HOSTNAME: songkhya = 9;
+sthir CLAP_HINT_URL: songkhya = 10;
+sthir CLAP_HINT_EMAIL_ADDRESS: songkhya = 11;
+sthir CLAP_HINT_OTHER: songkhya = 12;
+// value_parser kinds (Step 2 typed values)
+sthir CLAP_PARSER_STRING: songkhya = 0;
+sthir CLAP_PARSER_I64: songkhya = 1;
+sthir CLAP_PARSER_U64: songkhya = 2;
+sthir CLAP_PARSER_RANGED_I64: songkhya = 3;
+sthir CLAP_PARSER_RANGED_U64: songkhya = 4;
+sthir CLAP_PARSER_F64: songkhya = 5;
+sthir CLAP_PARSER_BOOL: songkhya = 6;
+sthir CLAP_PARSER_BOOLISH: songkhya = 7;
+sthir CLAP_PARSER_CUSTOM: songkhya = 8;
+sthir CLAP_PARSER_NON_EMPTY_STRING: songkhya = 9;
+sthir CLAP_PARSER_VALUE_ENUM: songkhya = 10;
+sthir CLAP_PARSER_OS_STRING: songkhya = 11;
+sthir CLAP_PARSER_PATH_BUF: songkhya = 12;
+// value_source (clap ValueSource, Step 1 subset)
+sthir CLAP_SOURCE_NONE: songkhya = 0;
+sthir CLAP_SOURCE_COMMAND_LINE: songkhya = 1;
+sthir CLAP_SOURCE_DEFAULT: songkhya = 2;
+sthir CLAP_SOURCE_ENV: songkhya = 3;
+sthir utso_poribesh: songkhya = 3;
+
+// CL52 split: `st` was `gopon` (file-private) in the single-
+// file library. Pirbaba field privacy is per defining file
+// with no pub(crate)/friend form (LANGUAGE.md section 4), so
+// a multi-module library cannot keep it: every module reads
+// `.st` and builds handle literals. Dropping `gopon` is an
+// additive widening only -- existing consumer code and
+// outputs are unchanged, but `st` is now reachable (and
+// forgeable) from consumer code. Treat it as internal.
+kathamo Command { st: songkhya }
+kathamo Arg { st: songkhya }
+kathamo ArgMatches { st: songkhya }
+kathamo ClapError { st: songkhya }
+kathamo ArgGroup { st: songkhya }
+kathamo Man { st: songkhya }
+kathamo Styles { st: songkhya }
+kathamo ValueEnum { st: songkhya }
+kathamo OsString { st: songkhya }
+kathamo CompletionCandidate { st: songkhya }
+// Step 13: no render/parse-in-flight globals. Colour mode,
+// Styles and sequence-width mode are read from the Command
+// being rendered/parsed (words 43/63/65, propagated to
+// subcommands by cl_inject_globals at parse time, exactly as
+// the old globals were seeded from them); long-vs-short help
+// is an explicit parameter threaded through the renderers;
+// parse-in-flight state (last matches, only-positional,
+// remaining tokens) lives in a per-parse context buffer
+// threaded through cl_parse (see cl_entry_parse_inner);
+// dynamic-completion arg index and the completion canonical
+// list are explicit parameters; the jaro scratch is a local
+// bitmask. The only remaining static mut state is the env/tty
+// cache below (process facts, overlay-aware) and the arena
+// (one process-wide epoch by design) -- see docs/API.md
+// thread-safety for what concurrent use that still excludes.
+// Step 7 G: opt-in trilingual error/help localization. Default
+// English (0) is byte-identical to upstream clap; Bangla (1) /
+// Banglish (2) translate template phrases at render time.
+// Step 12: locale is per-Command state ONLY (Command word 30,
+// -1 = unset/inherit, see cl_cmd_locale). There is deliberately
+// no render-in-flight global copy: the old CL_LOCALE global was
+// set at parse/render entry and read at localize time, so
+// concurrent renders of separate Commands in different locales
+// bled into each other (~17% wrong-locale at 9 threads,
+// measured). Render/error paths now thread the effective
+// locale explicitly from the Command they belong to.
+sthir CLAP_LOCALE_ENGLISH: songkhya = 0;
+sthir CLAP_LOCALE_BANGLA: songkhya = 1;
+sthir CLAP_LOCALE_BANGLISH: songkhya = 2;
+sthir bhasha_ingreji: songkhya = 0;
+sthir bhasha_bangla: songkhya = 1;
+sthir bhasha_banglish: songkhya = 2;
+// Step 7 C: env cache. std env lookup opens /proc/self/environ
+// per call; help rendering did ~6 opens per render (COLUMNS +
+// NO_COLOR per arg line, strace-measured).
+// Step 10: process-wide, overlay-aware. The base environment
+// (/proc/self/environ) is immutable for the life of the process
+// and tty-ness/width are treated as stable, so the cached
+// COLUMNS width / NO_COLOR colour result stay valid across
+// renders -- UNLESS the std env overlay has an entry for that
+// name (env_set/env_remove via poribesh_bosao/poribesh_muchho),
+// in which case every use recomputes through the overlay
+// (cheap: overlay hits never open /proc). An overlay entry is
+// never deleted (removal flips its state), so once a name is
+// touched the cache is bypassed for it forever: overlay changes
+// between renders are always honoured. Accepted staleness:
+// terminal resize / fd redirection after the first render.
+// Step 13: the old CL_CACHE_ON nesting counter was never
+// read by the width/colour cache (overlay presence alone
+// gates it), so it and its begin/end calls are gone; the two
+// cached values remain process-wide (see above). Concurrent
+// first renders may both compute and store the same value:
+// the stored result is a pure function of the immutable base
+// environment and tty-ness, so the race is benign (one word,
+// same value), unlike the render-state globals removed here.
+static mut CL_CACHE_WIDTH: i64 = 0 - 1;
+static mut CL_CACHE_COLOR: i64 = 0 - 1;
+// style slots (clap builder::styling::Styles fields)
+sthir CLAP_STYLE_HEADER: songkhya = 0;
+sthir CLAP_STYLE_USAGE: songkhya = 1;
+sthir CLAP_STYLE_LITERAL: songkhya = 2;
+sthir CLAP_STYLE_PLACEHOLDER: songkhya = 3;
+sthir CLAP_STYLE_ERROR: songkhya = 4;
+sthir CLAP_STYLE_VALID: songkhya = 5;
+sthir CLAP_STYLE_INVALID: songkhya = 6;
+sthir CLAP_STYLE_CONTEXT: songkhya = 7;
+sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
+
+// ---- buffer word offsets ----
+// Step 15 buf shrink: Arg/Command are an 80-word core plus a
+// lazily allocated extension for rare fields at logical
+// indices >= 80 (see cl_fld/cl_aw/cl_cw). Hot fields formerly
+// at indices >= 80 were swapped into rare core slots; the
+// rare fields they displaced live at the vacated extension
+// indices. Below, core words are plain numbers and extension
+// fields are marked (ext).
+// Command core: 0 name_p 1 name_l 2 version_p 3 version_l
+//  4 about_p 5 about_l 6 author_p 7 author_l 8 args_p 9 args_n
+//  10 args_cap 11 subs_p 12 subs_n 13 subs_cap 14 usage_p
+//  15 usage_l 16 bin_p 17 bin_l 18 disable_help
+//  19 disable_version 20 arg_required_else_help 21 sub_required
+//  22 groups_p 23 groups_n 24 groups_cap
+//  25 reg_seq 26 disp_snapshot 27 disp_enabled_snapshot
+//  28 owner_cmd 29 display_order_assigned
+//  30 locale (Step 7 G: 0 English, 1 Bangla, 2 Banglish;
+//     Step 12: -1 = unset, inherit via owner_cmd word 28)
+//  31 bin_name_set (Step 12 multicall: bin slot 16/17 was set
+//     by entry dispatch / bin_name(), so an empty bin is a
+//     real empty bin name, not "unset")
+//  32 disp_finalized cache 33 assert_cached
+//  34 index block (Step 12 W5 perf: id/long/sub hash tables
+//   + short byte tables, built lazily on first lookup after
+//   parse/help, dropped on arg/sub registration; 0 = linear)
+//  35 index args_n snapshot 36 index subs_n snapshot
+//  37 propagate_version 38 disable_help_sub 39 infer_long
+//  40 infer_sub 41 override_usage_p 42 override_usage_l
+//  43 color_choice 44 term_width 45 next_heading_p 46 _l
+//  47 hide 48 display_order 49 aliases_p 50 aliases_n
+//  51 aliases_cap (alias triples: ptr,len,visible)
+//  52 max_term_width 53 help_template_p 54 _l 55 parent_cmd
+//  56 args_conflicts_subs 57 subcommand_value_name_p 58 _l
+//  59 no_binary_name 60 ignore_errors 61 allow_external_subs
+//  62 multicall 63 styles_buf 64 debug_asserts_off
+//  65 width_seq 66 built_flag 67 subcommand_heading_p 68 _l
+//  69 term_width_set 70 sub_candidates_env
+//  71 display_order_set 72 current_disp_ord 73 disp_ord_enabled
+//  74 sub_candidates_list_p 75 _n 76 _cap 77 next_reg_seq
+//  78 extension pointer (0 = no extension) 79 unused
+// Command (ext): 80 long_about_p 81 _l 82 long_version_p
+//  83 _l 84 sub_candidates_code 85 before_help_p 86 _l
+//  87 version_display_p 88 _l (Step 8: demo-add chain)
+//  89 plain_chain_p 90 _l (Step 8: demo go, no required
+//     spelling) 91 smart-usage pseudo flag 92 after_help_p
+//  93 too-many-values group-spelling count (Step 12 remainder)
+//  106 after_help_l 107 before_long_p 108 _l 109 after_long_p
+//  110 _l (94 allow_missing_positional, 95
+//     args_override_self, Step 16 residue; 96
+//     allow_negative_numbers command-level, Step 17;
+//     97 help_template_set (Step 18: empty template is a
+//     real template, not unset); 98/99 transient smart-usage
+//     111 neg_built (Step 18 remainder: allow_negative
+//     propagation build done, upstream Built for that pass);
+//     112 short_flag byte 113 long_flag_p 114 _l
+//     115 short_flag_aliases_p 116 _n 117 _cap
+//     (byte/visible pairs) 118 long_flag_aliases_p 119 _n
+//     120 _cap (ptr/len/visible triples), Step 18 remainder
+//     subcommand flag aliases)
+// Arg core: 0 id_p 1 id_l 2 long_p 3 long_l 4 short_byte
+//  5 help_p 6 help_l 7 value_name_p 8 value_name_l 9 required
+//  10 default_p 11 default_l 12 action 13 positional(-1 option)
+//  14 poss_p 15 poss_n 16 poss_cap 17 takes_value(-1 auto)
+//  18 hide 19 conflicts_p 20 conflicts_n 21 conflicts_cap
+//  (ptr/len pairs) 22 requires_p 23 requires_n 24 requires_cap
+//  25 req_unless_p 26 req_unless_n 27 req_unless_cap
+//  28 reg_seq 29 exclusive
+//  30 num_min 31 num_max (-1 = unset; -2 max = unbounded)
+//  32 delimiter_byte 33 allow_hyphen 34 require_equals
+//  35 default_missing_p 36 default_missing_l
+//  37 default_values_p 38 default_values_n 39 default_values_cap
+//  40 parser_kind 41 disp_snapshot 42 disp_enabled_snapshot
+//  43 owner_cmd 44 display_order_assigned
+//  45 explicit-args generation stamp (cl_explicit_args)
+//  46 value_hint 47 aliases_p 48 aliases_n 49 aliases_cap
+//  (ptr/len/visible triples) 50 global 51 env_p 52 env_l
+//  53 hide_env 54 hide_env_values 55 hide_default
+//  56 long_help_p 57 long_help_l 58 help_heading_p 59 _l
+//  60 display_order 61 hide_possible 62 allow_negative
+//  63 extension pointer (0 = no extension)
+//  64 overrides_p 65 overrides_n 66 overrides_cap
+//  67 custom_msg_p 68 custom_msg_l 69 last 70 trailing_var_arg
+//  71 default_if_p 72 default_if_n 73 default_if_cap
+//  (default_if entries are 6 words: cond_id p/l, cond_val p/l,
+//   default p/l)
+//  74 poss_meta_p 75 poss_meta_n 76 poss_meta_cap (4 words/value:
+//   help_p, help_l, hide, reserved; index-aligned with poss pairs)
+//  77 poss_alias_p 78 poss_alias_n 79 poss_alias_cap (4 words:
+//   value_idx, alias_p, alias_l, visible)
+// Arg (ext): 80 enum_name_p 81 enum_name_l 82 ignore_case
+//  83 os_string 84 default_os 85 defaults_os 86 completer_code
+//  87 completer_env 88 candidates_code 89 candidates_env
+//  90 short_aliases_p 91 short_aliases_n 92 short_aliases_cap
+//  (byte/visible pairs) 93 display_order_explicit
+//  94 candidates_list_p 95 _n 96 _cap
+//  97 path_completer_hint (0 none, else CLAP_HINT_* path kind)
+//  98 path_extensions_p (ptr/len pairs, no dot)
+//  99 req_unless_mode (0=present(one) 1=any 2=all)
+//  100 range_lo 101 range_hi 102 has_range 103 validator_code
+//  104 path_extensions_n 105 _cap 106 path_stdio (Step 13)
+//  107 path_current_dir_p 108 _l 111 validator_env
+//  112 next_line_help (109 value_terminator_p 110 _l,
+//     Step 16 residue; ptr 0 = unset/cleared, empty string
+//     allow_negative propagation marker, retired Step 18
+// CompletionCandidate (12 words): 0 val_p 1 val_l 2 help_p
+//  3 help_l 4 id_p 5 id_l 6 tag_p 7 tag_l 8 order 9 hidden
+//  10 order_set 11 reserved
+// ValueEnum: 0 name_p 1 name_l 2 variants_p 3 variants_n 4 cap
+//  (pairs) 5 meta_p 6 meta_n 7 meta_cap (4 words/variant as above)
+//  8 alias_p 9 alias_n 10 alias_cap (4 words as above)
+//  11 ignore_case
+// OsString: 0 bytes_p 1 bytes_l (owned copy, may be invalid UTF-8)
+// Styles: 7 slots x (code_p, code_l) at 0..13, ANSI SGR codes
+//  header usage literal placeholder error valid invalid
+// ArgGroup: 0 id_p 1 id_l 2 args_p 3 args_n 4 args_cap (pairs)
+//  5 required 6 multiple 7 conflicts_p 8 conflicts_n 9 conflicts_cap
+//  10 requires_p 11 requires_n 12 requires_cap 13 id_alias_p 14 id_alias_l
+// ArgMatches: 0 cmd 1 entries_p 2 entries_n 3 entries_cap
+//  4 sub_name_p 5 sub_name_l 6 sub_matches 7 has_sub
+//  8 next_occ 9 cur_occ 10 pending_value_err (deferred validation)
+//  11 external_subcommand marker (ids() includes "" upstream)
+//  12 pending_is_missing 13 pending_entry_idx
+//  14 pending_arg 15 pending_kind (0 valid 1 invalid 2 num_args
+//  3 multiple 4 missing) 16 pending_start 17 pending_end
+//  18 cur_idx (upstream index_of counter; entry word 5 = seq,
+//  entry word 9 = copied-from-subcommand global marker)
+//  19 presence hash table (Step 12 W5 perf, id -> record)
+//  20 presence dirty flag (entry drop/remove/rotate)
+//  entry (12 words): 0 id_p 1 id_l 2 val_p 3 val_l 4 source 5 seq
+//  6 arg_buf 7 occ 8 present-only placeholder 9 copied-global
+//  10 no-index (Step 12: group/external/placeholder entries have
+//  no upstream index; seq = -1 for those)
+//  11 delimiter continuation (Step 17: 1 = not the first
+//  segment of its raw token, so raw-value counts for
+//  num_args skip it; upstream verifies before the split)
+// ClapError: 0 kind 1 msg_p 2 msg_l 3 exit_code 4 to_stderr
+// Man: 0 cmd 1 title_p 2 title_l 3 section_p 4 section_l
+//  5 date_p 6 date_l 7 source_p 8 source_l 9 manual_p 10 manual_l
+
+// CL49 (0.13.0 regression, fixed in 0.13.1): shorashori
+// (inline) word accessors miscompiled on released 0.13.0 —
+// required/action builder writes were lost and ext-field
+// writes landed shifted (ranged lo read back garbage).
+// 0.20.0 dropped shorashori from the nine accessors as a
+// workaround. Step 17: checksum-verified 0.13.1 passes the
+// repro shapes (required/action/ranged) and in-binary
+// 568/568 with shorashori restored on all nine accessors,
+// byte-identical help/fish; inline restored. The local
+// parameter copies in cl_aw/cl_cw/cl_awset/cl_cwset stay
+// (harmless, part of the 0.20.0 workaround shape).
+// Requires Pirbaba >= 0.13.1 (0.13.0 miscompiles this).
+shorashori kaj cl_w(buf: songkhya, idx: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  onirapod { ferot poro64(buf, idx); }
+}
+shorashori kaj cl_wset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  onirapod { dhoro r: songkhya = lekho64(buf, idx, v); ferot v; }
+}
+shorashori kaj cl_b(p: songkhya, i: songkhya) -> songkhya {
+  jodi p == 0 { ferot 0; }
+  onirapod { ferot poro8(p, i); }
+}
+shorashori kaj cl_bset(p: songkhya, i: songkhya, v: songkhya) -> songkhya {
+  onirapod { ferot lekho8(p, i, v); }
+}
+// ---- Step 11: opt-in arena for long-running re-parsers ----
+// Every clap-owned allocation (word buffers, string dups,
+// growable-array storage) funnels through cl_arena_alloc.
+// Step 13 perf: with the arena off (the default) allocations
+// bump inside permanent 64 KiB chunks instead of one boraddo
+// call each (allocator lock + free-list scan per Arg/Command
+// buf and per string dup was the constant factor under every
+// rebuild-per-iteration bench mode). Nothing clap-owned was
+// ever freed, so bump allocation changes no lifetime: memory
+// is retained exactly as the old leaked boraddo blocks were,
+// minus per-block headers/fragmentation. Ranges are reserved
+// with a CAS on the chunk header, so concurrent builders on
+// separate Commands cannot be handed overlapping memory; a
+// chunk orphaned by a publication race stays valid, just
+// unreused. With the arena on, allocations bump inside retained
+// 64 KiB chunks (larger requests get an exact-size chunk) and
+// clap_arena_reset() rewinds every chunk, so the next parse
+// reuses the same memory instead of leaking ~KBs per parse.
+// There is deliberately no per-handle free: handles are shared
+// (an ArgMatches borrows Arg ids, subcommand matches nest,
+// scratch/token storage is orphaned by design), so ownership
+// of individual buffers is ambiguous; the epoch is the unit
+// of teardown. Contract: build the Command BEFORE
+// clap_arena_begin() (it then survives every reset; the few
+// parse-time writes into it -- usage prefix, bin name,
+// injected globals -- are persistent-allocated, see
+// cl_set_dup_persistent / cl_arr_push_persistent). Anything
+// allocated inside an epoch (ArgMatches, ClapError, a Command
+// built inside, builder mutations of a pre-existing handle)
+// is invalid after reset/end and must not be read; reset of a
+// fresh arena and double reset are harmless no-ops. Chunks are
+// retained at the epoch's peak footprint for reuse; they are
+// not returned to the OS. nijlekha/vektor values the caller
+// owns (out-params) are std allocations outside the arena:
+// free them with nijlekha_mukto as usual. The arena is one
+// process-wide epoch: while it is on, all clap calls must
+// be serialized (concurrent parses of separate Commands
+// need it off; see docs/API.md thread-safety).
+// Chunk layout (words): 0 next chunk, 1 data capacity bytes,
+// 2 used bytes, 3 reserved; data follows at +32 bytes.
+static mut CL_ARENA_ON: i64 = 0;
+static mut CL_ARENA_HEAD: i64 = 0;
+static mut CL_ARENA_CUR: i64 = 0;
+static mut CL_BUMP_CUR: i64 = 0;
+kaj cl_arena_on() -> songkhya { onirapod { ferot CL_ARENA_ON; } }
+// permanent bump allocation (arena off); chunk layout matches
+// the epoch arena: 0 next, 1 capacity bytes, 2 used bytes,
+// data at +32. Memory contents are unspecified: cl_buf_notun
+// zeroes defensively (CL45), dups/array storage write every
+// byte they later read.
+// Step 18 perf: chunk backing via anonymous mmap instead of
+// boraddo. boraddo zeroes the whole rounded block with a word
+// loop after unlocking (std alloc), so every 256 KiB chunk
+// refill paid a full user-space zeroing pass on top of
+// MADV_POPULATE_WRITE page faults and cl_buf_notun defensive
+// zeroing (callgrind: boraddo self ~17% of medium build Ir).
+// Anonymous mmap pages are kernel-zero, page-aligned, and
+// chunks are never freed (same lifetime as the leaked boraddo
+// blocks they replace; an orphaned publication-race chunk
+// stays valid). Failure returns 0 like boraddo.
+kaj cl_chunk_mmap(cap: songkhya) -> songkhya {
+  dhoro bodlano fresh: songkhya = 0;
+  onirapod {
+    fresh = systemcall6(9, 0, cap + 32, 3, 34, 0 - 1, 0);
+  }
+  jodi fresh <= 0 { ferot 0; }
+  ferot fresh;
+}
+kaj cl_bump_alloc(want: songkhya) -> songkhya {
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_BUMP_CUR; }
+  jodi chunk != 0 {
+    jotokkhon sotto {
+      dhoro used: songkhya = cl_w(chunk, 2);
+      jodi used + want > cl_w(chunk, 1) { thamo; }
+      dhoro bodlano prev: songkhya = 0;
+      onirapod { prev = atomic_cas(chunk, 2, used, used + want); }
+      jodi prev == used { ferot chunk + 32 + used; }
+      onirapod { dhoro pz: songkhya = cpu_pause(); }
+    }
+  }
+  // Step 14 builder-cost: chunk capacity doubles from
+  // 64 KiB to a 256 KiB ceiling as demand proves itself
+  // (a new chunk is only allocated once the previous one
+  // filled), so large builders pay fewer boraddo/madvise
+  // pairs while small programs keep the 64 KiB footprint.
+  // The populated-but-unused tail is bounded by the last
+  // chunk's capacity, as the retained chunk itself was.
+  dhoro bodlano cap: songkhya = 65536;
+  jodi chunk != 0 {
+    cap = cl_w(chunk, 1) * 2;
+    jodi cap < 65536 { cap = 65536; }
+    jodi cap > 262144 { cap = 262144; }
+  }
+  jodi want > cap { cap = want; }
+  dhoro fresh: songkhya = cl_chunk_mmap(cap);
+  jodi fresh == 0 { ferot 0; }
+  // Step 14 builder-cost: a fresh chunk is untouched brk
+  // memory; every builder allocation then pays minor page
+  // faults one page at a time as buffers are zeroed/written
+  // (arena-reuse ablation: build 3.4x faster on resident
+  // pages). MADV_POPULATE_WRITE faults the chunk in one
+  // kernel pass. Best-effort: failure (old kernel, reused
+  // resident block) is ignored and faults happen lazily as
+  // before. Address aligned down: boraddo returns base+16.
+  onirapod {
+    dhoro pg: songkhya = fresh & (0 - 4096);
+    dhoro mv: songkhya = systemcall(28, pg, cap + 32 + (fresh - pg), 23);
+  }
+  dhoro z0: songkhya = cl_wset(fresh, 0, chunk);
+  dhoro z1: songkhya = cl_wset(fresh, 1, cap);
+  dhoro z2: songkhya = cl_wset(fresh, 2, want);
+  onirapod { CL_BUMP_CUR = fresh; }
+  ferot fresh + 32;
+}
+kaj cl_arena_alloc(bytes: songkhya) -> songkhya {
+  jodi bytes < 0 { ferot 0; }
+  jodi bytes > 4611686018427387904 { ferot 0; }
+  dhoro bodlano want: songkhya = (bytes + 15) & (0 - 16);
+  jodi want < 16 { want = 16; }
+  dhoro bodlano arena_on: songkhya = 0;
+  onirapod { arena_on = CL_ARENA_ON; }
+  jodi arena_on == 0 { ferot cl_bump_alloc(want); }
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_ARENA_CUR; }
+  jotokkhon chunk != 0 {
+    dhoro used: songkhya = cl_w(chunk, 2);
+    jodi used + want <= cl_w(chunk, 1) {
+      dhoro ptr: songkhya = chunk + 32 + used;
+      dhoro z: songkhya = cl_wset(chunk, 2, used + want);
+      onirapod { CL_ARENA_CUR = chunk; }
+      // contents unspecified (reused epoch memory): the only
+      // zero-reliant caller, cl_buf_notun, zeroes defensively
+      // itself since Step 12 (CL45); dups and array storage
+      // write every byte they read. Step 13 removed the
+      // double-zeroing loop that used to run here.
+      ferot ptr;
+    }
+    chunk = cl_w(chunk, 0);
+  }
+  // no retained chunk fits: append a new one at the tail
+  dhoro bodlano cap: songkhya = 65536;
+  jodi want > cap { cap = want; }
+  dhoro fresh: songkhya = cl_chunk_mmap(cap);
+  jodi fresh == 0 { ferot 0; }
+  // pre-fault the new epoch chunk in one kernel pass, as in
+  // cl_bump_alloc (best-effort, failure ignored)
+  onirapod {
+    dhoro pg: songkhya = fresh & (0 - 4096);
+    dhoro mv: songkhya = systemcall(28, pg, cap + 32 + (fresh - pg), 23);
+  }
+  dhoro z1: songkhya = cl_wset(fresh, 1, cap);
+  dhoro bodlano head: songkhya = 0;
+  onirapod { head = CL_ARENA_HEAD; }
+  jodi head == 0 {
+    onirapod { CL_ARENA_HEAD = fresh; }
+  } nahole {
+    dhoro bodlano tail: songkhya = head;
+    jotokkhon cl_w(tail, 0) != 0 { tail = cl_w(tail, 0); }
+    dhoro z2: songkhya = cl_wset(tail, 0, fresh);
+  }
+  onirapod { CL_ARENA_CUR = fresh; }
+  dhoro z3: songkhya = cl_wset(fresh, 2, want);
+  ferot fresh + 32;
+}
+shorashori kaj cl_bump_fast(bytes: songkhya) -> songkhya {
+  jodi bytes < 0 { ferot 0; }
+  jodi bytes > 4611686018427387904 { ferot 0; }
+  dhoro bodlano want: songkhya = (bytes + 15) & (0 - 16);
+  jodi want < 16 { want = 16; }
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_BUMP_CUR; }
+  jodi chunk != 0 {
+    dhoro used: songkhya = cl_w(chunk, 2);
+    jodi used + want <= cl_w(chunk, 1) {
+      dhoro bodlano prev: songkhya = 0;
+      onirapod { prev = atomic_cas(chunk, 2, used, used + want); }
+      jodi prev == used { ferot chunk + 32 + used; }
+    }
+  }
+  ferot cl_bump_alloc(want);
+}
+shorashori kaj cl_alloc_fast(bytes: songkhya) -> songkhya {
+  dhoro bodlano arena_on: songkhya = 0;
+  onirapod { arena_on = CL_ARENA_ON; }
+  jodi arena_on != 0 { ferot cl_arena_alloc(bytes); }
+  ferot cl_bump_fast(bytes);
+}
+kaj cl_arena_rewind() -> songkhya {
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_ARENA_HEAD; CL_ARENA_CUR = CL_ARENA_HEAD; }
+  jotokkhon chunk != 0 {
+    dhoro z: songkhya = cl_wset(chunk, 2, 0);
+    chunk = cl_w(chunk, 0);
+  }
+  // Step 13: no process global points into the epoch any
+  // more (last-matches/remaining-tokens live in the per-parse
+  // context, Styles on the Command), so nothing dangles into
+  // memory the next epoch overwrites.
+  ferot 0;
+}
+// Public arena API (free functions; CL36 method cap).
+// clap_arena_begin: start an epoch; 1 if newly begun, 0 if
+// already on (nested begin is a no-op, there is one arena).
+kaj clap_arena_begin() -> songkhya {
+  jodi cl_arena_on() == 1 { ferot 0; }
+  onirapod { CL_ARENA_ON = 1; }
+  dhoro z: songkhya = cl_arena_rewind();
+  ferot 1;
+}
+// clap_arena_reset: rewind the epoch, arena stays on for the
+// next parse; 0 on success, -1 if the arena is off. Handles
+// from the epoch are invalid afterwards (see contract above).
+kaj clap_arena_reset() -> songkhya {
+  jodi cl_arena_on() == 0 { ferot 0 - 1; }
+  ferot cl_arena_rewind();
+}
+// clap_arena_end: rewind and switch off; later allocations
+// are plain boraddo again. 0 on success, -1 if already off.
+// Retained chunks stay for the next begin (peak footprint).
+kaj clap_arena_end() -> songkhya {
+  jodi cl_arena_on() == 0 { ferot 0 - 1; }
+  dhoro z: songkhya = cl_arena_rewind();
+  onirapod { CL_ARENA_ON = 0; }
+  ferot 0;
+}
+// clap_arena_used: bytes bump-allocated in the current epoch
+// (0 right after begin/reset/end; also 0 when off).
+kaj clap_arena_used() -> songkhya {
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano chunk: songkhya = 0;
+  onirapod { chunk = CL_ARENA_HEAD; }
+  jotokkhon chunk != 0 {
+    total = total + cl_w(chunk, 2);
+    chunk = cl_w(chunk, 0);
+  }
+  ferot total;
+}
+kaj clap_arena_shuru() -> songkhya { ferot clap_arena_begin(); }
+kaj clap_arena_khali() -> songkhya { ferot clap_arena_reset(); }
+kaj clap_arena_shesh() -> songkhya { ferot clap_arena_end(); }
+kaj clap_arena_byabohrito() -> songkhya { ferot clap_arena_used(); }
+কাজ ক্ল্যাপ_অ্যারেনা_শুরু() -> সংখ্যা { ফেরত clap_arena_begin(); }
+কাজ ক্ল্যাপ_অ্যারেনা_খালি() -> সংখ্যা { ফেরত clap_arena_reset(); }
+কাজ ক্ল্যাপ_অ্যারেনা_শেষ() -> সংখ্যা { ফেরত clap_arena_end(); }
+kaj cl_buf_notun(words: songkhya) -> songkhya {
+  // Step 12 W5: zero explicitly. Step 8 B trusted boraddo's
+  // zeroed-memory contract (reused free blocks zeroed, fresh
+  // brk pages kernel zero), but repeated large-tree bash
+  // generation in one process proved it false on 0.12.0:
+  // output shrank by 4528 bytes within 20 iterations on the
+  // pristine library, and with the lookup index's extra
+  // allocations a fresh Arg buf carried a garbage aliases_n
+  // (word 48) that trapped the next build. Explicit zeroing
+  // restored byte-identical output every iteration. The
+  // arena path already zeroed; this makes both modes match.
+  // Step 18 perf: with the arena off the allocation bumped
+  // inside an anonymous-mmap chunk (cl_chunk_mmap): kernel-
+  // zero pages, each offset handed out once and never reused,
+  // so the defensive zeroing below is redundant. The CL45
+  // garbage came from boraddo free-block reuse, which chunk
+  // backing no longer uses. Arena epochs reuse retained
+  // chunks across resets, so they keep the zeroing.
+  dhoro bodlano arena_on: songkhya = 0;
+  onirapod { arena_on = CL_ARENA_ON; }
+  jodi arena_on == 0 { ferot cl_bump_fast(words * 8); }
+  dhoro buf: songkhya = cl_arena_alloc(words * 8);
+  jodi buf == 0 { ferot 0; }
+  // Step 13 perf: defensive zeroing stays (CL45), but a word
+  // loop over every 80-word Arg/Command core buf and every hash
+  // table is a constant-factor tax on build/help/bash/error.
+  // Zero a 16-word prefix, then double it with memkopi chunks
+  // (chunk <= already-zeroed prefix, so source and dest never
+  // overlap): 80 words = 16 stores + 3 memcpy calls.
+  dhoro bodlano zi: songkhya = 0;
+  dhoro bodlano prefix: songkhya = words;
+  jodi prefix > 16 { prefix = 16; }
+  jotokkhon zi < prefix {
+    dhoro zz: songkhya = cl_wset(buf, zi, 0);
+    zi = zi + 1;
+  }
+  dhoro bodlano done: songkhya = prefix;
+  jotokkhon done < words {
+    dhoro bodlano chunk: songkhya = done;
+    jodi chunk > words - done { chunk = words - done; }
+    onirapod { dhoro mc: songkhya = memkopi(buf + done * 8, buf, chunk * 8); }
+    done = done + chunk;
+  }
+  ferot buf;
+}
+// Step 15 buf shrink: Arg/Command bufs are an 80-word core
+// (640 B, was 112 words / 896 B) plus a lazily allocated
+// extension for rare fields (logical indices >= 80, stored at
+// ext[idx - 80]). The extension pointer lives in a core word:
+// Arg word 63, Command word 78 (a former gap). Hot fields that
+// used to sit at indices >= 80 (registration/display-order
+// stamps, owner, locale, lookup index, assert/finalize caches,
+// bin-name-set, term-width-set, explicit-args stamp) were
+// swapped into rare core slots, and the rare fields they
+// displaced (long_about/long_version/before/after help text,
+// range bounds, validator, req_unless mode, subcommand
+// completer code) moved to the extension indices the hot
+// fields vacated; see the offset map. A typical Arg/Command
+// therefore never allocates the extension. Extension fields
+// all default to 0, so a read with no extension returns 0 and
+// writing 0 with no extension is a no-op (clearing writes on
+// the parse path stay allocation-free). The extension is
+// always allocated from the permanent bump allocator, never
+// the arena epoch: parse-time writes on a pre-existing
+// Command (version/plain chain, smart-usage pseudo flag,
+// propagated long_version) must survive an arena reset, like
+// the other persistent parse-time writes. The cost is that a
+// handle built inside an epoch with rare fields leaks its
+// extension across resets (bounded by rare-field handles per
+// epoch; the arena contract already requires building the
+// Command before clap_arena_begin).
+kaj cl_fld(buf: songkhya, idx: songkhya, slot: songkhya) -> songkhya {
+  jodi slot == 0 { ferot cl_w(buf, idx); }
+  jodi buf == 0 { ferot 0; }
+  dhoro ext: songkhya = cl_w(buf, slot);
+  jodi ext == 0 { ferot 0; }
+  ferot cl_w(ext, idx - 80);
+}
+kaj cl_fldset(buf: songkhya, idx: songkhya, v: songkhya, slot: songkhya) -> songkhya {
+  jodi slot == 0 { ferot cl_wset(buf, idx, v); }
+  jodi buf == 0 { ferot 0; }
+  dhoro bodlano ext: songkhya = cl_w(buf, slot);
+  jodi ext == 0 {
+    jodi v == 0 { ferot 0; }
+    dhoro bodlano words: songkhya = 41;
+    jodi slot == 63 { words = 34; }
+    ext = cl_bump_alloc(words * 8);
+    jodi ext != 0 {
+      dhoro bodlano zi: songkhya = 0;
+      jotokkhon zi < words {
+        dhoro zz: songkhya = cl_wset(ext, zi, 0);
+        zi = zi + 1;
+      }
+    }
+    jodi ext == 0 { ferot 0; }
+    dhoro z: songkhya = cl_wset(buf, slot, ext);
+  }
+  ferot cl_wset(ext, idx - 80, v);
+}
+// Step 18 perf: ext fast path inlined. Every cl_aw/cl_cw
+// call site passes idx >= 80 (audited), and the typical
+// handle has no extension, so the common read is one core
+// word load + null check instead of a cl_fld call; with an
+// extension present it is one indexed load. Setters mirror
+// cl_fldset semantics: write in place when the extension
+// exists, no-op for 0 without one, slow path allocates.
+shorashori kaj cl_aw(buf: songkhya, idx: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  dhoro ext: songkhya = cl_w(buf, 63);
+  jodi ext == 0 { ferot 0; }
+  ferot cl_w(ext, idx - 80);
+}
+shorashori kaj cl_awset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  dhoro ext: songkhya = cl_w(buf, 63);
+  jodi ext != 0 { ferot cl_wset(ext, idx - 80, v); }
+  jodi v == 0 { ferot 0; }
+  ferot cl_fldset(buf, idx, v, 63);
+}
+shorashori kaj cl_cw(buf: songkhya, idx: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  dhoro ext: songkhya = cl_w(buf, 78);
+  jodi ext == 0 { ferot 0; }
+  ferot cl_w(ext, idx - 80);
+}
+shorashori kaj cl_cwset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  dhoro ext: songkhya = cl_w(buf, 78);
+  jodi ext != 0 { ferot cl_wset(ext, idx - 80, v); }
+  jodi v == 0 { ferot 0; }
+  ferot cl_fldset(buf, idx, v, 78);
+}
+// Step 10 perf: scratch buffers sized from the actual tree
+// instead of fixed 512/256 words (~52KB of zeroed allocation
+// per parse on the Step 9 bench tree). Every size below is a
+// proven upper bound on what the filler writes (distinct cmd
+// args / subs / aliases), plus slack, so large trees grow the
+// buffer instead of overflowing the old fixed cap.
+kaj cl_buf_for(words: songkhya) -> songkhya {
+  jodi words < 8 { ferot cl_buf_notun(8); }
+  ferot cl_buf_notun(words);
+}
+kaj cl_args_scratch(cmd: songkhya, extra: songkhya) -> songkhya {
+  ferot cl_buf_for(cl_w(cmd, 9) + extra);
+}
+kaj cl_subs_scratch(cmd: songkhya, extra: songkhya) -> songkhya {
+  ferot cl_buf_for(cl_w(cmd, 12) + extra);
+}
+// cl_infer_long candidates: one ptr/len pair per long + alias,
+// plus help/version, count at word 0.
+kaj cl_long_cand_scratch(cmd: songkhya) -> songkhya {
+  dhoro bodlano pairs: songkhya = 2;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(cmd, 9) {
+    dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
+    jodi cl_arg_has_long(jarg) { pairs = pairs + 1; }
+    pairs = pairs + cl_w(jarg, 48) / 3;
+    i = i + 1;
+  }
+  ferot cl_buf_for(1 + pairs * 2 + 2);
+}
+// cl_invalid_sub_error candidates: one ptr/len/dist triple per
+// subcommand + alias.
+kaj cl_sub_cand_scratch(cmd: songkhya) -> songkhya {
+  dhoro bodlano triples: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(cmd, 12) {
+    dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
+    triples = triples + 1 + cl_w(sub, 50) / 3;
+    i = i + 1;
+  }
+  ferot cl_buf_for(triples * 3 + 8);
+}
+// man group-member visited set: count word + ptr/len pairs of
+// distinct ids (args, groups, and group member ids).
+kaj cl_man_visited_scratch(cmd: songkhya) -> songkhya {
+  dhoro bodlano ids: songkhya = cl_w(cmd, 9) + cl_w(cmd, 23);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_w(cmd, 23) {
+    dhoro grp: songkhya = cl_w(cl_w(cmd, 22), i);
+    ids = ids + cl_w(grp, 3) / 2;
+    i = i + 1;
+  }
+  ferot cl_buf_for(1 + ids * 2 + 8);
+}
+kaj cl_dup(p: songkhya, len: songkhya) -> songkhya {
+  // Step 7 C: memcpy, not a byte loop (parse/help hot path).
+  dhoro buf: songkhya = cl_alloc_fast(len + 1);
+  jodi buf == 0 { ferot 0; }
+  jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(buf, p, len); } }
+  dhoro z2: songkhya = cl_bset(buf, len, 0);
+  ferot buf;
+}
+kaj cl_lekha_ptr(s: &lekha) -> songkhya {
+  onirapod { ferot lekha_thikana(s); }
+}
+kaj cl_dup_lekha(s: &lekha) -> songkhya {
+  ferot cl_dup(cl_lekha_ptr(s), s.doirgho());
+}
+kaj cl_set_lekha_slot(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha, slot: songkhya) -> songkhya {
+  // Step 14 builder-cost: dup inlined (was cl_dup_lekha ->
+  // cl_dup -> cl_arena_alloc, two extra calls per builder
+  // string setter, four setters per typical Arg)
+  dhoro len: songkhya = s.doirgho();
+  dhoro dup: songkhya = cl_alloc_fast(len + 1);
+  jodi dup != 0 {
+    jodi len > 0 {
+      dhoro bodlano sp: songkhya = 0;
+      onirapod { sp = lekha_thikana(s); dhoro c: songkhya = memkopi(dup, sp, len); }
+    }
+    dhoro z0: songkhya = cl_bset(dup, len, 0);
+  }
+  jodi slot == 0 {
+    dhoro z: songkhya = cl_wset(buf, pidx, dup);
+    dhoro z2: songkhya = cl_wset(buf, lidx, len);
+    ferot buf;
+  }
+  dhoro z: songkhya = cl_fldset(buf, pidx, dup, slot);
+  dhoro z2: songkhya = cl_fldset(buf, lidx, len, slot);
+  ferot buf;
+}
+shorashori kaj cl_set_lekha(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha) -> songkhya {
+  ferot cl_set_lekha_slot(buf, pidx, lidx, s, 0);
+}
+shorashori kaj cl_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
+  jodi len != qlen { ferot mittha; }
+  jodi p == q { ferot sotto; }
+  jodi len == 0 { ferot sotto; }
+  // Step 20 perf: first+last byte first
+  jodi cl_b(p, 0) != cl_b(q, 0) { ferot mittha; }
+  jodi cl_b(p, len - 1) != cl_b(q, len - 1) { ferot mittha; }
+  dhoro bodlano i: songkhya = 1;
+  jotokkhon i < len - 1 {
+    jodi cl_b(p, i) != cl_b(q, i) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+shorashori kaj cl_ptr_eq_lekha(p: songkhya, len: songkhya, s: &lekha) -> bul {
+  jodi len != s.doirgho() { ferot mittha; }
+  dhoro bodlano sp: songkhya = 0;
+  onirapod { sp = lekha_thikana(s); }
+  ferot cl_ptr_eq(p, len, sp, len);
+}
+// ---- Step 12 W5 perf: open-addressing string hash table ----
+// Large trees made every lookup a linear scan: parse-all at
+// 1000 args / 300 subcommands spent ~65% of its time in
+// cl_finish presence scans and most of the rest in find_long,
+// check_multiple, explicit_args and the debug-assert dup
+// pairs (all O(n^2), ablation-measured). Table layout:
+// word 0 cap (power of two), word 1 live count, then cap
+// slots of `stride` words: 0 key_p 1 key_l 2.. caller value.
+// Empty slot = key_p 0, so an empty-string key is normalised
+// to the "" literal pointer. No deletions; a stale table is
+// dropped whole. Hash stays under 2^57 (Pirbaba traps on
+// signed overflow, so h*33 must not reach 2^63).
+kaj cl_hash(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano h: songkhya = 5381 + len;
+  dhoro bodlano i: songkhya = 0;
+  // Step 20 perf: first four bytes as one LE word
+  jodi len >= 4 {
+    dhoro bodlano w: songkhya = 0;
+    onirapod {
+      w = poro8(p, 0) | (poro8(p, 1) << 8) | (poro8(p, 2) << 16)
+        | (poro8(p, 3) << 24);
+    }
+    h = ((h * 33) ^ w) & 144115188075855871;
+    i = 4;
+  }
+  jotokkhon i < len {
+    h = ((h * 33) ^ cl_b(p, i)) & 144115188075855871;
+    i = i + 1;
+  }
+  // Step 18 perf: finalizer mix. The raw djb low bits cluster
+  // badly for suffix-numbered keys (opt0..opt999 in a 2048-cap
+  // table: 20072 insert probes, max 252), and every table here
+  // indexes by low bits. Fold high bits down, multiply the
+  // low 31 bits by the golden-ratio constant (product stays
+  // under 2^63, no overflow trap), fold again: same keys take
+  // 1540 probes, max 11. Table layout is internal only.
+  onirapod { h = h ^ (h >> 29); }
+  h = ((h & 2147483647) * 2654435761) & 144115188075855871;
+  onirapod { h = h ^ (h >> 29); }
+  ferot h;
+}
+kaj cl_ht_new(hint: songkhya, stride: songkhya) -> songkhya {
+  dhoro bodlano cap: songkhya = 16;
+  jotokkhon cap < hint * 2 { cap = cap * 2; }
+  dhoro t: songkhya = cl_buf_notun(2 + cap * stride);
+  dhoro z: songkhya = cl_wset(t, 0, cap);
+  ferot t;
+}
+// slot word offset for (p,len), or -1 when absent and
+// create == 0. With create == 1 an absent key is inserted
+// (value words zero) and its offset returned; the caller
+// must keep count*2 < cap (see cl_ht_new hint / cl_ht_grow).
+kaj cl_ht_slot(t: songkhya, stride: songkhya, p: songkhya, len: songkhya, create: songkhya) -> songkhya {
+  dhoro bodlano kp: songkhya = p;
+  jodi kp == 0 { kp = cl_lekha_ptr(""); }
+  ferot cl_ht_slot_h(t, stride, kp, len, create, cl_hash(kp, len));
+}
+kaj cl_ht_slot_h(t: songkhya, stride: songkhya, kp: songkhya, len: songkhya, create: songkhya, h: songkhya) -> songkhya {
+  dhoro cap: songkhya = cl_w(t, 0);
+  dhoro bodlano idx: songkhya = h & (cap - 1);
+  dhoro bodlano off: songkhya = 2 + idx * stride;
+  dhoro bodlano probes: songkhya = 0;
+  jotokkhon probes < cap {
+    dhoro sp: songkhya = cl_w(t, off);
+    jodi sp == 0 {
+      jodi create == 0 { ferot 0 - 1; }
+      dhoro z: songkhya = cl_wset(t, off, kp);
+      dhoro z2: songkhya = cl_wset(t, off + 1, len);
+      dhoro z3: songkhya = cl_wset(t, 1, cl_w(t, 1) + 1);
+      ferot off;
+    }
+    jodi cl_ptr_eq(sp, cl_w(t, off + 1), kp, len) { ferot off; }
+    idx = idx + 1;
+    off = off + stride;
+    jodi idx == cap { idx = 0; off = 2; }
+    probes = probes + 1;
+  }
+  ferot 0 - 1;
+}
+kaj cl_ht_grow(t: songkhya, stride: songkhya) -> songkhya {
+  dhoro cap: songkhya = cl_w(t, 0);
+  dhoro nt: songkhya = cl_ht_new(cap, stride);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cap {
+    dhoro off: songkhya = 2 + i * stride;
+    jodi cl_w(t, off) != 0 {
+      dhoro noff: songkhya = cl_ht_slot(nt, stride, cl_w(t, off), cl_w(t, off + 1), 1);
+      dhoro bodlano j: songkhya = 2;
+      jotokkhon j < stride {
+        dhoro z: songkhya = cl_wset(nt, noff + j, cl_w(t, off + j));
+        j = j + 1;
+      }
+    }
+    i = i + 1;
+  }
+  ferot nt;
+}
+// Step 11: persistent dup for the few parse-time writes into a
+// pre-existing Command buffer (usage prefix, bin name). These
+// must survive an arena reset, so they bypass the arena; the
+// idempotent check means a steady-state re-parse allocates
+// nothing here (before, every subcommand parse leaked the
+// overwritten dup). A changed value leaks the old dup once --
+// bounded by distinct values, not by parse count.
+kaj cl_set_dup_persistent_slot(buf: songkhya, pidx: songkhya, lidx: songkhya, slot: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  jodi cl_fld(buf, pidx, slot) != 0 {
+    jodi cl_ptr_eq(cl_fld(buf, pidx, slot), cl_fld(buf, lidx, slot), p, len) { ferot buf; }
+  }
+  dhoro dup: songkhya = boraddo(len + 1);
+  jodi dup == 0 { ferot buf; }
+  jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(dup, p, len); } }
+  dhoro z0: songkhya = cl_bset(dup, len, 0);
+  dhoro z: songkhya = cl_fldset(buf, pidx, dup, slot);
+  dhoro z2: songkhya = cl_fldset(buf, lidx, len, slot);
+  ferot buf;
+}
+kaj cl_set_dup_persistent(buf: songkhya, pidx: songkhya, lidx: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  ferot cl_set_dup_persistent_slot(buf, pidx, lidx, 0, p, len);
+}
+// append ptr/len bytes to a nijlekha
+kaj cl_nij_ptr(s: &nijlekha) -> songkhya {
+  onirapod { ferot nijlekha_tottho_thikana(s); }
+}
+kaj cl_jog_ptr(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
+  // Step 7 C: reserve + memcpy. The old byte-by-byte bait_jog
+  // loop made help rendering ~53x slower than real clap
+  // (measured Step 7 bench); this is the single hottest helper.
+  // nijlekha layout is (tottho, akar, dharon) words; length is
+  // word 1 (same layout the _string conversion relies on).
+  jodi len <= 0 { ferot 0; }
+  // Step 13 perf: inline the capacity check (words 1/2 are
+  // length/capacity); string_reserve_bl is a real call and
+  // most appends already fit, especially with presized temps.
+  dhoro bodlano base: songkhya = 0;
+  onirapod { base = dhar_thikana(out); }
+  dhoro cur: songkhya = cl_w(base, 1);
+  jodi cur + len > cl_w(base, 2) {
+    dhoro ok: bul = string_reserve_bl(out, cur + len);
+    jodi ok == mittha { ferot 0; }
+  }
+  onirapod {
+    dhoro c: songkhya = memkopi(cl_w(base, 0) + cur, p, len);
+    dhoro z: songkhya = lekho64(base, 1, cur + len);
+  }
+  ferot len;
+}
+kaj cl_jog(out: &bodlano nijlekha, s: &lekha) -> songkhya {
+  // Step 13 perf: same reserve+memcpy as cl_jog_ptr instead of
+  // the std lekha_jog call layers; cl_jog is the most-called
+  // append in help/bash/error rendering.
+  ferot cl_jog_ptr(out, cl_lekha_ptr(s), s.doirgho());
+}
+// Step 7 re-pin: Pirbaba 0.12 vektor_nao_dhar takes &bodlano
+// vektor and moves the element out; our &vektor parameters must
+// stay (public API), so copy elements raw. vektor layout is
+// (tottho, poriman, dharon); nijlekha is 3 words.
+kaj cl_vec_str_copy(v: &vektor<nijlekha>, i: songkhya, out: &bodlano nijlekha) -> bul {
+  dhoro bodlano base: songkhya = 0; onirapod { base = dhar_thikana(v); }
+  dhoro n: songkhya = cl_w(base, 1);
+  jodi i < 0 { ferot mittha; }
+  jodi i >= n { ferot mittha; }
+  dhoro data: songkhya = cl_w(base, 0);
+  dhoro ep: songkhya = cl_w(data, i * 3);
+  dhoro el: songkhya = cl_w(data, i * 3 + 1);
+  dhoro z: songkhya = cl_jog_ptr(out, ep, el);
+  ferot sotto;
+}
+kaj cl_vec_word_copy(v: &vektor<songkhya>, i: songkhya, out: songkhya) -> bul {
+  dhoro bodlano base: songkhya = 0; onirapod { base = dhar_thikana(v); }
+  dhoro n: songkhya = cl_w(base, 1);
+  jodi i < 0 { ferot mittha; }
+  jodi i >= n { ferot mittha; }
+  dhoro z: songkhya = cl_wset(out, 0, cl_w(cl_w(base, 0), i));
+  ferot sotto;
+}
+kaj cl_jog_songkhya(out: &bodlano nijlekha, x: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = x;
+  jodi n < 0 { dhoro a: songkhya = cl_jog(out, "-"); n = 0 - n; }
+  jodi n == 0 { ferot cl_jog(out, "0"); }
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  jotokkhon n > 0 { rev = rev * 10 + (n % 10); digits = digits + 1; n = n / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro ok: bul = bait_jog(out, 48 + (rev % 10));
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot digits;
+}
+// Step 7 G: template-phrase replacement for localized rendering.
+// Only exact clap template phrases are replaced; user text that
+// happens to contain a phrase verbatim will also be translated
+// (documented opt-in caveat). Default locale 0 never calls this.
+kaj cl_replace_all(msg: &bodlano nijlekha, from: &lekha, to: &lekha) -> songkhya {
+  dhoro flen: songkhya = from.doirgho();
+  jodi flen == 0 { ferot 0; }
+  dhoro p: songkhya = cl_nij_ptr(msg);
+  dhoro len: songkhya = nijlekha_doirgho(msg);
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano changed: songkhya = 0;
+  jotokkhon i < len {
+    jodi i + flen <= len {
+      jodi cl_ptr_eq_lekha(p + i, flen, from) {
+        dhoro a: songkhya = cl_jog(&bodlano out, to);
+        i = i + flen;
+        changed = 1;
+        choluk;
+      }
+    }
+    dhoro ok: bul = bait_jog(&bodlano out, cl_b(p, i));
+    i = i + 1;
+  }
+  jodi changed == 1 {
+    dhoro z: songkhya = nijlekha_khali(msg);
+    dhoro n: songkhya = cl_jog_ptr(msg, cl_nij_ptr(&out), nijlekha_doirgho(&out));
+  }
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano out);
+  ferot changed;
+}
+// Step 12: effective locale of a Command buffer: its own word
+// 30 when set (!= -1), else the nearest ancestor's via
+// owner_cmd (word 28, stamped at subcommand registration),
+// else English. Explicit English (0) on a subcommand therefore
+// overrides a Bangla/Banglish root; setting -1 re-inherits.
+// (Before Step 12 subcommand help read the never-set parent_cmd
+// word 55 and always rendered English, while subcommand errors
+// took the root locale from the CL_LOCALE global.)
+kaj cl_cmd_locale(cmd: songkhya) -> songkhya {
+  dhoro bodlano cur: songkhya = cmd;
+  dhoro bodlano steps: songkhya = 0;
+  jotokkhon cur != 0 {
+    jodi steps > 100000 { ferot 0; }
+    dhoro loc: songkhya = cl_w(cur, 30);
+    jodi loc != 0 - 1 { ferot loc; }
+    cur = cl_w(cur, 28);
+    steps = steps + 1;
+  }
+  ferot 0;
+}
+kaj cl_localize(msg: &bodlano nijlekha, loc: songkhya) -> songkhya {
+  jodi loc == 0 { ferot 0; }
+  jodi loc == 1 {
+    dhoro a1: songkhya = cl_replace_all(msg, "For more information, try '--help'.", "আরও তথ্যের জন্য '--help' চেষ্টা করুন।");
+    dhoro a2: songkhya = cl_replace_all(msg, "the following required arguments were not provided:", "নিম্নলিখিত আবশ্যক আর্গুমেন্ট দেওয়া হয়নি:");
+    dhoro a3: songkhya = cl_replace_all(msg, "a similar argument exists:", "কাছাকাছি আর্গুমেন্ট আছে:");
+    dhoro a4: songkhya = cl_replace_all(msg, "a similar subcommand exists:", "কাছাকাছি সাবকমান্ড আছে:");
+    dhoro a5: songkhya = cl_replace_all(msg, "unrecognized subcommand", "অচেনা সাবকমান্ড");
+    dhoro a6: songkhya = cl_replace_all(msg, "unexpected argument", "অপ্রত্যাশিত আর্গুমেন্ট");
+    dhoro a7: songkhya = cl_replace_all(msg, "unexpected value", "অপ্রত্যাশিত মান");
+    dhoro a8: songkhya = cl_replace_all(msg, "a value is required for", "মান আবশ্যক");
+    dhoro a9: songkhya = cl_replace_all(msg, "invalid value", "অবৈধ মান");
+    dhoro a10: songkhya = cl_replace_all(msg, "[possible values: ", "[সম্ভাব্য মান: ");
+    dhoro a11: songkhya = cl_replace_all(msg, "[default: ", "[ডিফল্ট: ");
+    dhoro a12: songkhya = cl_replace_all(msg, "Print help", "সাহায্য দেখাও");
+    dhoro a13: songkhya = cl_replace_all(msg, "Print version", "সংস্করণ দেখাও");
+    dhoro a14: songkhya = cl_replace_all(msg, "Usage:", "ব্যবহার:");
+    dhoro a15: songkhya = cl_replace_all(msg, "Commands:", "কমান্ডসমূহ:");
+    dhoro a16: songkhya = cl_replace_all(msg, "Arguments:", "আর্গুমেন্টসমূহ:");
+    dhoro a17: songkhya = cl_replace_all(msg, "Options:", "অপশনসমূহ:");
+    dhoro a18: songkhya = cl_replace_all(msg, "error: ", "ত্রুটি: ");
+    dhoro a19: songkhya = cl_replace_all(msg, "tip: ", "পরামর্শ: ");
+    dhoro a20: songkhya = cl_replace_all(msg, "' found", "' পাওয়া গেছে");
+    ferot 1;
+  }
+  dhoro b1: songkhya = cl_replace_all(msg, "For more information, try '--help'.", "Aro totther jonno '--help' chesta korun.");
+  dhoro b2: songkhya = cl_replace_all(msg, "the following required arguments were not provided:", "Nicher abosshok argument deoa hoyni:");
+  dhoro b3: songkhya = cl_replace_all(msg, "a similar argument exists:", "Kachakachi argument ache:");
+  dhoro b4: songkhya = cl_replace_all(msg, "a similar subcommand exists:", "Kachakachi subcommand ache:");
+  dhoro b5: songkhya = cl_replace_all(msg, "unrecognized subcommand", "Ochena subcommand");
+  dhoro b6: songkhya = cl_replace_all(msg, "unexpected argument", "Oprottashito argument");
+  dhoro b7: songkhya = cl_replace_all(msg, "unexpected value", "Oprottashito man");
+  dhoro b8: songkhya = cl_replace_all(msg, "a value is required for", "Man abosshok");
+  dhoro b9: songkhya = cl_replace_all(msg, "invalid value", "Oboidho man");
+  dhoro b10: songkhya = cl_replace_all(msg, "[possible values: ", "[sombhabbo man: ");
+  dhoro b11: songkhya = cl_replace_all(msg, "[default: ", "[default: ");
+  dhoro b12: songkhya = cl_replace_all(msg, "Print help", "Sahajjo dekhao");
+  dhoro b13: songkhya = cl_replace_all(msg, "Print version", "Shongskoron dekhao");
+  dhoro b14: songkhya = cl_replace_all(msg, "Usage:", "Bebohar:");
+  dhoro b15: songkhya = cl_replace_all(msg, "Commands:", "Command-somuho:");
+  dhoro b16: songkhya = cl_replace_all(msg, "Arguments:", "Argument-somuho:");
+  dhoro b17: songkhya = cl_replace_all(msg, "Options:", "Option-somuho:");
+  dhoro b18: songkhya = cl_replace_all(msg, "error: ", "Bhul: ");
+  dhoro b19: songkhya = cl_replace_all(msg, "tip: ", "Poramorsho: ");
+  dhoro b20: songkhya = cl_replace_all(msg, "' found", "' paoa geche");
+  ferot 1;
+}
+// Public locale API (free functions; CL36 method cap).
+// clap_set_locale sets THIS command's locale word only; it
+// does not touch subcommands (they inherit at render/parse
+// time via cl_cmd_locale unless they set their own, and an
+// explicit CLAP_LOCALE_ENGLISH on a subcommand overrides the
+// root). Setting -1 clears back to inherit. Not safe to call
+// concurrently with a parse/render of the same Command (the
+// word is read during rendering); see docs/API.md.
+kaj clap_set_locale(cmd: &bodlano Command, locale: songkhya) -> songkhya {
+  dhoro z: songkhya = cl_wset(cmd.st, 30, locale);
+  ferot locale;
+}
+// Effective locale: own setting, else inherited, else English.
+kaj clap_get_locale(cmd: &Command) -> songkhya { ferot cl_cmd_locale(cmd.st); }
+kaj clap_bhasha_bosao(cmd: &bodlano Command, locale: songkhya) -> songkhya {
+  ferot clap_set_locale(cmd, locale);
+}
+// Public vec element copy (Pirbaba 0.12 vektor_nao_dhar moves
+// the element out and needs &bodlano vektor; these copy from
+// &vektor without disturbing it). Used by derive-generated code.
+kaj clap_vec_str_copy(v: &vektor<nijlekha>, i: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot cl_vec_str_copy(v, i, out);
+}
+kaj clap_vec_word_copy(v: &vektor<songkhya>, i: songkhya, out: &bodlano songkhya) -> bul {
+  dhoro buf: songkhya = cl_buf_notun(1);
+  jodi cl_vec_word_copy(v, i, buf) == mittha { ferot mittha; }
+  onirapod { dhoro z: songkhya = lekho64(dhar_thikana(out), 0, cl_w(buf, 0)); }
+  ferot sotto;
+}
+kaj cl_upor_bait(c: songkhya) -> songkhya {
+  jodi c >= 97 { jodi c <= 122 { ferot c - 32; } }
+  ferot c;
+}
+kaj cl_niche_bait(c: songkhya) -> songkhya {
+  jodi c >= 65 { jodi c <= 90 { ferot c + 32; } }
+  ferot c;
+}
+// ---- Unicode display width (Step 3 D, full table Step 6 C) ----
+// Per-char width is the full unicode-width 0.2.3 table (see
+// cl_cp_width below), which is what upstream clap's `unicode`
+// feature sums via textwrap. ZWJ/ZWNJ and variation selectors
+// are 0; a ZWJ emoji sequence therefore sums its emoji (2 each)
+// in the default mode. That is clap parity: upstream textwrap
+// sums UnicodeWidthChar per char, it does not use sequence
+// width. Step 5 E added the opt-in sequence mode; Step 4 E
+// measured sequence width (wcwidth) — see docs/PARITY.md.
+kaj cl_utf8_decode(p: songkhya, len: songkhya, i: songkhya, out: songkhya) -> songkhya {
+  // returns bytes consumed; codepoint written to out word 0
+  dhoro c: songkhya = cl_b(p, i);
+  jodi c < 128 { dhoro z: songkhya = cl_wset(out, 0, c); ferot 1; }
+  jodi c >= 194 {
+    jodi c <= 223 {
+      jodi i + 1 < len {
+        dhoro c1: songkhya = cl_b(p, i + 1);
+        jodi c1 >= 128 { jodi c1 <= 191 {
+          dhoro z: songkhya = cl_wset(out, 0, (c - 192) * 64 + (c1 - 128));
+          ferot 2;
+        } }
+      }
+    }
+  }
+  jodi c >= 224 {
+    jodi c <= 239 {
+      jodi i + 2 < len {
+        dhoro c1: songkhya = cl_b(p, i + 1);
+        dhoro c2: songkhya = cl_b(p, i + 2);
+        jodi c1 >= 128 { jodi c1 <= 191 { jodi c2 >= 128 { jodi c2 <= 191 {
+          dhoro z: songkhya = cl_wset(out, 0, (c - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128));
+          ferot 3;
+        } } } }
+      }
+    }
+  }
+  jodi c >= 240 {
+    jodi c <= 244 {
+      jodi i + 3 < len {
+        dhoro c1: songkhya = cl_b(p, i + 1);
+        dhoro c2: songkhya = cl_b(p, i + 2);
+        dhoro c3: songkhya = cl_b(p, i + 3);
+        jodi c1 >= 128 { jodi c1 <= 191 { jodi c2 >= 128 { jodi c2 <= 191 { jodi c3 >= 128 { jodi c3 <= 191 {
+          dhoro z: songkhya = cl_wset(out, 0, (c - 240) * 262144 + (c1 - 128) * 4096 + (c2 - 128) * 64 + (c3 - 128));
+          ferot 4;
+        } } } } } }
+      }
+    }
+  }
+  // invalid byte: replacement char width 1, consume 1
+  dhoro z9: songkhya = cl_wset(out, 0, 65533);
+  ferot 1;
+}
+kaj cl_first_cp(p: songkhya, len: songkhya) -> songkhya {
+  jodi len <= 0 { ferot 0; }
+  dhoro outbuf: songkhya = cl_buf_notun(1);
+  dhoro adv: songkhya = cl_utf8_decode(p, len, 0, outbuf);
+  jodi cl_w(outbuf, 0) == 65533 {
+    jodi adv == 1 {
+      ferot cl_b(p, 0);
+    }
+  }
+  ferot cl_w(outbuf, 0);
+}
+kaj cl_cp_len(cp: songkhya) -> songkhya {
+  jodi cp < 128 { ferot 1; }
+  jodi cp < 2048 { ferot 2; }
+  jodi cp < 65536 { ferot 3; }
+  ferot 4;
+}
+kaj cl_cp_jog(out: &bodlano nijlekha, cp: songkhya) -> songkhya {
+  jodi cp < 128 { dhoro ok: bul = bait_jog(out, cp); ferot 1; }
+  jodi cp < 2048 {
+    dhoro a: bul = bait_jog(out, 192 + cp / 64);
+    dhoro b: bul = bait_jog(out, 128 + cp % 64);
+    ferot 2;
+  }
+  jodi cp < 65536 {
+    dhoro a: bul = bait_jog(out, 224 + cp / 4096);
+    dhoro b: bul = bait_jog(out, 128 + (cp / 64) % 64);
+    dhoro c: bul = bait_jog(out, 128 + cp % 64);
+    ferot 3;
+  }
+  dhoro a: bul = bait_jog(out, 240 + cp / 262144);
+  dhoro b: bul = bait_jog(out, 128 + (cp / 4096) % 64);
+  dhoro c: bul = bait_jog(out, 128 + (cp / 64) % 64);
+  dhoro d: bul = bait_jog(out, 128 + cp % 64);
+  ferot 4;
+}
+kaj cl_cp_encode(buf: songkhya, off: songkhya, cp: songkhya) -> songkhya {
+  jodi cp < 128 { dhoro z: songkhya = cl_bset(buf, off, cp); ferot 1; }
+  jodi cp < 2048 {
+    dhoro a: songkhya = cl_bset(buf, off, 192 + cp / 64);
+    dhoro b: songkhya = cl_bset(buf, off + 1, 128 + cp % 64);
+    ferot 2;
+  }
+  jodi cp < 65536 {
+    dhoro a: songkhya = cl_bset(buf, off, 224 + cp / 4096);
+    dhoro b: songkhya = cl_bset(buf, off + 1, 128 + (cp / 64) % 64);
+    dhoro c: songkhya = cl_bset(buf, off + 2, 128 + cp % 64);
+    ferot 3;
+  }
+  dhoro a: songkhya = cl_bset(buf, off, 240 + cp / 262144);
+  dhoro b: songkhya = cl_bset(buf, off + 1, 128 + (cp / 4096) % 64);
+  dhoro c: songkhya = cl_bset(buf, off + 2, 128 + (cp / 64) % 64);
+  dhoro d: songkhya = cl_bset(buf, off + 3, 128 + cp % 64);
+  ferot 4;
+}
+shorashori kaj cl_has_long_flag(sub: songkhya) -> bul {
+  jodi sub == 0 { ferot mittha; }
+  jodi cl_cw(sub, 113) != 0 { ferot sotto; }
+  ferot mittha;
+}
+shorashori kaj cl_arg_has_long(jarg: songkhya) -> bul {
+  jodi jarg == 0 { ferot mittha; }
+  jodi cl_w(jarg, 2) != 0 { ferot sotto; }
+  ferot mittha;
+}
+// Full unicode-width 0.2.3 per-char table (Step 6 C): every
+// codepoint whose UnicodeWidthChar::width != 1, as (lo,hi,width)
+// triples, binary searched. Control chars (width None upstream)
+// map to 0, matching textwrap/clap handling. Table generated
+// from the unicode-width crate (MIT OR Apache-2.0) by dumping
+// width(c) for all scalar values; verified exhaustively against
+// the crate in Step 6 (see docs/PARITY.md). Chunked into
+// <=255-number array literals: larger array literals are
+// rejected by the released compiler, arrays cannot be function
+// parameters, and there are no static arrays (CL38), so the
+// search is inlined per chunk and only the selected chunk
+// literal is initialised per call.
+kaj cl_cp_width(cp: songkhya) -> songkhya {
+  // Step 7 C ASCII fast path: printable ASCII is width 1,
+  // C0 controls + DEL are width 0 in the table below. Without
+  // this, every ASCII char initialised a 255-entry table chunk
+  // (help rendering was ~53x slower than real clap, measured).
+  jodi cp < 128 {
+    jodi cp < 32 { ferot 0; }
+    jodi cp == 127 { ferot 0; }
+    ferot 1;
+  }
+  jodi cp <= 3264 {
+    dhoro t: [songkhya; 255] = [0,31,0,127,159,0,173,173,0,768,879,0,1155,1161,0,1425,1469,0,1471,1471,0,1473,1474,0,1476,1477,0,1479,1481,0,1541,1541,0,1552,1562,0,1564,1564,0,1611,1631,0,1648,1648,0,1750,1756,0,1759,1764,0,1767,1768,0,1770,1773,0,1807,1807,0,1809,1809,0,1840,1866,0,1958,1968,0,2027,2035,0,2045,2045,0,2070,2073,0,2075,2083,0,2085,2087,0,2089,2093,0,2137,2139,0,2192,2193,0,2199,2207,0,2250,2306,0,2362,2362,0,2364,2364,0,2369,2376,0,2381,2381,0,2385,2391,0,2402,2403,0,2433,2433,0,2492,2492,0,2494,2494,0,2497,2500,0,2509,2509,0,2519,2519,0,2530,2531,0,2558,2558,0,2561,2562,0,2620,2620,0,2625,2626,0,2631,2632,0,2635,2637,0,2641,2641,0,2672,2673,0,2677,2677,0,2689,2690,0,2748,2748,0,2753,2757,0,2759,2760,0,2765,2765,0,2786,2787,0,2810,2815,0,2817,2817,0,2876,2876,0,2878,2879,0,2881,2884,0,2893,2893,0,2899,2903,0,2914,2915,0,2946,2946,0,3006,3006,0,3008,3008,0,3021,3021,0,3031,3031,0,3072,3072,0,3076,3076,0,3132,3132,0,3134,3136,0,3142,3144,0,3146,3149,0,3157,3158,0,3170,3171,0,3201,3201,0,3260,3260,0,3263,3264,0];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 84;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+  jodi cp <= 7145 {
+    dhoro t: [songkhya; 255] = [3266,3266,0,3270,3272,0,3274,3277,0,3285,3286,0,3298,3299,0,3328,3329,0,3387,3388,0,3390,3390,0,3393,3396,0,3405,3406,0,3415,3415,0,3426,3427,0,3457,3457,0,3530,3530,0,3535,3535,0,3538,3540,0,3542,3542,0,3551,3551,0,3633,3633,0,3636,3642,0,3655,3662,0,3761,3761,0,3764,3772,0,3784,3790,0,3864,3865,0,3893,3893,0,3895,3895,0,3897,3897,0,3953,3966,0,3968,3972,0,3974,3975,0,3981,3991,0,3993,4028,0,4038,4038,0,4141,4144,0,4146,4151,0,4153,4154,0,4157,4158,0,4184,4185,0,4190,4192,0,4209,4212,0,4226,4226,0,4229,4230,0,4237,4237,0,4253,4253,0,4352,4447,2,4448,4607,0,4957,4959,0,5906,5909,0,5938,5940,0,5970,5971,0,6002,6003,0,6052,6052,2,6068,6069,0,6071,6077,0,6086,6086,0,6089,6099,0,6104,6104,3,6109,6109,0,6155,6159,0,6277,6278,0,6313,6313,0,6432,6434,0,6439,6440,0,6450,6450,0,6457,6459,0,6679,6680,0,6683,6683,0,6742,6742,0,6744,6750,0,6752,6752,0,6754,6754,0,6757,6764,0,6771,6780,0,6783,6783,0,6832,6896,0,6912,6915,0,6964,6973,0,6978,6980,0,7019,7027,0,7040,7041,0,7074,7077,0,7080,7085,0,7142,7142,0,7144,7145,0];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 84;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+  jodi cp <= 43309 {
+    dhoro t: [songkhya; 255] = [7149,7149,0,7151,7155,0,7212,7219,0,7222,7223,0,7376,7378,0,7380,7392,0,7394,7400,0,7405,7405,0,7412,7412,0,7416,7417,0,7616,7679,0,8203,8207,0,8234,8238,0,8288,8303,0,8400,8432,0,8986,8987,2,9001,9002,2,9193,9196,2,9200,9200,2,9203,9203,2,9725,9726,2,9748,9749,2,9776,9783,2,9800,9811,2,9855,9855,2,9866,9871,2,9875,9875,2,9889,9889,2,9898,9899,2,9917,9918,2,9924,9925,2,9934,9934,2,9940,9940,2,9962,9962,2,9970,9971,2,9973,9973,2,9978,9978,2,9981,9981,2,9989,9989,2,9994,9995,2,10024,10024,2,10060,10060,2,10062,10062,2,10067,10069,2,10071,10071,2,10133,10135,2,10160,10160,2,10175,10175,2,11035,11036,2,11088,11088,2,11093,11093,2,11503,11505,0,11744,11775,0,11904,11929,2,11931,12019,2,12032,12245,2,12272,12329,2,12330,12335,0,12336,12350,2,12353,12438,2,12441,12442,0,12443,12543,2,12549,12591,2,12593,12643,2,12644,12644,0,12645,12686,2,12688,12773,2,12783,12830,2,12832,12871,2,12880,42124,2,42128,42182,2,42607,42610,0,42612,42621,0,42654,42655,0,42736,42737,0,43010,43010,0,43014,43014,0,43019,43019,0,43045,43046,0,43052,43052,0,43204,43205,0,43232,43249,0,43258,43258,0,43263,43263,0,43302,43309,0];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 84;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+  jodi cp <= 70464 {
+    dhoro t: [songkhya; 255] = [43335,43345,0,43347,43347,0,43360,43388,2,43392,43394,0,43443,43443,0,43446,43449,0,43452,43453,0,43456,43456,0,43493,43493,0,43561,43566,0,43569,43570,0,43573,43574,0,43587,43587,0,43596,43596,0,43644,43644,0,43696,43696,0,43698,43700,0,43703,43704,0,43710,43711,0,43713,43713,0,43756,43757,0,43766,43766,0,44005,44005,0,44008,44008,0,44013,44013,0,44032,55203,2,55216,55238,0,55243,55291,0,63744,64255,2,64286,64286,0,65024,65039,0,65040,65049,2,65056,65071,0,65072,65106,2,65108,65126,2,65128,65131,2,65279,65279,0,65281,65376,2,65440,65440,0,65504,65510,2,65520,65528,0,66045,66045,0,66272,66272,0,66422,66426,0,68097,68099,0,68101,68102,0,68108,68111,0,68152,68154,0,68159,68159,0,68325,68326,0,68900,68903,0,68969,68973,0,69291,69292,0,69323,69327,0,69360,69375,0,69446,69456,0,69506,69509,0,69633,69633,0,69688,69702,0,69744,69744,0,69747,69748,0,69759,69761,0,69811,69814,0,69817,69818,0,69826,69826,0,69888,69890,0,69927,69931,0,69933,69940,0,70003,70003,0,70016,70017,0,70070,70078,0,70080,70080,0,70082,70083,0,70089,70092,0,70095,70095,0,70191,70193,0,70196,70199,0,70206,70206,0,70209,70209,0,70367,70367,0,70371,70378,0,70400,70401,0,70459,70460,0,70462,70462,0,70464,70464,0];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 84;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+  jodi cp <= 94179 {
+    dhoro t: [songkhya; 255] = [70477,70477,0,70487,70487,0,70502,70508,0,70512,70516,0,70584,70584,0,70587,70592,0,70594,70594,0,70597,70597,0,70599,70601,0,70606,70610,0,70625,70626,0,70712,70719,0,70722,70724,0,70726,70726,0,70750,70750,0,70832,70832,0,70835,70840,0,70842,70842,0,70845,70845,0,70847,70848,0,70850,70851,0,71087,71087,0,71090,71093,0,71100,71101,0,71103,71104,0,71132,71133,0,71219,71226,0,71229,71229,0,71231,71232,0,71339,71339,0,71341,71341,0,71344,71351,0,71453,71453,0,71455,71455,0,71458,71461,0,71463,71467,0,71727,71735,0,71737,71738,0,71984,71984,0,71995,71999,0,72001,72001,0,72003,72003,0,72148,72151,0,72154,72155,0,72160,72160,0,72193,72202,0,72243,72248,0,72251,72254,0,72263,72263,0,72273,72278,0,72281,72283,0,72324,72342,0,72344,72345,0,72544,72544,0,72546,72548,0,72550,72550,0,72752,72758,0,72760,72765,0,72767,72767,0,72850,72871,0,72874,72880,0,72882,72883,0,72885,72886,0,73009,73014,0,73018,73018,0,73020,73021,0,73023,73031,0,73104,73105,0,73109,73109,0,73111,73111,0,73200,73200,0,73459,73460,0,73472,73474,0,73526,73530,0,73536,73538,0,73562,73562,0,78912,78912,0,78919,78933,0,90398,90409,0,90413,90415,0,92912,92916,0,92976,92982,0,94031,94031,0,94095,94098,0,94176,94179,2];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 84;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+  jodi cp <= 128709 {
+    dhoro t: [songkhya; 255] = [94180,94180,0,94192,94193,0,94194,94198,2,94208,101594,2,101631,101664,2,101760,101874,2,101888,102801,2,102816,102866,2,110576,110579,2,110581,110587,2,110589,110590,2,110592,110888,2,110898,110898,2,110928,110930,2,110933,110933,2,110948,110952,2,110960,111355,2,113821,113822,0,113824,113827,0,118528,118573,0,118576,118598,0,119079,119080,0,119141,119145,0,119149,119170,0,119173,119179,0,119210,119213,0,119362,119364,0,119376,119378,0,119387,119388,0,119391,119391,0,119424,119425,0,119552,119638,2,119648,119670,2,121344,121398,0,121403,121452,0,121461,121461,0,121476,121476,0,121499,121503,0,121505,121519,0,122880,122886,0,122888,122904,0,122907,122913,0,122915,122916,0,122918,122922,0,123023,123023,0,123184,123190,0,123566,123566,0,123628,123631,0,124140,124143,0,124398,124399,0,124643,124643,0,124646,124646,0,124654,124655,0,124661,124661,0,125136,125142,0,125252,125258,0,126980,126980,2,127183,127183,2,127374,127374,2,127377,127386,2,127406,127406,2,127488,127490,2,127504,127547,2,127552,127560,2,127568,127569,2,127584,127589,2,127744,127776,2,127789,127797,2,127799,127868,2,127870,127891,2,127904,127946,2,127951,127955,2,127968,127984,2,127988,127988,2,127992,128062,2,128064,128064,2,128066,128252,2,128255,128317,2,128331,128334,2,128336,128359,2,128378,128378,2,128405,128406,2,128420,128420,2,128507,128591,2,128640,128709,2];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 84;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+  nahole {
+    dhoro t: [songkhya; 63] = [128716,128716,2,128720,128722,2,128725,128729,2,128732,128735,2,128747,128748,2,128756,128764,2,128986,128986,2,128992,129003,2,129008,129008,2,129292,129338,2,129340,129349,2,129351,129535,2,129648,129660,2,129664,129734,2,129736,129736,2,129740,129757,2,129759,129771,2,129775,129786,2,131072,196605,2,196608,262141,2,917504,921599,0];
+    dhoro bodlano lo: songkhya = 0;
+    dhoro bodlano hi: songkhya = 20;
+    jotokkhon lo <= hi {
+      dhoro mid: songkhya = (lo + hi) / 2;
+      jodi cp < t[mid * 3] { hi = mid - 1; }
+      nahole jodi cp > t[mid * 3 + 1] { lo = mid + 1; }
+      nahole { ferot t[mid * 3 + 2]; }
+    }
+    ferot 1;
+  }
+}
+kaj cl_str_width_char(p: songkhya, len: songkhya) -> songkhya {
+  // Step 14: styled help suffixes carry ANSI escapes into the
+  // wrap text; CSI sequences have zero display width
+  // Step 15 D perf: one scan decides ESC-present and
+  // printable-ASCII (was two full scans per word/column);
+  // ESC anywhere still takes the CSI path below, exactly
+  // as before, even after a non-ASCII byte.
+  dhoro bodlano ei: songkhya = 0;
+  dhoro bodlano ascii: songkhya = 1;
+  jotokkhon ei < len {
+    dhoro c0: songkhya = cl_b(p, ei);
+    jodi c0 == 27 { thamo; }
+    jodi c0 < 32 { ascii = 0; }
+    jodi c0 > 126 { ascii = 0; }
+    ei = ei + 1;
+  }
+  jodi ei < len {
+    dhoro bodlano w0: songkhya = 0;
+    dhoro bodlano i0: songkhya = 0;
+    jotokkhon i0 < len {
+      jodi cl_b(p, i0) == 27 {
+        i0 = i0 + 1;
+        jodi i0 < len { jodi cl_b(p, i0) == 91 { i0 = i0 + 1; } }
+        jotokkhon i0 < len {
+          dhoro bodlano cc: songkhya = cl_b(p, i0);
+          i0 = i0 + 1;
+          jodi cc >= 64 { jodi cc <= 126 { thamo; } }
+        }
+        choluk;
+      }
+      dhoro bodlano j0: songkhya = i0;
+      jotokkhon j0 < len {
+        jodi cl_b(p, j0) == 27 { thamo; }
+        j0 = j0 + 1;
+      }
+      w0 = w0 + cl_str_width_char(p + i0, j0 - i0);
+      i0 = j0;
+    }
+    ferot w0;
+  }
+  // Step 8 B: printable-ASCII fast path (width 1 each per
+  // cl_cp_width); anything else takes the decode path below.
+  jodi ascii == 1 { ferot len; }
+  dhoro outbuf: songkhya = cl_buf_notun(2);
+  dhoro bodlano w: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro adv: songkhya = cl_utf8_decode(p, len, i, outbuf);
+    w = w + cl_cp_width(cl_w(outbuf, 0));
+    i = i + adv;
+  }
+  ferot w;
+}
+// Step 5 E: opt-in sequence-aware width (default stays per-char,
+// clap parity). Modelled on the Step 4 wcwidth table: ZWJ chains
+// collapse to one emoji cell (2), skin-tone modifiers and
+// variation selectors add 0, keycap sequences are 2, regional
+// indicator pairs stay 2, and a Bangla syllable (consonant cluster
+// joined by virama, plus vowel sign / ং / ঃ) is 2 when it carries
+// a conjunct or a spacing vowel sign, else 1. Heuristic, not a
+// full UAX #11 / grapheme implementation; measured against the
+// Step 4 table in tests (ক্ষ 2, স্ত্র 2, শিক্ষা 4, বাংলা 4,
+// family ZWJ 2, rainbow flag 2, BD flag 2, skin tone 2,
+// e+combining 1, keycap 2).
+kaj cl_str_width_seq(p: songkhya, len: songkhya) -> songkhya {
+  dhoro outbuf: songkhya = cl_buf_notun(2);
+  dhoro bodlano w: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano prev_zwj: songkhya = 0;
+  dhoro bodlano syl_on: songkhya = 0;
+  dhoro bodlano syl_w: songkhya = 0;
+  dhoro bodlano virama_pending: songkhya = 0;
+  dhoro bodlano last_base_w: songkhya = 0;
+  dhoro bodlano prev_cp: songkhya = 0;
+  jotokkhon i < len {
+    dhoro adv: songkhya = cl_utf8_decode(p, len, i, outbuf);
+    dhoro cp: songkhya = cl_w(outbuf, 0);
+    dhoro was_cp: songkhya = prev_cp;
+    prev_cp = cp;
+    jodi prev_zwj == 1 {
+      // ZWJ-joined codepoint: part of the previous emoji cell
+      prev_zwj = 0;
+      syl_on = 0;
+      i = i + adv;
+      choluk;
+    }
+    jodi cp == 8205 { prev_zwj = 1; i = i + adv; choluk; }
+    jodi cp == 65039 {
+      // VS16: emoji presentation request; a width-1 base that
+      // has an emoji presentation (e.g. U+1F3F3 white flag in
+      // the rainbow-flag sequence) becomes one wide cell.
+      jodi last_base_w == 1 {
+        jodi was_cp >= 8192 {
+          w = w + 1;
+          last_base_w = 2;
+        }
+      }
+      i = i + adv;
+      choluk;
+    }
+    jodi cp >= 127995 {
+      jodi cp <= 127999 { i = i + adv; choluk; }
+    }
+    jodi cp == 8419 {
+      // keycap U+20E3: digit/#/* + VS16 + keycap renders wide
+      jodi last_base_w == 1 { w = w + 1; last_base_w = 2; }
+      i = i + adv;
+      choluk;
+    }
+    jodi cp >= 2432 {
+      jodi cp <= 2559 {
+        // Bangla block
+        jodi cp == 2509 {
+          // virama: conjunct syllable becomes width 2, next
+          // consonant joins without adding width
+          jodi syl_on == 1 {
+            jodi syl_w == 1 { w = w + 1; syl_w = 2; }
+          }
+          virama_pending = 1;
+          i = i + adv;
+          choluk;
+        }
+        dhoro bodlano spacing: songkhya = 0;
+        jodi cp == 2433 { spacing = 1; }
+        jodi cp == 2434 { spacing = 1; }
+        jodi cp == 2435 { spacing = 1; }
+        jodi cp == 2494 { spacing = 1; }
+        jodi cp == 2495 { spacing = 1; }
+        jodi cp == 2496 { spacing = 1; }
+        jodi cp == 2497 { spacing = 1; }
+        jodi cp == 2498 { spacing = 1; }
+        jodi cp == 2503 { spacing = 1; }
+        jodi cp == 2504 { spacing = 1; }
+        jodi cp == 2507 { spacing = 1; }
+        jodi cp == 2508 { spacing = 1; }
+        jodi spacing == 1 {
+          jodi syl_on == 1 {
+            jodi syl_w == 1 { w = w + 1; syl_w = 2; }
+          } nahole {
+            w = w + 1;
+          }
+          i = i + adv;
+          choluk;
+        }
+        jodi unicode_is_mark(cp) { i = i + adv; choluk; }
+        jodi virama_pending == 1 {
+          virama_pending = 0;
+          i = i + adv;
+          choluk;
+        }
+        w = w + 1;
+        syl_on = 1;
+        syl_w = 1;
+        last_base_w = 1;
+        i = i + adv;
+        choluk;
+      }
+    }
+    syl_on = 0;
+    virama_pending = 0;
+    dhoro cw: songkhya = cl_cp_width(cp);
+    w = w + cw;
+    jodi cw > 0 { last_base_w = cw; }
+    i = i + adv;
+  }
+  ferot w;
+}
+// Step 13: width mode is the rendering Command's own
+// sequence_width word (65); cmd == 0 means per-char.
+kaj cl_str_width(cmd: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  jodi cmd != 0 {
+    jodi cl_w(cmd, 65) == 1 { ferot cl_str_width_seq(p, len); }
+  }
+  ferot cl_str_width_char(p, len);
+}
+// public width helpers (English + Banglish)
+kaj clap_str_width(s: &lekha) -> songkhya {
+  ferot cl_str_width_char(cl_lekha_ptr(s), s.doirgho());
+}
+kaj clap_str_width_seq(s: &lekha) -> songkhya {
+  ferot cl_str_width_seq(cl_lekha_ptr(s), s.doirgho());
+}
+kaj lekhar_prostho_krom(s: &lekha) -> songkhya { ferot clap_str_width_seq(s); }
+kaj clap_char_width(cp: songkhya) -> songkhya { ferot cl_cp_width(cp); }
+kaj lekhar_prostho(s: &lekha) -> songkhya { ferot clap_str_width(s); }
+// growable word-array push: arr stored at buf[pidx], count nidx, cap cidx
+// persistent=1: grow storage bypasses the arena. Only for
+// parse-time mutation of a pre-existing Command (injected
+// globals), whose array must survive an arena reset.
+kaj cl_arr_push_mode_slot(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya, persistent: songkhya, slot: songkhya) -> songkhya {
+  jodi slot == 0 {
+    dhoro bodlano n0: songkhya = cl_w(buf, nidx);
+    dhoro bodlano cap0: songkhya = cl_w(buf, cidx);
+    dhoro bodlano arr0: songkhya = cl_w(buf, pidx);
+    jodi n0 >= cap0 {
+      dhoro bodlano ncap0: songkhya = cap0 * 2;
+      jodi ncap0 < 8 { ncap0 = 8; }
+      dhoro bodlano np0: songkhya = 0;
+      jodi persistent == 1 { np0 = boraddo(ncap0 * 8); }
+      nahole { np0 = cl_alloc_fast(ncap0 * 8); }
+      jodi np0 == 0 { ferot 0 - 1; }
+      jodi n0 > 0 { onirapod { dhoro mc: songkhya = memkopi(np0, arr0, n0 * 8); } }
+      dhoro zp: songkhya = cl_wset(buf, pidx, np0);
+      dhoro zc: songkhya = cl_wset(buf, cidx, ncap0);
+      arr0 = np0;
+    }
+    dhoro zv: songkhya = cl_wset(arr0, n0, v);
+    dhoro zn: songkhya = cl_wset(buf, nidx, n0 + 1);
+    ferot n0;
+  }
+  dhoro bodlano n: songkhya = cl_fld(buf, nidx, slot);
+  dhoro bodlano cap: songkhya = cl_fld(buf, cidx, slot);
+  dhoro bodlano arr: songkhya = cl_fld(buf, pidx, slot);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro bodlano np: songkhya = 0;
+    jodi persistent == 1 { np = boraddo(ncap * 8); }
+    nahole { np = cl_arena_alloc(ncap * 8); }
+    jodi np == 0 { ferot 0 - 1; }
+    // Step 9 perf: bulk copy on grow
+    jodi n > 0 { onirapod { dhoro mc: songkhya = memkopi(np, arr, n * 8); } }
+    dhoro z2: songkhya = cl_fldset(buf, pidx, np, slot);
+    dhoro z3: songkhya = cl_fldset(buf, cidx, ncap, slot);
+    arr = np;
+  }
+  dhoro z4: songkhya = cl_wset(arr, n, v);
+  dhoro z5: songkhya = cl_fldset(buf, nidx, n + 1, slot);
+  ferot n;
+}
+kaj cl_arr_push_mode(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya, persistent: songkhya) -> songkhya {
+  ferot cl_arr_push_mode_slot(buf, pidx, nidx, cidx, v, persistent, 0);
+}
+kaj cl_arr_push_slot(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya, slot: songkhya) -> songkhya {
+  ferot cl_arr_push_mode_slot(buf, pidx, nidx, cidx, v, 0, slot);
+}
+kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
+  ferot cl_arr_push_mode(buf, pidx, nidx, cidx, v, 0);
+}
+kaj cl_arr_push_persistent(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
+  ferot cl_arr_push_mode(buf, pidx, nidx, cidx, v, 1);
+}
+// 0.13 re-pin (CL42): process_exit (exit_group) so a live
+// worker thread cannot keep the process alive past the exit
+// code (raw syscall 60 exits only the calling thread).
+kaj cl_exit(code: songkhya) -> songkhya {
+  dhoro r: songkhya = prokriya_ber_hao(code);
+  ferot code;
+}
+kaj cl_chhapao_ptr(fd: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano done: songkhya = 0;
+  jotokkhon done < len {
+    onirapod {
+      dhoro w: songkhya = systemcall(1, fd, p + done, len - done);
+      jodi w <= 0 { ferot done; }
+      done = done + w;
+    }
+  }
+  ferot done;
+}
+

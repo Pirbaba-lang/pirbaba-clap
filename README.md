@@ -7,19 +7,19 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 19 (package 0.24.0, signed
+**Status: Step 20 (package 0.25.0, signed
 in the hosted registry; requires Pirbaba >= 0.13.1)
-— man plain name chains, residue closure
-(requires-cycle order, empty long, index(0),
-multi-char short/delimiter, fish depth truncation),
-medium perf (build 1.94x, parse 2.37x, error 1.70x,
-help 0.69x vs real clap), fuzz round 8 4200/4200 +
-dynamic 4200/4200 + locale 600/600; in-binary
-830/830, run_tests pass=186 fail=0, robustness
-435/435, api-docs 592/0 on Pirbaba 0.13.1. Prebuilt
-still blocked (CL51); lib.prr near the 1 MB module
-cap (CL52). 1.0 verdict still NOT_READY
-(docs/RELEASE_1_0_GATES.md).**
+— CL52 structural split: the library body now lives
+in `src/clap/*.prr` modules (largest 122,453 B,
+~926 KB headroom each) spliced by `src/lib.prr`,
+consumer-transparent; hidden-subcommand usage/
+section residue closed; parse/error perf
+(callgrind Ir -15%/-10%); fuzz round 9
+4197/4200 + dynamic 4900/4900 + locale 600/600;
+in-binary 855/855, run_tests pass=186 fail=0,
+robustness 435/435, api-docs 592/0 on Pirbaba
+0.13.1. Prebuilt still blocked (CL51). 1.0 verdict
+still NOT_READY (docs/RELEASE_1_0_GATES.md).**
 This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
@@ -147,7 +147,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.24.0
+pirbaba add clap@0.25.0
 pirbaba fetch && pirbaba build
 ```
 

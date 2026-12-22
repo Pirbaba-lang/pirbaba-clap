@@ -29,9 +29,10 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 # Minimal library package copy (whole-repo fetch recurses
-# through in-repo vendor/ copies); library is src/lib.prr.
+# through in-repo vendor/ copies); library is src/lib.prr + src/clap/*.prr (CL52 split).
 mkdir -p "$TMP/lib/src"
 cp "$ROOT/src/lib.prr" "$TMP/lib/src/lib.prr"
+cp -r "$ROOT/src/clap" "$TMP/lib/src/clap"
 cp "$ROOT/pirbaba.toml" "$TMP/lib/pirbaba.toml"
 
 build_pr() { # srcdir name [extra files...]

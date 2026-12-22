@@ -27,6 +27,7 @@ PR="$TMP/prbuild/clap-diff-pr"
 (cd tools/diff-harness && CARGO_TARGET_DIR="$TMP/target" CARGO_PROFILE_DEV_DEBUG=0 cargo build --offline -q) || exit 1
 mkdir -p "$TMP/lib/src" "$TMP/prbuild"
 cp src/lib.prr "$TMP/lib/src/lib.prr"
+cp -r src/clap "$TMP/lib/src/clap"
 cp pirbaba.toml "$TMP/lib/pirbaba.toml"
 cp tools/diff-harness/pirbaba/main.prr "$TMP/prbuild/main.prr"
 cat > "$TMP/prbuild/pirbaba.toml" <<EOF

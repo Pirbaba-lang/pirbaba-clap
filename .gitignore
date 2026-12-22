@@ -35,3 +35,6 @@ tools/fuzz-r7/target/
 tools/fuzz-r7/Cargo.lock
 tools/fuzz-r8/target/
 tools/fuzz-r8/Cargo.lock
+tools/fuzz-r9/target/
+tools/fuzz-r9/Cargo.lock
+tools/fuzz-r9/pr/clap-fuzz-r9-pr
