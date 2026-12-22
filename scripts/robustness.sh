@@ -17,7 +17,11 @@ run() {
     # GitHub runner (2 locally) with the correct library
     # error on stderr; tracked as CL42, not a crash/hang.
     125) case $name in
-           invalid-utf8-*) pass=$((pass+1)) ;;
+           # Step 18: same CL42 runner shape for invalid-UTF8
+           # env/COMPLETE values; require the correct error.
+           *invalid-utf8*|env-no-color-invalid)
+             if grep -q 'invalid UTF-8' "$TMP/err"; then pass=$((pass+1));
+             else fail=$((fail+1)); echo "FAIL $name rc=$rc err=$(head -c 200 "$TMP/err")"; fi ;;
            *) fail=$((fail+1)); echo "FAIL $name rc=$rc err=$(head -c 200 "$TMP/err")" ;;
          esac ;;
     *) fail=$((fail+1)); echo "FAIL $name rc=$rc err=$(head -c 200 "$TMP/err")" ;;
