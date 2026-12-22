@@ -1,8 +1,8 @@
 # pirbaba-clap API reference (Step 14)
 
-Complete public surface of `src/lib.prr` at package 0.18.0
-(requires Pirbaba >= 0.12): **415 methods + 90 free
-functions + 4 macros + 91 constants** (470 names per
+Complete public surface of `src/lib.prr` at package 0.19.0
+(requires Pirbaba >= 0.12): **415 methods + 102 free
+functions + 4 macros + 91 constants** (482 names per
 `scripts/check_api_docs.sh`, which enforces missing=0;
 Step 14 added `Styles::context`/`context_value` methods
 + `CLAP_STYLE_CONTEXT`/`CLAP_STYLE_CONTEXT_VALUE`
@@ -597,7 +597,7 @@ No methods (CL36 cap): use the `clap_candidate_*` / `clap_completer_*` free func
 | `ValueParser::from_name(name: &lekha) -> ValueParser` | Constructor from a type name ("i64","u64","f64","bool","boolish","string","non_empty_string","os_string","path_buf","ranged_i64","ranged_u64"); unknown name falls back to string parser. |
 | `ValueParser::from_name_range(name: &lekha, lo: songkhya, hi: songkhya) -> ValueParser` | Ranged constructor from type name + lo/hi (i64/u64 promote to ranged kinds; unknown name falls back to ranged_i64). |
 
-## Free functions `clap_*` (61)
+## Free functions `clap_*` (73)
 
 | Signature (as in src/lib.prr) | Semantics |
 |---|---|
@@ -665,6 +665,18 @@ No methods (CL36 cap): use the `clap_candidate_*` / `clap_completer_*` free func
 | `clap_completer_push_value(ctx: songkhya, v: &lekha) -> songkhya` | Inside a completer fn: push a plain value candidate. |
 | `clap_arg_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya` | Add a hidden short alias (byte code c, e.g. 120 for x) to arg; returns short-alias count (free fn, CL36). |
 | `clap_arg_visible_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya` | Add a visible short alias (byte code c) to arg; returns short-alias count (free fn, CL36). |
+| `clap_command_allow_missing_positional(cmd: &bodlano Command, v: bul) -> Command` | Upstream `Command::allow_missing_positional`: skip the second-to-last positional when the next token is a flag/subcommand/absent, reserving the value for the last positional (free fn, CL36; Step 16 residue A). |
+| `clap_adeshe_harano_obosthan_onumoti(cmd: &bodlano Command, v: bul) -> Command` | Banglish alias of `clap_command_allow_missing_positional`. |
+| `clap_command_is_allow_missing_positional_set(cmd: &Command) -> bul` | True if allow_missing_positional is enabled on cmd (free fn, CL36). |
+| `clap_adeshe_harano_obosthan_onumoti_ache(cmd: &Command) -> bul` | Banglish alias of `clap_command_is_allow_missing_positional_set`. |
+| `clap_arg_value_terminator(jarg: &bodlano Arg, v: &lekha) -> Arg` | Upstream `Arg::value_terminator`: token that ends this arg's values and is consumed, not stored (free fn, CL36; Step 16 residue A). Clearing with None is not expressible. |
+| `clap_juktir_man_shesh_chinho(jarg: &bodlano Arg, v: &lekha) -> Arg` | Banglish alias of `clap_arg_value_terminator`. |
+| `clap_arg_get_value_terminator(jarg: &Arg, out: &bodlano nijlekha) -> bul` | Copy the value terminator into `out`; false if unset (free fn, CL36). |
+| `clap_juktir_man_shesh_chinho_nao(jarg: &Arg, out: &bodlano nijlekha) -> bul` | Banglish alias of `clap_arg_get_value_terminator`. |
+| `clap_command_args_override_self(cmd: &bodlano Command, v: bul) -> Command` | Upstream `Command::args_override_self`: later occurrences of any arg override earlier ones (free fn, CL36; Step 16 residue A). |
+| `clap_adeshe_jukti_nijeke_bodlay(cmd: &bodlano Command, v: bul) -> Command` | Banglish alias of `clap_command_args_override_self`. |
+| `clap_command_is_args_override_self(cmd: &Command) -> bul` | True if command-level args_override_self is enabled (free fn, CL36). |
+| `clap_adeshe_jukti_nijeke_bodlay_ache(cmd: &Command) -> bul` | Banglish alias of `clap_command_is_args_override_self`. |
 
 ## Free functions, other public (13)
 

@@ -1,0 +1,466 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+// Fuzz widening round 5, pirbaba-clap side. Trees mirror
+// ../src/main.rs exactly. S16_TREE selects tree; S16_LOCALE
+// (1=bn, 2=banglish) is the Pirbaba-only locale extension.
+kaj ids_notun() -> vektor<nijlekha> {
+  dhoro bodlano v: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro a: songkhya = vektor_shuru(&bodlano v);
+  ferot v;
+}
+kaj ids_push(v: &bodlano vektor<nijlekha>, s: &lekha) -> songkhya {
+  dhoro bodlano x: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano x);
+  dhoro b: bul = lekha_jog(&bodlano x, s);
+  dhoro p: songkhya = vektor_dhokao_dhar(v, &bodlano x);
+  dhoro r: songkhya = nijlekha_shuru(&bodlano x);
+  ferot p;
+}
+kaj tree_envconf() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Env app");
+  dhoro bodlano a0: Arg = cmd.arg_new("verbose").short("v").long("verbose").action_count()
+    .global(sotto).env("S16_VERB").help("Verbose");
+  dhoro bodlano a1: Arg = cmd.arg_new("mode").long("mode").value_name("MODE")
+    .possible_value("fast").possible_value("slow").env("S16_MODE2")
+    .default_value("slow").help("Mode");
+  dhoro bodlano a2: Arg = cmd.arg_new("level").long("level").value_name("N")
+    .env("S16_LEVEL").hide_env_values(sotto)
+    .default_value("1").default_value_if("mode=fast", "9").help("Level");
+  dhoro bodlano a3: Arg = cmd.arg_new("token").long("token").value_name("TOK")
+    .env("S16_TOKEN").hide_env(sotto).conflicts_with("plain").help("Token");
+  dhoro bodlano a4: Arg = cmd.arg_new("plain").long("plain").action_set_true().help("Plain");
+  dhoro bodlano a5: Arg = cmd.arg_new("user").long("user").value_name("USER")
+    .env("S16_USER").requires("pass").help("User");
+  dhoro bodlano a6: Arg = cmd.arg_new("pass").long("pass").value_name("PASS")
+    .env("S16_PASS").hide_env_values(sotto).help("Pass");
+  dhoro bodlano a7: Arg = cmd.arg_new("opt").long("opt").value_name("O")
+    .num_args_range(0, 1).default_missing_value("yes")
+    .env("S16_OPT").default_value("no").help("Opt");
+  dhoro bodlano a8: Arg = cmd.arg_new("csv").long("csv").value_name("C")
+    .value_delimiter(",").action_append().env("S16_CSV").help("Csv");
+  dhoro bodlano a9: Arg = cmd.arg_new("file").value_name("FILE")
+    .env("S16_FILE").help("File");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("run").about("Run it");
+  dhoro bodlano s0: Arg = sub0.arg_new("force").short("f").long("force")
+    .action_set_true().env("S16_FORCE").help("Force");
+  dhoro bodlano s1: Arg = sub0.arg_new("solo").long("solo").exclusive(sotto)
+    .action_set_true().help("Solo");
+  dhoro bodlano s2: Arg = sub0.arg_new("path").value_name("PATH").help("Path");
+  dhoro bodlano sub1: Command = cmd.subcommand_new("cfg").about("Config");
+  dhoro bodlano t0: Arg = sub1.arg_new("only").long("only").value_name("ONLY")
+    .exclusive(sotto).env("S16_ONLY").help("Only");
+  dhoro bodlano t1: Arg = sub1.arg_new("other").long("other").action_set_true().help("Other");
+  ferot cmd;
+}
+kaj tree_multiext() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("2.0").about("Multicall ext app")
+    .multicall(sotto).propagate_version(sotto).infer_long_args(sotto);
+  dhoro bodlano sub0: Command = cmd.subcommand_new("git").about("Git applet")
+    .allow_external_subcommands(sotto).infer_subcommands(sotto);
+  dhoro bodlano s0: Arg = sub0.arg_new("verbose").short("v").long("verbose")
+    .action_count().global(sotto).help("Verbose");
+  dhoro bodlano s1: Arg = sub0.arg_new("config").long("config").value_name("FILE")
+    .env("S16_CFG").default_value("cfg").global(sotto).help("Config");
+  dhoro bodlano s2: Arg = sub0.arg_new("name").long("name").value_name("NAME").help("Name");
+  dhoro bodlano sub1: Command = sub0.subcommand_new("status").about("Status").visible_alias("st");
+  dhoro bodlano t0: Arg = sub1.arg_new("short").short("s").long("short")
+    .action_set_true().help("Short");
+  dhoro bodlano sub2: Command = sub0.subcommand_new("remote").about("Remote")
+    .allow_external_subcommands(sotto);
+  dhoro bodlano u0: Arg = sub2.arg_new("token").long("token").value_name("TOK")
+    .global(sotto).help("Token");
+  dhoro bodlano sub3: Command = sub2.subcommand_new("add").about("Add remote");
+  dhoro bodlano w0: Arg = sub3.arg_new("url").value_name("URL").required(sotto).help("Url");
+  dhoro bodlano sub4: Command = cmd.subcommand_new("ls").about("List files");
+  dhoro bodlano x0: Arg = sub4.arg_new("all").short("a").long("all")
+    .action_set_true().global(sotto).help("All");
+  dhoro bodlano x1: Arg = sub4.arg_new("path").value_name("PATH")
+    .num_args_any().action_append().help("Path");
+  dhoro bodlano sub5: Command = sub4.subcommand_new("inner").about("Inner ls");
+  dhoro bodlano y0: Arg = sub5.arg_new("deep").long("deep").action_set_true().help("Deep");
+  dhoro bodlano sub6: Command = cmd.subcommand_new("demo").about("Self applet")
+    .arg_required_else_help(sotto);
+  dhoro bodlano z0: Arg = sub6.arg_new("name").long("name").value_name("NAME").help("Name");
+  ferot cmd;
+}
+kaj tree_locsty() -> Command {
+  dhoro bodlano styles: Styles = Styles::notun().header("1;35").usage("4;36").literal("1;32")
+    .placeholder("3;33").error("1;31").valid("34").invalid("2;31").context("37").context_value("36");
+  dhoro bodlano cmd: Command = Command::notun("demo").version("3.1").author("Au Thor")
+    .about("Styled template app")
+    .long_about("Styled template app, long form with enough words to wrap at narrow widths for sure and then some more words")
+    .before_help("BH").after_help("AH")
+    .before_long_help("BLH").after_long_help("ALH")
+    .styles(&styles)
+    .help_template("{before-help}{about-with-newline}{usage-heading} {usage}\n\n{all-args}{after-help}")
+    .next_help_heading("Naming");
+  dhoro bodlano style_env: nijlekha = nijlekha_notun();
+  dhoro se0: songkhya = nijlekha_shuru(&bodlano style_env);
+  dhoro has_style: bul = poribesh_nao("S16_STYLE", &bodlano style_env);
+  jodi lekha_mil(&style_env, "auto") { dhoro c0: Command = cmd.color(CLAP_COLOR_AUTO); }
+  nahole jodi lekha_mil(&style_env, "never") { dhoro c0: Command = cmd.color(CLAP_COLOR_NEVER); }
+  nahole { dhoro c0: Command = cmd.color(CLAP_COLOR_ALWAYS); }
+  dhoro bodlano a0: Arg = cmd.arg_new("name").long("name").value_name("NAME")
+    .env("S16_CFG").default_value("bob").help("Name");
+  dhoro bodlano a1: Arg = cmd.arg_new("mode").long("mode").value_name("MODE")
+    .possible_value("fast").possible_value_help("fast", "Fast mode help")
+    .possible_value("slow").possible_value_help("slow", "Slow mode help")
+    .possible_value_alias("slow", "sl")
+    .possible_value("secret").possible_value_help("secret", "Secret mode")
+    .possible_value_hide("secret")
+    .help_heading("Behaviour").help("Mode").long_help("Mode, long form with words");
+  dhoro bodlano a2: Arg = cmd.arg_new("wide").long("wide").value_name("W")
+    .next_line_help(sotto).display_order(5)
+    .help("Wide help that sits on the next line always");
+  dhoro bodlano a3: Arg = cmd.arg_new("req").long("req").value_name("R").required(sotto)
+    .help("Required one");
+  dhoro bodlano a4: Arg = cmd.arg_new("input").value_name("INPUT").help("Input");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("go").about("Go").long_about("Go long form")
+    .help_template("{usage-heading} {usage}\n{options}~{positionals}~{subcommands}");
+  dhoro bodlano s0: Arg = sub0.arg_new("x").long("x").value_name("X").help("X");
+  dhoro bodlano s1: Arg = sub0.arg_new("y").value_name("Y").required(sotto).help("Y");
+  dhoro bodlano sub1: Command = sub0.subcommand_new("deep").about("Deep sub");
+  dhoro bodlano t0: Arg = sub1.arg_new("z").long("z").action_set_true().help("Z");
+  dhoro bodlano sub2: Command = cmd.subcommand_new("stop").about("Stop")
+    .help_template("{tab}{name} {version}\n{usage}\n{subcommands}");
+  ferot cmd;
+}
+kaj tree_derive5() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.2.3").about("Derive app");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("flat").about("Flatten vec");
+  dhoro bodlano s0: Arg = sub0.arg_new("tag").long("tag").value_name("TAG")
+    .action_append().help("Tag");
+  dhoro bodlano s1: Arg = sub0.arg_new("rest").value_name("REST")
+    .num_args_min(1).action_append().help("Rest");
+  dhoro bodlano g0: ArgGroup = ArgGroup::notun("Flat").multiple(sotto);
+  dhoro bodlano g0a: ArgGroup = g0.add_arg("tag");
+  dhoro bodlano g0b: ArgGroup = g0.add_arg("rest");
+  dhoro bodlano c0: Command = sub0.add_group(&g0);
+  dhoro bodlano sub1: Command = cmd.subcommand_new("reqvec").about("Required vec");
+  dhoro bodlano t0: Arg = sub1.arg_new("flag").long("flag").action_set_true().help("Flag");
+  dhoro bodlano t1: Arg = sub1.arg_new("req").value_name("REQ").required(sotto)
+    .num_args_min(1).action_append().help("Req");
+  dhoro bodlano g1: ArgGroup = ArgGroup::notun("Reqvec").multiple(sotto);
+  dhoro bodlano g1a: ArgGroup = g1.add_arg("flag");
+  dhoro bodlano g1b: ArgGroup = g1.add_arg("req");
+  dhoro bodlano c1: Command = sub1.add_group(&g1);
+  dhoro bodlano sub2: Command = cmd.subcommand_new("reqopt").about("Required opt vec");
+  dhoro bodlano u0: Arg = sub2.arg_new("item").long("item").value_name("I")
+    .required(sotto).num_args_min(1).action_append().help("Item");
+  dhoro bodlano u1: Arg = sub2.arg_new("pair").value_name("PAIR").required(sotto)
+    .num_args(2).help("Pair");
+  dhoro bodlano g2: ArgGroup = ArgGroup::notun("Reqopt").multiple(sotto);
+  dhoro bodlano g2a: ArgGroup = g2.add_arg("item");
+  dhoro bodlano g2b: ArgGroup = g2.add_arg("pair");
+  dhoro bodlano c2: Command = sub2.add_group(&g2);
+  dhoro bodlano sub3: Command = cmd.subcommand_new("ext").about("External host")
+    .allow_external_subcommands(sotto);
+  dhoro bodlano w0: Arg = sub3.arg_new("verbose").short("v").long("verbose")
+    .action_count().global(sotto).help("Verbose");
+  dhoro bodlano sub3a: Command = sub3.subcommand_new("known").about("Known sub");
+  dhoro bodlano w1: Arg = sub3a.arg_new("x").long("x").help("X");
+  dhoro bodlano g3: ArgGroup = ArgGroup::notun("Ext").multiple(sotto);
+  dhoro bodlano g3a: ArgGroup = g3.add_arg("verbose");
+  dhoro bodlano c3: Command = sub3.add_group(&g3);
+  dhoro bodlano sub4: Command = cmd.subcommand_new("vecs").about("Vec variants");
+  dhoro bodlano x0: Arg = sub4.arg_new("head").value_name("HEAD").help("Head");
+  dhoro bodlano x1: Arg = sub4.arg_new("tail").value_name("TAIL").last(sotto)
+    .num_args_min(1).action_append().help("Tail");
+  dhoro bodlano g4: ArgGroup = ArgGroup::notun("Vecs").multiple(sotto);
+  dhoro bodlano g4a: ArgGroup = g4.add_arg("head");
+  dhoro bodlano g4b: ArgGroup = g4.add_arg("tail");
+  dhoro bodlano c4: Command = sub4.add_group(&g4);
+  dhoro bodlano sub5: Command = cmd.subcommand_new("plainvec").about("Plain append pos");
+  dhoro bodlano y0: Arg = sub5.arg_new("rest").value_name("REST")
+    .action_append().help("Rest");
+  dhoro bodlano g5: ArgGroup = ArgGroup::notun("Plainvec").multiple(sotto);
+  dhoro bodlano g5a: ArgGroup = g5.add_arg("rest");
+  dhoro bodlano c5: Command = sub5.add_group(&g5);
+  dhoro bodlano sub6: Command = cmd.subcommand_new("trail").about("Trailing var arg");
+  dhoro bodlano z0: Arg = sub6.arg_new("cmd").value_name("CMD").required(sotto).help("Cmd");
+  dhoro bodlano z1: Arg = sub6.arg_new("args").value_name("ARGS").num_args_min(1)
+    .trailing_var_arg(sotto).allow_hyphen_values(sotto).help("Args");
+  dhoro bodlano g6: ArgGroup = ArgGroup::notun("Trail").multiple(sotto);
+  dhoro bodlano g6a: ArgGroup = g6.add_arg("cmd");
+  dhoro bodlano g6b: ArgGroup = g6.add_arg("args");
+  dhoro bodlano c6: Command = sub6.add_group(&g6);
+  dhoro bodlano sub7: Command = cmd.subcommand_new("choice").about("Group choice");
+  dhoro bodlano v0: Arg = sub7.arg_new("fast").long("fast").action_set_true().help("Fast");
+  dhoro bodlano v1: Arg = sub7.arg_new("slow").long("slow").action_set_true().help("Slow");
+  dhoro bodlano v2: Arg = sub7.arg_new("out").long("out").value_name("OUT").help("Out");
+  dhoro bodlano g7: ArgGroup = ArgGroup::notun("Mode").required(sotto).multiple(mittha)
+    .requires("out");
+  dhoro bodlano g7a: ArgGroup = g7.add_arg("fast");
+  dhoro bodlano g7b: ArgGroup = g7.add_arg("slow");
+  dhoro bodlano c7: Command = sub7.add_group(&g7);
+  dhoro bodlano g8: ArgGroup = ArgGroup::notun("Choice").multiple(sotto);
+  dhoro bodlano g8a: ArgGroup = g8.add_arg("fast");
+  dhoro bodlano g8b: ArgGroup = g8.add_arg("slow");
+  dhoro bodlano g8c: ArgGroup = g8.add_arg("out");
+  dhoro bodlano c8: Command = sub7.add_group(&g8);
+  ferot cmd;
+}
+kaj tree_groupreq() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Group app");
+  dhoro bodlano a0: Arg = cmd.arg_new("fast").long("fast").action_set_true().args_override_self(sotto).help("Fast");
+  dhoro bodlano a1: Arg = cmd.arg_new("slow").long("slow").action_set_true().args_override_self(sotto).help("Slow");
+  dhoro bodlano a2: Arg = cmd.arg_new("name").long("name").value_name("NAME").args_override_self(sotto).help("Name");
+  dhoro bodlano ids1: vektor<nijlekha> = ids_notun();
+  dhoro i1a: songkhya = ids_push(&bodlano ids1, "fast");
+  dhoro i1b: songkhya = ids_push(&bodlano ids1, "slow");
+  dhoro bodlano a3: Arg = cmd.arg_new("src").long("src").value_name("SRC")
+    .required_unless_present_any(&ids1).args_override_self(sotto).help("Src");
+  dhoro bodlano ids2: vektor<nijlekha> = ids_notun();
+  dhoro i2a: songkhya = ids_push(&bodlano ids2, "fast");
+  dhoro i2b: songkhya = ids_push(&bodlano ids2, "name");
+  dhoro bodlano a4: Arg = cmd.arg_new("dst").long("dst").value_name("DST")
+    .required_unless_present_all(&ids2).args_override_self(sotto).help("Dst");
+  dhoro bodlano ids3: vektor<nijlekha> = ids_notun();
+  dhoro i3a: songkhya = ids_push(&bodlano ids3, "b");
+  dhoro i3b: songkhya = ids_push(&bodlano ids3, "c");
+  dhoro bodlano a5: Arg = cmd.arg_new("a").long("a").action_set_true()
+    .requires_all(&ids3).args_override_self(sotto).help("A");
+  dhoro bodlano a6: Arg = cmd.arg_new("b").long("b").value_name("B").args_override_self(sotto).help("B");
+  dhoro bodlano a7: Arg = cmd.arg_new("c").long("c").value_name("C").args_override_self(sotto).help("C");
+  dhoro bodlano a8: Arg = cmd.arg_new("color").long("color").value_name("WHEN")
+    .possible_value("always").possible_value("auto").possible_value("never")
+    .overrides_with("no-color").args_override_self(sotto).help("Color");
+  dhoro bodlano a9: Arg = cmd.arg_new("no-color").long("no-color")
+    .action_set_true().overrides_with("color").args_override_self(sotto).help("No color");
+  dhoro bodlano b0: Arg = cmd.arg_new("level").long("level").value_name("N")
+    .args_override_self(sotto).args_override_self(sotto).help("Level");
+  dhoro bodlano g0: ArgGroup = cmd.group_new("mode").add_arg("fast").add_arg("slow")
+    .required(mittha).multiple(mittha);
+  dhoro bodlano g1: ArgGroup = cmd.group_new("extra").add_arg("name").conflicts_with("mode");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("pick").about("Pick one");
+  dhoro bodlano s0: Arg = sub0.arg_new("aa").long("aa").action_set_true().args_override_self(sotto).help("Aa");
+  dhoro bodlano s1: Arg = sub0.arg_new("bb").long("bb").action_set_true().args_override_self(sotto).help("Bb");
+  dhoro bodlano s2: Arg = sub0.arg_new("solo").long("solo").exclusive(sotto)
+    .action_set_true().args_override_self(sotto).help("Solo");
+  dhoro bodlano g2: ArgGroup = sub0.group_new("pickg").add_arg("aa").add_arg("bb")
+    .required(sotto);
+  ferot cmd;
+}
+kaj tree_numparse() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Num app")
+    ;
+  dhoro bodlano a0: Arg = cmd.arg_new("port").long("port").value_name("PORT")
+    .value_parser_ranged_u64(1, 65535).allow_negative_numbers(sotto).help("Port");
+  dhoro bodlano a1: Arg = cmd.arg_new("delta").long("delta").value_name("D")
+    .value_parser_ranged_i64(0 - 10, 10).allow_negative_numbers(sotto).help("Delta");
+  dhoro bodlano a2: Arg = cmd.arg_new("ratio").long("ratio").value_name("R")
+    .value_parser_f64().allow_negative_numbers(sotto).help("Ratio");
+  dhoro bodlano a3: Arg = cmd.arg_new("flag").long("flag").value_name("F")
+    .value_parser_bool().allow_negative_numbers(sotto).help("Flag");
+  dhoro bodlano a4: Arg = cmd.arg_new("maybe").long("maybe").value_name("M")
+    .value_parser_boolish().allow_negative_numbers(sotto).help("Maybe");
+  dhoro bodlano a5: Arg = cmd.arg_new("mode").long("mode").value_name("MODE")
+    .possible_value("Fast").possible_value("Slow").ignore_case(sotto).allow_negative_numbers(sotto).help("Mode");
+  dhoro bodlano a6: Arg = cmd.arg_new("eq").long("eq").value_name("E")
+    .require_equals(sotto).num_args_range(0, 1)
+    .default_missing_value("dflt").allow_negative_numbers(sotto).help("Eq");
+  dhoro bodlano a7: Arg = cmd.arg_new("hyph").long("hyph").value_name("H")
+    .allow_hyphen_values(sotto).allow_negative_numbers(sotto).help("Hyph");
+  dhoro bodlano a8: Arg = cmd.arg_new("nums").long("nums").value_name("N")
+    .value_delimiter(",").value_parser_i64().action_append().allow_negative_numbers(sotto).help("Nums");
+  dhoro bodlano a9: Arg = cmd.arg_new("count").value_name("COUNT")
+    .value_parser_i64().allow_negative_numbers(sotto).help("Count");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("calc").about("Calc")
+    ;
+  dhoro bodlano s0: Arg = sub0.arg_new("x").value_name("X")
+    .value_parser_f64().help("X");
+  dhoro bodlano s1: Arg = sub0.arg_new("y").value_name("Y")
+    .value_parser_u64().help("Y");
+  ferot cmd;
+}
+kaj tree_disable() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("9.9").about("Disable app")
+    .bin_name("mytool");
+  dhoro bodlano a0: Arg = cmd.arg_new("name").long("name").value_name("NAME").help("Name");
+  dhoro bodlano sub0: Command = cmd.subcommand_new("nohelp").about("No help flag")
+    .disable_help_flag(sotto);
+  dhoro bodlano s0: Arg = sub0.arg_new("help").long("help").value_name("H").help("Own help");
+  dhoro bodlano s1: Arg = sub0.arg_new("x").long("x").action_set_true().help("X");
+  dhoro bodlano sub1: Command = cmd.subcommand_new("nover").about("No version flag")
+    .disable_version_flag(sotto).version("1.1");
+  dhoro bodlano t0: Arg = sub1.arg_new("version").long("version").value_name("V")
+    .help("Own version");
+  dhoro bodlano sub2: Command = cmd.subcommand_new("nohelpsub").about("No help subcommand")
+    .disable_help_subcommand(sotto);
+  dhoro bodlano u0: Arg = sub2.arg_new("y").long("y").action_set_true().help("Y");
+  dhoro bodlano sub2a: Command = sub2.subcommand_new("inner").about("Inner");
+  dhoro bodlano u1: Arg = sub2a.arg_new("z").long("z").help("Z");
+  dhoro bodlano sub3: Command = cmd.subcommand_new("custom").about("Custom help/version")
+    .disable_help_flag(sotto).disable_version_flag(sotto).version("2.2");
+  dhoro bodlano w0: Arg = sub3.arg_new("assist").short("A").long("assist")
+    .action_help().help("Assist");
+  dhoro bodlano w1: Arg = sub3.arg_new("ver").short("W").long("ver")
+    .action_version().help("Ver");
+  dhoro bodlano w2: Arg = sub3.arg_new("pos").value_name("POS").help("Pos");
+  dhoro bodlano sub4: Command = cmd.subcommand_new("needsub").about("Sub required")
+    .subcommand_required(sotto).arg_required_else_help(sotto);
+  dhoro bodlano x0: Arg = sub4.arg_new("own").long("own").action_set_true().help("Own");
+  dhoro bodlano sub4a: Command = sub4.subcommand_new("leaf").about("Leaf");
+  dhoro bodlano x1: Arg = sub4a.arg_new("w").long("w").help("W");
+  dhoro bodlano sub5: Command = cmd.subcommand_new("width")
+    .about("Width app with several words to wrap around")
+    .term_width(50).max_term_width(70)
+    .override_usage("width [--special] <FILE>...");
+  dhoro bodlano y0: Arg = sub5.arg_new("special").long("special")
+    .action_set_true().help("Special flag with a fairly long help text to wrap");
+  dhoro bodlano y1: Arg = sub5.arg_new("file").value_name("FILE").help("File");
+  ferot cmd;
+}
+kaj pad(depth: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < depth {
+    dhoro z: songkhya = chhapao("  ");
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj dump_esc(v: &nijlekha) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro os0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(v) {
+    dhoro c: songkhya = nijlekha_bait_e(v, i);
+    jodi c == 92 { dhoro q: bul = lekha_jog(&bodlano out, "\\\\"); }
+    nahole jodi c == 34 { dhoro q: bul = lekha_jog(&bodlano out, "\\\""); }
+    nahole jodi c == 10 { dhoro q: bul = lekha_jog(&bodlano out, "\\n"); }
+    nahole jodi c == 9 { dhoro q: bul = lekha_jog(&bodlano out, "\\t"); }
+    nahole jodi c == 13 { dhoro q: bul = lekha_jog(&bodlano out, "\\r"); }
+    nahole jodi c < 32 {
+      dhoro q0: bul = lekha_jog(&bodlano out, "\\x");
+      dhoro bodlano hi: songkhya = c / 16;
+      dhoro bodlano lo: songkhya = c - hi * 16;
+      jodi hi < 10 { dhoro q1: bul = bait_jog(&bodlano out, 48 + hi); }
+      nahole { dhoro q1: bul = bait_jog(&bodlano out, 87 + hi); }
+      jodi lo < 10 { dhoro q2: bul = bait_jog(&bodlano out, 48 + lo); }
+      nahole { dhoro q2: bul = bait_jog(&bodlano out, 87 + lo); }
+    }
+    nahole jodi c == 127 { dhoro q: bul = lekha_jog(&bodlano out, "\\x7f"); }
+    nahole { dhoro q: bul = bait_jog(&bodlano out, c); }
+    i = i + 1;
+  }
+  dhoro pr: songkhya = nijlekha_chhapao(&out);
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano out);
+  ferot 0;
+}
+kaj dump(m: &ArgMatches, depth: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < m.ids_count() {
+    dhoro bodlano id: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano id);
+    dhoro got: bul = m.ids_at(i, &bodlano id);
+    dhoro p0: songkhya = pad(depth);
+    dhoro p1: songkhya = chhapao("id=\"");
+    dhoro p2: songkhya = dump_esc(&id);
+    dhoro p3: songkhya = chhapao("\" src=");
+    dhoro src: songkhya = m.value_source (nijlekha_lekha(&id));
+    jodi src == CLAP_SOURCE_COMMAND_LINE { dhoro q: songkhya = chhapao("cli"); }
+    nahole jodi src == CLAP_SOURCE_ENV { dhoro q: songkhya = chhapao("env"); }
+    nahole jodi src == CLAP_SOURCE_DEFAULT { dhoro q: songkhya = chhapao("default"); }
+    nahole { dhoro q: songkhya = chhapao("none"); }
+    dhoro p4: songkhya = chhapao(" idx=");
+    dhoro idx: songkhya = m.index_of (nijlekha_lekha(&id));
+    jodi idx < 0 { dhoro q: songkhya = chhapao("none"); }
+    nahole { dhoro q: songkhya = songkhya_chhapao(idx); }
+    dhoro p5: songkhya = chhapao(" vals=[");
+    dhoro bodlano vi: songkhya = 0;
+    jotokkhon vi < m.get_many_count (nijlekha_lekha(&id)) {
+      jodi vi > 0 { dhoro q: songkhya = chhapao(","); }
+      dhoro bodlano v: nijlekha = nijlekha_notun();
+      dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+      dhoro vg: bul = m.get_many_at (nijlekha_lekha(&id), vi, &bodlano v);
+      dhoro q1: songkhya = chhapao("\"");
+      dhoro q2: songkhya = dump_esc(&v);
+      dhoro q3: songkhya = chhapao("\"");
+      dhoro fr: songkhya = nijlekha_mukto(&bodlano v);
+      vi = vi + 1;
+    }
+    dhoro p6: songkhya = chhapao("] occ=[");
+    dhoro bodlano oi: songkhya = 0;
+    jotokkhon oi < m.get_occurrences_count (nijlekha_lekha(&id)) {
+      jodi oi > 0 { dhoro q: songkhya = chhapao(","); }
+      dhoro q0: songkhya = chhapao("[");
+      dhoro bodlano oj: songkhya = 0;
+      jotokkhon oj < m.get_occurrence_count (nijlekha_lekha(&id), oi) {
+        jodi oj > 0 { dhoro q: songkhya = chhapao(","); }
+        dhoro bodlano v: nijlekha = nijlekha_notun();
+        dhoro vs: songkhya = nijlekha_shuru(&bodlano v);
+        dhoro vg: bul = m.get_occurrence_at (nijlekha_lekha(&id), oi, oj, &bodlano v);
+        dhoro q1: songkhya = chhapao("\"");
+        dhoro q2: songkhya = dump_esc(&v);
+        dhoro q3: songkhya = chhapao("\"");
+        dhoro fr: songkhya = nijlekha_mukto(&bodlano v);
+        oj = oj + 1;
+      }
+      dhoro q9: songkhya = chhapao("]");
+      oi = oi + 1;
+    }
+    dhoro p7: songkhya = chhapao_line("]");
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano id);
+    i = i + 1;
+  }
+  dhoro p0: songkhya = pad(depth);
+  jodi m.has_subcommand() {
+    dhoro bodlano name: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano name);
+    dhoro got: bul = m.subcommand_name(&bodlano name);
+    dhoro p1: songkhya = chhapao("sub=\"");
+    dhoro p2: songkhya = dump_esc(&name);
+    dhoro p3: songkhya = chhapao_line("\"");
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano name);
+    dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+    dhoro r: songkhya = dump(&sm, depth + 1);
+  } nahole {
+    dhoro p1: songkhya = chhapao_line("sub=none");
+  }
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano tree: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tree);
+  dhoro has: bul = poribesh_nao("S16_TREE", &bodlano tree);
+  dhoro bodlano cmd: Command = tree_envconf();
+  jodi lekha_mil(&tree, "multiext") { cmd = tree_multiext(); }
+  jodi lekha_mil(&tree, "locsty") { cmd = tree_locsty(); }
+  jodi lekha_mil(&tree, "derive5") { cmd = tree_derive5(); }
+  jodi lekha_mil(&tree, "groupreq") { cmd = tree_groupreq(); }
+  jodi lekha_mil(&tree, "numparse") { cmd = tree_numparse(); }
+  jodi lekha_mil(&tree, "disable") { cmd = tree_disable(); }
+  dhoro bodlano loc: nijlekha = nijlekha_notun();
+  dhoro l0: songkhya = nijlekha_shuru(&bodlano loc);
+  dhoro has_loc: bul = poribesh_nao("S16_LOCALE", &bodlano loc);
+  jodi lekha_mil(&loc, "1") { dhoro z: songkhya = clap_set_locale(&bodlano cmd, 1); }
+  jodi lekha_mil(&loc, "2") { dhoro z: songkhya = clap_set_locale(&bodlano cmd, 2); }
+  dhoro bodlano bin: nijlekha = nijlekha_notun();
+  dhoro b0: songkhya = nijlekha_shuru(&bodlano bin);
+  dhoro b1: bul = lekha_jog(&bodlano bin, "demo");
+  dhoro bodlano comp: nijlekha = nijlekha_notun();
+  dhoro c0: songkhya = nijlekha_shuru(&bodlano comp);
+  dhoro c1: bul = lekha_jog(&bodlano comp, "/opt/demo-bin/demo");
+  dhoro dyn_r: songkhya = clap_complete_env_with_nij(&cmd, &bin, &comp);
+  jodi dyn_r >= 0 { ferot dyn_r; }
+  dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches();
+  milao r {
+    thik(m) => {
+      dhoro z: songkhya = chhapao_line("OK");
+      dhoro d: songkhya = dump(&m, 0);
+      ferot 0;
+    }
+    bhul(e) => {
+      dhoro z: songkhya = e.print();
+      ferot e.exit_code();
+    }
+  }
+}

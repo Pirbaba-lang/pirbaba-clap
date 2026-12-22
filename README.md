@@ -7,19 +7,19 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 15 residue (package 0.18.0, API-freeze
+**Status: Step 16 (package 0.19.0, API-freeze
 candidate, signed in the hosted registry; requires
-Pirbaba >= 0.12) — worker A exactness residue landed
-(implicit-group occurrence per run, required-vec /
-usage positional spelling via upstream render_arg_val,
-narrow-COLUMNS help wrap incl. COLUMNS=0 as a real
-width, help-usage required positional) plus Append
-positional num_args(1) excess accepted per value.
-Fuzz round 4 4177/4200 exact (remaining 23 =
-dump-oracle quirk), dynamic 1200/1200, persisted
-regression 5123/5123 + derive 759/759 + round 3
-4200/4200. In-binary 517/517, run_tests pass=186,
-robustness 369/369, static diff 90/90. Named
+Pirbaba >= 0.12) — two-positional reservation
+(low_index_mults) + allow_missing_positional /
+value_terminator / Command args_override_self free
+functions, interrupted-react verification, fuzz
+round 5 (7 new families, persisted tools/fuzz-r5),
+narrow suffix segment-wrap, fish completion now
+faster than real clap (every shell <1x both bench
+trees). Fuzz round 5 4009/4200 exact (remaining 191
+= dump-oracle quirk), dynamic 2100/2100, round 4
+4177/4200, regression 5123/5123. In-binary 568/568,
+run_tests pass=186, robustness 369/369. Named
 exactness breaks in CHANGELOG. 1.0 verdict still
 NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
@@ -148,7 +148,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.18.0
+pirbaba add clap@0.19.0
 pirbaba fetch && pirbaba build
 ```
 

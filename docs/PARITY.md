@@ -10,7 +10,7 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.18.0 (requires Pirbaba >= 0.12; the Pirbaba
+Package 0.19.0 (requires Pirbaba >= 0.12; the Pirbaba
 compiler is still 0.12.0 — compiler 0.13 unreleased at
 ship time), signed in the hosted registry (see Step 15
 residue movement). 1.0 verdict
@@ -982,3 +982,150 @@ NOT_READY (docs/RELEASE_1_0_GATES.md): compiler gates
 (CL36 hard, CL40, CL30, CL20/CL28/CL35, CL39,
 CL41-CL48) and user gates (scope fork + ruling, seed
 backup, PC hosted-fetch, real-machine verdict) remain.
+
+## Step 16 residue A movement (2026-12-22, unreleased)
+
+Worker A (residue) closed the two named Step 15 residue
+items on Pirbaba compiler 0.12.0. No new impl methods
+(415 = 415, CL36); new surface is 12 `clap_*`/Banglish
+free functions (api-docs names=482 missing=0). No API
+breaks; named additions below.
+
+**Two-positional reservation (`low_index_mults`) DONE**:
+upstream `parser.rs` reservation reproduced exactly —
+at the second-to-last positional, when an earlier
+positional is multiple and the last is not `last(true)`,
+the current slot is skipped to the last when the next
+token is absent, a new arg (flag-like, honouring
+allow_hyphen/allow_negative), or a possible subcommand
+(exact/alias/inferred prefix incl. help, suppressed by
+args_conflicts_with_subcommands once a CLI arg exists).
+Adjacent missing surface found in the same upstream
+block and implemented as free functions:
+`Command::allow_missing_positional` (same skip for a
+non-multiple second-to-last), `Arg::value_terminator` /
+getter (positional + option, `--` terminator,
+terminator-first occurrence verifies num_args; clearing
+via None not expressible), `Command::args_override_self`
++ getter (lib previously had only the non-upstream
+Arg-level form). The `only_highest` debug-assert family
+landed with it: optional multiple-before-last without
+required/last(true)/terminator is a builder misuse
+(exit 101 FORMAT, documented deviation from panic);
+general required-positional ordering assert not
+implemented. `cl_pos_advance` no longer advances past a
+multiple positional (upstream pos_counter never does;
+movement is reservation/terminator/`--` only) —
+num_args(2) multi + last excess is now
+WrongNumberOfValues, not unknown.
+
+**Interrupted react DONE**: a pending positional run is
+num_args-verified when another argument reacts (flag,
+option, help/version, different positional, terminator)
+— a num_args(2) run interrupted at one value errors
+there, beating help and the Set conflict (upstream
+react order: verify, then conflict removal, then value
+parse; conflict pending is gated on the run count being
+within num_args, so smart usage keeps the earlier
+occurrence). Variadic Set resumed after an interruption
+conflicts like a plain Set repeat (option + positional;
+command/arg overrides_self exempt). An open
+allow_hyphen positional run captures known flags/help/
+`--` as values. Unknown-like errors still discard the
+pending react. Delimiter positional runs are not
+count-verified at interruption (entries overcount raw
+values; finish check skips them too) — itemised limit.
+
+**Verification** (scratch, compiler 0.12.0): worker
+probe matrix vs real clap 4.6.10 release oracle
+**240/240** byte-compared (stdout/stderr/exit + matches
+dump; reservation, allow_missing, terminator,
+allow_hyphen capture, interrupted Set/num_args shapes);
+in-binary **550/550** (+33 assertions); run_tests
+pass=186 fail=0; fuzz round 4 **4177/4200** (same 23
+dump-oracle quirk); regression s12 4200/4200 +
+s13dyn 923/923 = **5123/5123**, s14 4200/4200.
+Remaining itemised residue: dump-oracle 23 (oracle
+limit), delimiter interrupted-run count, value
+terminator clearing, required-positional ordering
+assert; other PARTIAL rows are API-shape/compiler
+limits (CL1/CL3/CL12/CL13/CL14/CL20/CL28/CL30/CL35/
+CL36/CL38), not library-fixable on 0.12. No new Pirbaba
+compiler problem found (no CL49 candidate).
+
+## Step 16 movement (2026-12-22, package 0.19.0)
+
+All directions landed (A residue above, B fuzz round 5,
+C fish perf, D segment-wrap follow-up from B's residue).
+Pirbaba compiler 0.12.0 (0.13 checked at start and
+before push — still unreleased). No new impl methods
+(415 = 415, CL36 headroom unchanged); new public
+surface is free functions only (API names 470 -> 482).
+Named exactness breaks: see CHANGELOG 0.19.0.
+
+**B fuzz round 5**: harness `tools/fuzz-r5` persisted
+(7 new families x 600: envconf, multiext, locsty,
+derive5 incl. the lost Step-14 2400 shape families,
+groupreq, numparse, disable; runner re-runnable from a
+clean checkout, default seed 20261223). Fixes: env /
+default values for flag actions use the implicit parser
+(Count ranged 0..=255, SetTrue/SetFalse strict bool),
+Count error name `--verbose...`, [OPTIONS] tag skips
+help/version-action args, error footer names the custom
+help flag, a required group's `requires` arg is required
+in usage + missing list, args_override_self slot wins
+over an overrides list, missing-list order
+requires-derived first. Dynamic widened 1200 -> 2100.
+
+**D narrow suffix segment-wrap** (B's 3 library
+divergences): colour-off help flattened styled suffix
+segments before wrapping; segments now always carry
+escapes into the wrap buffer and colour only decides
+stripping (`cl_wrap_jog` = upstream StyledStr::wrap +
+LineWrapper), long-help spec blocks wrap as one string,
+multi-value defaults are one context_value segment.
+Measured latent shapes fixed in the same function:
+possible-values/alias blank separators.
+
+**C fish perf**: fish-only collect (semi path only),
+prefix build reuses the sanitized header name, fish
+presize from recursive arg+subcommand count (caller's
+`out` retains capacity — documented memory trade-off),
+escape fast paths, arg-line suffix coalesce. Bench
+(generation-only, best-of-3, same-session interleaved
+vs real clap): fish medium 1.02x -> 0.80x, fish large
+1.56x -> 0.84x (repeat 0.89x); every shell now <1x on
+both trees (large bash 0.57x, zsh 0.43x, elvish 0.65x,
+powershell 0.72x). Byte-identical: 15/15 dump cmp vs
+real clap, hashes unchanged. Builder error path not
+touched (no measured win profiled; asserts untouched).
+
+**Merged verification** (integrator, merged tree):
+in-binary **568/568** (517 kept + 33 A + 10 B + 8 D,
+0 changed/removed), run_tests pass=186 fail=0,
+robustness 369/369, api-docs names=482 missing=0,
+zero tracked Python. Fuzz round 5 seed 20261223
+**4009/4200 exact** (remainder 191 dump-oracle quirk:
+subcommand-defined globals unreadable at ancestors via
+upstream public API), seed 777002 4029/4200 (171
+oracle), dynamic **2100/2100**, locale 300/300. Fuzz
+round 4 4177/4200 unchanged, regression 5123/5123,
+derive 759/759, round 3 4200/4200. Measured
+trees/seeds only — no universal parity claim.
+
+Residue (itemised): dump-oracle quirk (oracle limit);
+delimiter positional interrupted-run count; value
+terminator clearing via None not expressible;
+required-positional ordering debug assert; subcommand
+alias spec not segment-styled (term_width 20 custom
+styles: missing segment-final trailing space +
+colour-on alias styling); API-shape gaps with no
+Command method form (allow_negative_numbers per-arg
+only, no distinct HelpLong/HelpShort actions;
+args_override_self / allow_missing_positional /
+value_terminator landed as free functions in A).
+Compiler gates (CL36 hard, CL40, CL30, CL20/CL28/CL35,
+CL39, CL41-CL48) and user gates (scope fork + ruling,
+seed backup, PC hosted-fetch, real-machine verdict)
+remain. 1.0 verdict unchanged NOT_READY. No new
+Pirbaba compiler problem (CL49+: none).

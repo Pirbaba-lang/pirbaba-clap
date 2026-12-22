@@ -2,9 +2,9 @@
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
-Step 14 + remainder, Step 15 + residue (2026-12-22),
-package 0.18.0 is the API-freeze candidate (clap
-package 0.18.0; Pirbaba compiler
+Step 14 + remainder, Step 15 + residue, Step 16 (2026-12-22),
+package 0.19.0 is the API-freeze candidate (clap
+package 0.19.0; Pirbaba compiler
 0.12.0, compiler 0.13 still unreleased).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
@@ -468,3 +468,31 @@ hosted-fetch, real-machine verdict) remain. The path
 is sequenced: 0.18.0 freeze candidate, Pirbaba 0.13
 compiler re-pin re-verifying CL20-CL48, user checks,
 then the ruling.
+
+Step 16 evidence (2026-12-22, package 0.19.0): all
+directions landed — A residue (two-positional
+reservation low_index_mults, allow_missing_positional
+/ value_terminator / Command args_override_self free
+functions, interrupted-react verification with fixes),
+B fuzz round 5 persisted (tools/fuzz-r5, 7 families
+incl. rebuilt lost Step-14 derive shapes; seed
+20261223 4009/4200 exact, remainder 191 dump-oracle;
+dynamic 2100/2100), C fish perf (large 1.56x -> 0.84x
+real clap, every shell <1x both trees, byte-identical),
+D narrow suffix segment-wrap. Merged verification:
+in-binary 568/568, run_tests pass=186 fail=0,
+robustness 369/369, api-docs names=482 missing=0,
+zero tracked Python, impl methods 415 = 415, round 4
+4177/4200, regression 5123/5123. Named exactness
+breaks in CHANGELOG 0.19.0. No new compiler problems
+(CL49+: none). Residue: dump-oracle quirk, delimiter
+interrupted-run count, value-terminator clearing,
+required-positional ordering assert, subcommand alias
+segment styling, per-arg-only allow_negative_numbers,
+no HelpLong/HelpShort actions. Verdict unchanged
+NOT_READY: compiler gates (CL36 hard, CL40, CL30,
+CL20/CL28/CL35, CL39, CL41-CL48) and user gates
+(scope fork + ruling, seed backup, PC hosted-fetch,
+real-machine verdict) remain. The path is sequenced:
+0.19.0 freeze candidate, Pirbaba 0.13 compiler re-pin
+re-verifying CL20-CL48, user checks, then the ruling.

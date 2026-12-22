@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.19.0 — Step 16 (2026-12-22)
+
+**0.19.0 is the clap package version; the Pirbaba
+compiler is still 0.12.0** (compiler 0.13 checked at
+start and before push — unreleased; nothing built on
+unreleased main). Requires Pirbaba >= 0.12. Signed in
+the hosted registry with the project Ed25519 key.
+All Step 16 directions landed: A residue, B fuzz
+round 5, C fish perf, D segment-wrap follow-up.
+No public name removed/renamed, no signature change,
+no new impl methods (415 = 415, CL36 headroom
+unchanged); new surface is free functions only
+(API names 470 -> 482). 1.0 verdict unchanged
+NOT_READY (docs/RELEASE_1_0_GATES.md). No new
+compiler/std problems (CL49+: none).
+
+- **Added (free functions, trilingual aliases)**:
+  `clap_command_allow_missing_positional`,
+  `clap_arg_value_terminator`,
+  `clap_command_args_override_self` (+ getters) —
+  upstream Command/Arg surface with no method form
+  while CL36 stands.
+- **BREAKING (named, exactness)**: behaviour moves
+  toward measured upstream clap 4.6.10. (1)
+  Two-positional reservation (`low_index_mults`): a
+  multiple positional before the last reserves the
+  last slot; `cl_pos_advance` no longer advances past
+  a multiple positional (num_args(2) multi + last
+  excess is WrongNumberOfValues). (2) Interrupted
+  positional runs are num_args-verified when another
+  arg reacts; variadic Set resumed after interruption
+  conflicts; an open allow_hyphen run captures known
+  flags/help/`--` as values. (3) Env/default values
+  for flag actions use the implicit parser (Count
+  ranged 0..=255, SetTrue/SetFalse strict bool — raw
+  values were accepted); Count error name
+  `--verbose...`; [OPTIONS] tag and error footer
+  honour custom help/version flags; a required
+  group's `requires` arg is required in usage +
+  missing list; args_override_self wins over an
+  overrides list; missing-list order is
+  requires-derived first. (4) Colour-off help suffix
+  segment wrapping is upstream-exact (trailing
+  spaces, blank segment lines at COLUMNS=0,
+  long-help spec blocks wrap as one string).
+- **Perf**: fish completion generation fish-only
+  collect + prefix reuse + presize: medium 1.02x ->
+  0.80x, large 1.56x -> 0.84x vs real clap; every
+  shell <1x on both bench trees; output
+  byte-identical (15/15 dump cmp). Memory: fish
+  presize retains caller `out` capacity (documented).
+- **Fuzz**: round 5 persisted (`tools/fuzz-r5`, 7
+  families x 600 incl. rebuilt lost Step-14 derive
+  shapes) seed 20261223 **4009/4200 exact**
+  (remaining 191 dump-oracle quirk), seed 777002
+  4029/4200, dynamic **2100/2100**, locale 300/300;
+  round 4 4177/4200 unchanged; regression
+  5123/5123, derive 759/759, round 3 4200/4200.
+  Measured trees/seeds only.
+- **Merged verification**: in-binary **568/568**
+  (+33 A, +10 B, +8 D over 0.18.0's 517, 0 changed),
+  run_tests pass=186 fail=0, robustness 369/369,
+  api-docs names=482 missing=0, zero tracked Python.
+- **Residue (itemised)**: dump-oracle quirk;
+  delimiter interrupted-run count; value-terminator
+  clearing; required-positional ordering assert;
+  subcommand alias spec segment styling; per-arg-only
+  allow_negative_numbers, no HelpLong/HelpShort
+  actions. Compiler gates (CL36 hard, CL40, CL30,
+  CL20/CL28/CL35, CL39, CL41-CL48) and user gates
+  (scope fork + ruling, seed backup, PC
+  hosted-fetch, real-machine verdict) remain.
+- Derive tool version tracks the package (0.19.0).
+
 ## 0.18.0 — Step 15 residue (2026-12-22)
 
 **0.18.0 is the clap package version; the Pirbaba

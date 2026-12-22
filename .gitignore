@@ -27,3 +27,5 @@ tools/fuzz-regress/s12/target/
 tools/fuzz-regress/s14/target/
 tools/fuzz-regress/s12/Cargo.lock
 tools/fuzz-regress/s14/Cargo.lock
+tools/fuzz-r5/target/
+tools/fuzz-r5/Cargo.lock

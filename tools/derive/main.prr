@@ -8232,7 +8232,7 @@ kaj generate(sc: &Schema, out: &bodlano nijlekha) -> songkhya {
 
 kaj mul() -> songkhya {
   dhoro bodlano cmd: Command = Command::notun("pirbaba-clap-derive");
-  cmd = cmd.version("0.18.0");
+  cmd = cmd.version("0.19.0");
   cmd = cmd.about("Generate Pirbaba builder code + typed struct from a schema");
   dhoro bodlano schema_arg: Arg = cmd.arg_new("schema");
   schema_arg = schema_arg.help("Schema file (TOML subset)").required(sotto);
