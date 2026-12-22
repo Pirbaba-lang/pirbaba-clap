@@ -1,0 +1,8 @@
+[package]
+name = "clap-fuzz-r4-pr"
+version = "0.1.0"
+entry = "main.prr"
+output = "clap-fuzz-r4-pr"
+
+[dependencies]
+clap = { path = "../../.." }

@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.17.0 — Step 15 (2026-12-22)
+
+**0.17.0 is the clap package version; the Pirbaba
+compiler is still 0.12.0** (compiler 0.13 checked at
+start and before push — unreleased; nothing built on
+unreleased main). Three slices landed (B buf shrink,
+C fuzz round 4, D elvish/powershell/help perf); worker
+A exactness residue was flag-blocked and did not land
+(see docs/PARITY.md Step 15 movement).
+
+- **BREAKING (named)**: help-template tag algorithm is
+  now upstream-exact. `{long_about}` is NOT an upstream
+  tag and stays literal (was expanded); `{{` segments
+  and unterminated-brace tails follow upstream (a part
+  with no `}` is dropped whole); `{about-section}` /
+  `{author-section}` now expand; a trailing newline is
+  ensured. Migration: use `{about}` / `{about-with-newline}`
+  (long-aware) or `{about-section}` instead of
+  `{long_about}`. No other breaking change in 0.17.0:
+  no public name removed/renamed, no signature change,
+  no new impl methods (415 = 415, CL36 headroom
+  unchanged).
+- **Builder-cost perf (B)**: Arg/Command buffers shrunk
+  from a flat 112 words (896 B) to an 80-word core
+  (640 B) plus a lazily allocated extension for rare
+  fields; a typical Arg/Command never allocates the
+  extension. Bench (rebuild-per-iteration, CPU best-of-5,
+  same-session interleaved vs real clap 4.6.10): medium
+  build 2.48x -> 2.00x, parse 3.38x -> 2.92x, help
+  2.21x -> 2.04x; large build 2.39x -> 2.00x, parse
+  2.84x -> 2.57x, help 1.84x -> 1.77x; error flat.
+  Output byte-identical; debug asserts still fire.
+  Memory: typical handle 640 B resident (was 896 B);
+  rare-field handles pay core + extension (Arg
+  640+264 B, Command 640+248 B); extensions are
+  permanent bump allocations (survive arena reset;
+  epoch-built rare-field handles leak theirs across
+  resets).
+- **Fuzz round 4 exactness (C)**: new seeded harness
+  `tools/fuzz-r4` (7 trees: external_subcommand /
+  multicall / vec-positional derive shapes, styled/colour,
+  template+locale, 4-level nesting, display_order >=999).
+  4119/4200 exact (remainder: narrow COLUMNS<40 56,
+  known-A vec occurrence 7, dump-oracle quirk 18),
+  dynamic 1200/1200, robustness widening 1357/1400
+  byte-exact with no crash/hang, locale sanity 300/300.
+  Fixes: possible-value names literal-styled,
+  args_conflicts two-line usage + conflict precedence,
+  display_order 999 help/version/help-sub interleaving,
+  section-global next_line_help, external-subcommand
+  name UTF-8 validation. +11 in-binary assertions
+  (474/474).
+- **Elvish/PowerShell/help perf (D)**: byte-identical
+  output (help-large pre-existing ordering hash diff
+  preserved); vs real clap elvish large 1.79x -> 0.66x,
+  powershell large 1.50x -> 0.70x, help medium
+  1.63x -> 0.59x, help large 1.64x -> 0.44x.
+- Merged verification: run_tests pass=186 fail=0,
+  robustness 369/369, api-docs names=470 missing=0,
+  static diff harness 90/90 grand diff 0, zero tracked
+  Python. Step 12 regression runners not persisted, not
+  re-run (5123/5123 stands from Step 14).
+- Derive tool version tracks the package (0.17.0).
+- 1.0 verdict unchanged NOT_READY
+  (docs/RELEASE_1_0_GATES.md).
+
 ## 0.16.0 — Step 14 remainder (2026-12-22)
 
 User go-ahead in plain words for the three

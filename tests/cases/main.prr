@@ -3309,6 +3309,84 @@ kaj mul() -> songkhya {
       bhul(e) => { dhoro zz: songkhya = check(mittha, "step12 ordering parse", &bodlano pass, &bodlano total); }
     }
   }
+  // Step 15 fuzz round 4 regressions
+  {
+    // template: {long_about} literal, sections expand,
+    // unterminated tail dropped, trailing newline ensured
+    dhoro bodlano cmd: Command = Command::notun("demo").version("1.0")
+      .author("Au Thor").about("About text").long_about("Long about text")
+      .help_template("H[{long_about}]S[{about-section}]T[{author-section}]U{bin");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_long_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "H[{long_about}]"), "s15 tmpl long_about literal", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&help, "S[\nLong about text\n]"), "s15 tmpl about-section", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&help, "T[\nAu Thor\n]U\n"), "s15 tmpl author-section + drop + newline", &bodlano pass, &bodlano total);
+  }
+  {
+    // args_conflicts two-line usage in help + unknown-token
+    // conflict error precedence
+    dhoro bodlano cmd: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano sub: Command = cmd.subcommand_new("remote").about("Remote")
+      .args_conflicts_with_subcommands(sotto);
+    dhoro bodlano a0: Arg = sub.arg_new("token").long("token").value_name("TOK").help("Token");
+    dhoro bodlano sub2: Command = sub.subcommand_new("add").about("Add");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = sub.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "[OPTIONS]\n       "), "s15 acws two-line usage", &bodlano pass, &bodlano total);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "demo");
+    dhoro p1: songkhya = push(&bodlano argv, "remote");
+    dhoro p2: songkhya = push(&bodlano argv, "--token=t");
+    dhoro p3: songkhya = push(&bodlano argv, "o");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => { dhoro zz: songkhya = check(mittha, "s15 acws unknown parse", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z2: songkhya = check(contains(&msg, "the subcommand 'o' cannot be used with '--token <TOK>'"), "s15 acws unknown conflict", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // display_order >= 999 interleaves help/version/help-sub
+    dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").about("Order app");
+    dhoro bodlano a0: Arg = cmd.arg_new("mid").long("mid").display_order(999).help("Mid");
+    dhoro bodlano a1: Arg = cmd.arg_new("kilo").long("kilo").display_order(1000).help("Kilo");
+    dhoro bodlano sub: Command = cmd.subcommand_new("late").about("Late").display_order(1001);
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "  help"), "s15 order help sub present", &bodlano pass, &bodlano total);
+    // help sub before late, --help before --mid before -V before --kilo
+    dhoro z2: songkhya = check(contains(&help, "Print this message or the help of the given subcommand(s)\n  late"), "s15 order help-sub before late", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&help, "Print help\n      --mid"), "s15 order help before mid999", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(contains(&help, "Print version\n      --kilo"), "s15 order version before kilo1000", &bodlano pass, &bodlano total);
+  }
+  {
+    // one next_line_help arg makes the section next-line;
+    // possible-value names literal-styled in long help
+    dhoro bodlano styles: Styles = Styles::notun().literal("1;32");
+    dhoro bodlano cmd: Command = Command::notun("demo").version("1.0")
+      .color(CLAP_COLOR_ALWAYS).styles(&styles);
+    dhoro bodlano a0: Arg = cmd.arg_new("mode").long("mode").value_name("MODE")
+      .possible_value("fast").possible_value_help("fast", "Fast mode")
+      .help("Mode");
+    dhoro bodlano a1: Arg = cmd.arg_new("wide").long("wide").value_name("W")
+      .next_line_help(sotto).help("Wide");
+    dhoro bodlano a2: Arg = cmd.arg_new("plain").long("plain").help("Plain");
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro hs: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z: songkhya = check(contains(&help, "\n          Plain\n"), "s15 next-line section plain next-line", &bodlano pass, &bodlano total);
+    dhoro bodlano help2: nijlekha = nijlekha_notun();
+    dhoro hs2: songkhya = nijlekha_shuru(&bodlano help2);
+    dhoro hn2: songkhya = cmd.render_long_help(&bodlano help2);
+    dhoro z2: songkhya = check(contains(&help2, "- \x1b[1m\x1b[32mfast\x1b[0m: Fast mode"), "s15 pv name literal styled", &bodlano pass, &bodlano total);
+  }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);
   dhoro c: songkhya = chhapao("/");

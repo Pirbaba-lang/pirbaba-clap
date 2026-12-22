@@ -1,6 +1,6 @@
 # pirbaba-clap API reference (Step 14)
 
-Complete public surface of `src/lib.prr` at package 0.16.0
+Complete public surface of `src/lib.prr` at package 0.17.0
 (requires Pirbaba >= 0.12): **415 methods + 90 free
 functions + 4 macros + 91 constants** (470 names per
 `scripts/check_api_docs.sh`, which enforces missing=0;

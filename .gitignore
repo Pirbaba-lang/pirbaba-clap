@@ -19,3 +19,7 @@ tools/diff-harness/Cargo.lock
 examples/os_env/os-env-demo
 examples/realworld/realworld
 tests/thread_locale/thread-locale
+tools/fuzz-r4/target/
+tools/fuzz-r4/Cargo.lock
+tools/fuzz-r4/pr/clap-fuzz-r4-pr
+tests/thread_render/thread-render

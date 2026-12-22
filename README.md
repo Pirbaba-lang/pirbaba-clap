@@ -7,24 +7,21 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 14 remainder (package 0.16.0,
-API-freeze candidate, signed in the hosted registry;
-requires Pirbaba >= 0.12) — the three flag-blocked
-Step 14 slices landed on the user's plain-words
-go-ahead: builder-cost perf (build/error/parse
-−36–49% on bench trees; error ratio vs real clap
-3.09x→1.82x medium, 3.35x→2.15x large, rebuild
-method), fish completion perf (large fish generation
-11.86→2.56 ms/it, 7.30x→1.58x real clap,
-generation-only; all shells faster, byte-identical),
-schema external_subcommand/multicall keys + Vec
-positional append inference (old schemas generate
-byte-identical output; derive regression 800/800,
-new shapes 2113/2400 with residue traced to three
-pre-existing library divergences). Fuzz round 3
-4200/4200 and regression 5123/5123 stand. 1.0
-verdict still NOT_READY
-(docs/RELEASE_1_0_GATES.md).** This is
+**Status: Step 15 (package 0.17.0, API-freeze
+candidate, signed in the hosted registry; requires
+Pirbaba >= 0.12) — Arg/Command buf shrink (112-word
+flat -> 80-word core + lazy extension; build/parse/help
+ratios vs real clap narrowed, e.g. large build
+2.39x→2.00x), fuzz widening round 4 (4119/4200 exact,
+dynamic 1200/1200, robustness widening 1357/1400;
+template tag algorithm now upstream-exact —
+`{long_about}` stays literal, a named breaking change),
+elvish/powershell/help perf (byte-identical; elvish
+large 1.79x→0.66x, help large 1.64x→0.44x vs real
+clap). Worker A exactness residue flag-blocked, not
+landed. In-binary 474/474, run_tests pass=186,
+robustness 369/369, static diff 90/90. 1.0 verdict
+still NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
@@ -151,7 +148,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.16.0
+pirbaba add clap@0.17.0
 pirbaba fetch && pirbaba build
 ```
 

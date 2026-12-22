@@ -10,9 +10,9 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.16.0 (requires Pirbaba >= 0.12; the Pirbaba
+Package 0.17.0 (requires Pirbaba >= 0.12; the Pirbaba
 compiler is still 0.12.0 — compiler 0.13 unreleased at
-ship time), signed in the hosted registry (see Step 14
+ship time), signed in the hosted registry (see Step 15
 movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
@@ -40,7 +40,7 @@ slice below in one file, `src/lib.prr` (~14,200 lines), plus
 | Help rendering | `render_help/usage/version` | DONE | + long-help render; English `String` variants (`render_help_string`, …) |
 | Usage strings | auto `[OPTIONS] <ARGS> [COMMAND]` | DONE | required options/groups spelled out; `override_usage` tested |
 | Help wrapping | `wrap_help`, term width | PARTIAL | Step 6 upstream semantics: explicit `term_width` (0 = no wrap) wins and ignores `max_term_width`; else terminal width (stdout/stderr/stdin), else `COLUMNS` strict-usize parse, else 100; max caps terminal/COLUMNS/default, not explicit; term width propagates to subcommands; tested in-binary + shell (COLUMNS end-to-end). Deviation: `COLUMNS=0` = no wrap here, upstream wraps at 0 |
-| help_template / headings / display_order | | DONE | Step 14 fuzz: full template tag set measured vs upstream (`{before-help}`/`{after-help}` with long variants, `{about}`/`{about-with-newline}` long-aware, `{author-with-newline}`, `{usage}` bare + `{usage-heading}`, bare `{options}`/`{positionals}`/`{subcommands}`, `{all-args}` incl Commands, `{name}`/`{bin}` hyphenated chains, `{tab}`, unknown tags literal, `{{bin}}` brace rules); narrow-terminal next-line help switch measured (help_col > 40% width and longest help overflows); `help_heading`/`next_help_heading`; Step 6 display_order upstream-exact: explicit 0 ≠ unset (unset → 999 when auto-assignment disabled/bypassed), args+subcommands share one counter, explicit still consumes a slot, positionals neither get nor consume, alphabetical tie-break (option_sort_key), `clap_next_display_order` reseed/disable (free function, CL36), dynamic candidate order 999 for help/version pseudo-entries; residue: explicit order ≥1000 sorts before help/version here, after upstream |
+| help_template / headings / display_order | | DONE | Step 14 fuzz: full template tag set measured vs upstream (`{before-help}`/`{after-help}` with long variants, `{about}`/`{about-with-newline}` long-aware, `{author-with-newline}`, `{usage}` bare + `{usage-heading}`, bare `{options}`/`{positionals}`/`{subcommands}`, `{all-args}` incl Commands, `{name}`/`{bin}` hyphenated chains, `{tab}`, unknown tags literal, `{{bin}}` brace rules); narrow-terminal next-line help switch measured (help_col > 40% width and longest help overflows); `help_heading`/`next_help_heading`; Step 6 display_order upstream-exact: explicit 0 ≠ unset (unset → 999 when auto-assignment disabled/bypassed), args+subcommands share one counter, explicit still consumes a slot, positionals neither get nor consume, alphabetical tie-break (option_sort_key), `clap_next_display_order` reseed/disable (free function, CL36), dynamic candidate order 999 for help/version pseudo-entries; explicit order ≥999 interleaves with help/version/help-sub at order 999 (Step 15 r4) |
 | Arg identity | `Arg::new(id)`, `.long()`, `.short()` | DONE | short takes `&lekha` (+ `short_akkhor`) |
 | Arg help | `.help()`, `.value_name()`, `.long_help()`, `.next_line_help()` | PARTIAL | help/value_name tested; long_help/next_line_help implemented |
 | Required | `.required(true)` | DONE | option + positional |
@@ -724,10 +724,9 @@ narrow-terminal next-line help switch, help-subcommand
 usage spans, global merge order (subcommand-declared
 globals before parent's). Merged-tree regression:
 Step 12 harness **4200/4200**, dynamic **923/923**,
-derive **759/759**. Residue: possible-values-with-help
-long-suffix styling unprobed, `{long_about}` underscore
-extension unprobed vs upstream, template
-unterminated-brace edge not modeled exactly. Measured
+derive **759/759**. Residue then: possible-values-with-help
+long-suffix styling, `{long_about}` underscore, template
+unterminated-brace — all probed and fixed Step 15 r4. Measured
 trees/seeds only — not universal parity.
 
 **E 1.0 gates/docs — DONE (evidence), NOT_READY.**
@@ -816,3 +815,106 @@ One pre-existing divergence on runner-default seed:
 tmpl3 `help help` at COLUMNS=40, help-subcommand long
 about not wrapped — reproduced byte-identically with
 the pre-merge library, not a merge regression.
+
+
+## Step 15 movement (2026-12-22, package 0.17.0)
+
+Three of four slices landed, merged and re-verified on the
+merged tree (Pirbaba compiler 0.12.0; compiler 0.13 still
+unreleased, checked at ship time). Worker A (exactness
+residue: implicit-group occurrence 199, required-vec
+spelling 86, help-usage positional 2, tmpl3 wrap) was
+execution-risk flag-blocked before any edit and did NOT
+land; its divergences stay classified known-A below.
+
+**B buf shrink**: Arg/Command bufs shrunk from a flat 112
+words (896 B) to an 80-word core (640 B) plus a lazily
+allocated extension for rare fields at logical indices
+>= 80 (Arg ext 33 words, Command ext 31 words; extension
+pointer in Arg word 63 / Command word 78). Hot fields
+formerly at indices >= 80 (registration/display-order
+stamps, owner, locale, lookup index, assert/finalize
+caches, bin-name-set, term-width-set, explicit-args stamp)
+were swapped into rare core slots; the rare fields they
+displaced (long_about/long_version/before/after help text,
+range bounds, validator, req_unless mode, subcommand
+completer code, next_line_help) live in the extension. A
+typical Arg/Command never allocates the extension;
+extension fields default to 0, so reads with no extension
+return 0 and writing 0 is a no-op. The extension is
+allocated from the permanent bump allocator (never the
+arena epoch) so parse-time writes on a pre-existing
+Command survive an arena reset; a handle built inside an
+epoch with rare fields leaks its extension across resets.
+No API/semantic change, no new impl methods (415 = 415,
+CL36 headroom unchanged), debug asserts still fire.
+Bench (rebuild-per-iteration, CPU best-of-5, same-session
+interleaved before/after vs real clap 4.6.10): medium
+build 0.114 -> 0.092 ms/it (2.48x -> 2.00x), parse
+0.162 -> 0.140 (3.38x -> 2.92x), error 0.140 -> 0.138,
+help 0.406 -> 0.376 (2.21x -> 2.04x); large build
+1.100 -> 0.920 (2.39x -> 2.00x), parse 2.500 -> 2.260
+(2.84x -> 2.57x), error 2.100 -> 2.100 (flat, noise),
+help 5.700 -> 5.480 (1.84x -> 1.77x). Memory: typical
+handle 640 B resident (was 896 B); a handle using rare
+fields pays core + extension (Arg 640+264 B, Command
+640+248 B, slightly more than before). Residue: 64-word
+core is the next shrink step if measured worthwhile;
+error path is now bound by assert/index/smart-usage, not
+buf bytes.
+
+**C fuzz widening round 4**: harness `tools/fuzz-r4`
+(seeded, byte-exact stdout/stderr/exit + matches dump vs
+real clap 4.6.10; Rust tooling only): 7 new trees x 600 —
+derive external_subcommand/multicall/vec-positional
+shapes, styled/colour combos, help-template + locale
+combos (English byte-compared; bn/banglish sanity
+300/300, locale has no upstream counterpart), 4-level
+nesting + global mixes, display_order >=999 edges.
+Merged-tree re-run, seed 20261222: **4119/4200 exact**;
+remainder itemised: narrow terminal COLUMNS<40 layout 56
+(incl. documented COLUMNS=0 deviation), known-A vec
+occurrence recording 7, upstream dump-oracle quirk
+(subcommand-defined globals unreadable at ancestors via
+public API) 18. Dynamic completion widening:
+**1200/1200 exact** (4 trees, 5 shells, registration +
+callback; worker C also measured a second seed 1200/1200).
+Robustness widening: 1400 cases, no crash/hang either
+side, **1357/1400 byte-exact**; remainder ANSI-token echo
+stripping, multicall empty argv[0], invalid-UTF8
+dump-oracle, narrow COLUMNS, known-A. Fixes: template
+tag algorithm upstream-exact ({long_about} literal — a
+named breaking change, see CHANGELOG;
+{about-section}/{author-section}, unterminated-brace
+drop, trailing newline), possible-value names
+literal-styled, args_conflicts two-line usage + conflict
+precedence (unknown/post-`--` tokens), display_order 999
+help/version/help-sub interleaving, section-global
+next_line_help, external-subcommand name UTF-8
+validation. Measured trees/seeds only.
+
+**D elvish/powershell/help perf**: candidate/help
+rendering without per-line temp strings, colour/term-width
+resolved once per section, certainly-empty suffix fast
+path, single-scan width/wrap fast paths. Byte-identical
+(help-large pre-existing ordering hash diff preserved).
+Vs real clap: elvish large 1.79x -> 0.66x, powershell
+large 1.50x -> 0.70x, help medium 1.63x -> 0.59x, help
+large 1.64x -> 0.44x. No new impl methods, function
+delta 0 in the slice.
+
+**Merged verification** (integrator, merged tree):
+in-binary cases 474/474 (+11 assertions from C),
+scripts/run_tests.sh pass=186 fail=0, robustness
+369/369, api-docs names=470 missing=0, zero tracked
+Python, impl methods 415 = 415 vs 0.16.0, static diff
+harness 90/90 pairs grand diff 0, fuzz-r4 numbers above
+reproduced exactly on the merged tree. The Step 12
+regression runners (5123/5123) are not persisted in the
+repo and were NOT re-run for Step 15; that number stands
+from Step 14, not re-proven here. 1.0 verdict unchanged
+NOT_READY (docs/RELEASE_1_0_GATES.md): compiler gates
+(CL36 hard, CL40, CL30, CL20/CL28/CL35, CL39, CL41-CL48)
+and user gates (scope fork + ruling, seed backup, PC
+hosted-fetch, real-machine verdict) remain, plus worker
+A residue above.

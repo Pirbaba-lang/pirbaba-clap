@@ -2,8 +2,9 @@
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
-Step 14 + remainder (2026-12-22), package 0.16.0 is the API-freeze
-candidate (clap package 0.16.0; Pirbaba compiler
+Step 14 + remainder, Step 15 (2026-12-22), package
+0.17.0 is the API-freeze candidate (clap package
+0.17.0; Pirbaba compiler
 0.12.0, compiler 0.13 still unreleased).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
@@ -413,3 +414,30 @@ ruling, seed backup, PC hosted-fetch, real-machine
 verdict) remain. The path is sequenced: 0.16.0 freeze
 candidate, Pirbaba 0.13 compiler re-pin re-verifying
 CL20-CL48, user checks, then the ruling.
+
+Step 15 evidence (2026-12-22, package 0.17.0): B
+Arg/Command buf shrink (80-word core + lazy extension,
+build/parse/help ratios narrowed vs real clap, no API
+change, impl methods 415 = 415), C fuzz round 4
+(4119/4200 exact, remainder narrow COLUMNS<40 56 /
+known-A vec occurrence 7 / dump-oracle 18; dynamic
+1200/1200; robustness widening 1357/1400; template tag
+algorithm upstream-exact with `{long_about}` literal as
+a named breaking change), D elvish/powershell/help perf
+(byte-identical; elvish large 0.66x, powershell large
+0.70x, help large 0.44x vs real clap). Worker A
+exactness residue (implicit-group occurrence,
+required-vec spelling, help-usage positional, tmpl3
+wrap) was flag-blocked and did not land. Merged
+verification: in-binary 474/474, run_tests pass=186
+fail=0, robustness 369/369, api-docs names=470
+missing=0, static diff 90/90 grand diff 0; Step 12
+regression runners not persisted and not re-run
+(5123/5123 stands from Step 14). No new compiler
+problems (CL49+: none). Verdict unchanged NOT_READY:
+compiler gates (CL36 hard, CL40, CL30, CL20/CL28/CL35,
+CL39, CL41-CL48), user gates (scope fork + ruling, seed
+backup, PC hosted-fetch, real-machine verdict) and
+worker A residue remain. The path is sequenced: 0.17.0
+freeze candidate, Pirbaba 0.13 compiler re-pin
+re-verifying CL20-CL48, user checks, then the ruling.
