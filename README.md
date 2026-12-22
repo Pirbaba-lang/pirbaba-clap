@@ -7,21 +7,18 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: 0.13 re-pin (package 0.20.0, API-freeze
-candidate, signed in the hosted registry; requires
-Pirbaba >= 0.13, 0.19.0 last 0.12-compatible) —
-compiler 0.13.0 adopted after fixing CL49 (inline
-word-accessor miscompile on 0.13.0; workaround in
-docs/REPIN_0_13.md), public env/process APIs adopted
-(CL16/CL39/CL42), CL36 method cap verified raised to
-4096, CL43/CL46 verified fixed. Step 16 surface
-unchanged: two-positional reservation, fuzz round 5
-4009/4200 exact (191 dump-oracle), dynamic 2100/2100,
-round 4 4177/4200, regression 5123/5123 (0.12.0
-numbers; 0.13.0 re-run in CHANGELOG 0.20.0).
-In-binary 568/568, run_tests pass=186, robustness
-369/369 on Pirbaba 0.13.0. 1.0 verdict still
-NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
+**Status: Step 17 (package 0.21.0, signed in the
+hosted registry; requires Pirbaba >= 0.13.1, 0.20.0
+last 0.13.0-compatible) — CL49 fixed in 0.13.1, inline
+accessors restored; API gaps closed (HelpShort/HelpLong,
+command allow_negative_numbers, alias styling, delimiter
+counts, terminator clearing, ordering assert); fuzz
+round 6 4186/4200 exact (14 dump-oracle), dynamic
+2800/2800, round 5 4009/4200 unchanged. In-binary
+649/649, run_tests pass=186, robustness 369/369 on
+Pirbaba 0.13.1. Prebuilt still blocked (CL51). 1.0
+verdict still NOT_READY (docs/RELEASE_1_0_GATES.md).**
+This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
 MISSING matrix, [docs/API.md](docs/API.md) for the API
@@ -148,7 +145,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.20.0
+pirbaba add clap@0.21.0
 pirbaba fetch && pirbaba build
 ```
 

@@ -3,9 +3,9 @@
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
 Step 14 + remainder, Step 15 + residue, Step 16,
-0.13 re-pin (2026-12-22), package 0.20.0 is the
-API-freeze candidate (clap package 0.20.0; Pirbaba
-compiler 0.13.0, floor >= 0.13).
+0.13 re-pin (2026-12-22), package 0.21.0 is the
+API-freeze candidate (clap package 0.21.0; Pirbaba
+compiler 0.13.1, floor >= 0.13.1).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
@@ -513,3 +513,12 @@ NOT_READY: compiler gates (CL49, CL40, CL20/CL28/CL35,
 unverified CL30/CL45/CL48) and user gates (scope fork
 + ruling, seed backup, PC hosted-fetch, real-machine
 verdict) remain.
+
+Step 17 evidence (2026-12-22, package 0.21.0, Pirbaba
+0.13.1 floor): API gaps closed, fuzz r6 4186/4200 +
+dynamic 2800/2800, in-binary 649/649, inline restored.
+Compiler gates remaining: CL50 (f64 vec), CL51/CL40
+(prebuilt), CL20/CL28/CL35/CL5/CL10 design gates,
+CL38/CL47 partial. User gates unchanged (scope fork +
+ruling, seed backup, PC hosted-fetch, real-machine
+verdict). Verdict unchanged NOT_READY.

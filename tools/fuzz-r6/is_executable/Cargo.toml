@@ -1,0 +1,4 @@
+[package]
+name = "is_executable"
+version = "1.0.6"
+edition = "2021"

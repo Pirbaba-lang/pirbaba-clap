@@ -10,8 +10,8 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.20.0 (requires Pirbaba >= 0.13; compiler
-0.13.0 adopted at the 0.13 re-pin, CL49 workaround
+Package 0.21.0 (requires Pirbaba >= 0.13.1; compiler
+0.13.1 adopted Step 17, CL49 fixed inline restored
 shipped), signed in the hosted registry (see 0.13
 re-pin movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
@@ -1149,3 +1149,63 @@ pass=186, robustness 369/369, API-docs 482/0, fuzz
 regression 5123/5123, derive 759/759, round 5
 4009/4200, dynamic 2100/2100. Detail:
 docs/REPIN_0_13.md. 1.0 NOT_READY unchanged.
+
+## Step 17 worker C movement (2026-12-22, unreleased)
+
+API-gap slice on Pirbaba 0.13.1 (checksum-verified
+tarball). All six itemised gaps closed against real
+clap 4.6.10 oracle probes (debug + release):
+HelpShort/HelpLong actions (short/long spelling both
+render the action's mode; `=x` is TooManyValues;
+footer/usage treat them as help flags; punctuation
+shorts `-?`/`-!` one literal span; no-help arg line
+has no trailing column padding), command-level
+allow_negative_numbers (propagates to takes-value
+args of that command only, overrides arg-level false,
+subcommands do not inherit), subcommand alias spec
+segment-styled (context/context_value segments;
+term_width 20/40/100 colour-on byte-identical to
+oracle, colour-off keeps segment-final spaces),
+delimiter num_args counts raw tokens not segments
+(interrupted, finish, per-occurrence, option and
+positional; TooManyValues names the last raw token),
+value_terminator clearing (`value_terminator_clear()`
+= upstream `value_terminator(None)`; empty-string
+terminator stays set), required-positional ordering
+assert (both branches incl. allow_missing_positional
+found/foundx2 quirks and the `last(true)` exemption;
+assert FORMAT/exit-101 shape as before) plus the
+positional must-take-value assert (flag/help-action
+positional; asserts off gives WrongNumberOfValues
+0-vs-N, release-exact). Trilingual surface for every
+new name. Deviations: command allow_negative
+propagation runs at each parse/help entry but once
+per arg (handles stay mutable here, upstream builds
+once — enabling after a first parse propagates on
+the next, switching an arg off after propagation
+sticks); assert wording carries the established
+`index Some(n): 'id'` suffix instead of upstream's
+panic text. Subcommand visible short/long flag
+aliases and long_about fallback in the commands
+section remain absent (not in the six named gaps).
+Verification: in-binary 635/635 (+67 assertions,
+568 kept), run_tests pass=186 fail=0, robustness
+369/369, api-docs names=508 missing=0. No new
+Pirbaba compiler problem (CL50+: none). 1.0 verdict
+unchanged NOT_READY.
+
+## Step 17 movement (2026-12-22, package 0.21.0)
+
+Floor raised to Pirbaba >= 0.13.1 (CL49 fixed there,
+inline shorashori restored; measured 0.71-0.84x of
+workaround cost). API gaps closed (above, worker C).
+Fuzz round 6 (tools/fuzz-r6): 4186/4200 exact both
+seeds (14 dump-oracle deriveschema), dynamic 2800/2800,
+locale 300/300; r5 unchanged 4009/4200. Merged
+verification on 0.13.1: in-binary 649/649 (568 kept +
+67 API + 14 fuzz), run_tests pass=186, robustness
+369/369, api-docs names=508 missing=0, zero Python.
+CL verify: CL49/CL30/CL44/CL45/CL48 fixed, CL32 still
+broken (CL50), CL38/CL47 partial, CL40 partial (CL51
+prebuilt asm limit), design gates CL20/CL28/CL35/CL5/
+CL10 unchanged. 1.0 NOT_READY.

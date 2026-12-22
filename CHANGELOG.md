@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.21.0 — Step 17 (2026-12-22)
+
+**Named break: requires Pirbaba >= 0.13.1.** 0.20.0 is
+the last 0.13.0-compatible release; 0.13.0 miscompiles
+inline `shorashori` accessors (CL49, fixed in 0.13.1,
+inline restored). Signed source-only in the hosted
+registry; prebuilt still blocked (CL40 partial, CL51).
+1.0 verdict unchanged NOT_READY.
+
+- **API gaps closed** (trilingual, oracle-verified):
+  HelpShort/HelpLong actions, command-level
+  `allow_negative_numbers`, subcommand alias segment
+  styling, delimiter raw-token `num_args` counts,
+  `value_terminator_clear()`, required-positional
+  ordering assert.
+- **Fuzz round 6** (`tools/fuzz-r6`): 4186/4200 exact
+  (14 dump-oracle), dynamic 2800/2800. Fixes:
+  args_conflicts_with_subcommands required negation,
+  zero-value occurrences, hyphen-positional unknown-flag
+  values, dynamic hidden-alias walk, nested
+  missing-subcommand naming.
+- **CL verify on 0.13.1**: CL49/CL30/CL44/CL45/CL48
+  fixed; CL32 still broken (f64 vec truncation, CL50
+  workaround now uncompilable); CL38/CL47 partial;
+  CL20/CL28/CL35/CL5/CL10 design gates unchanged.
+- **Perf**: inline restore measured 0.71–0.84× of
+  workaround cost (build/parse/error/help/fish).
+
 ## 0.20.0 — Pirbaba 0.13 re-pin (2026-12-22)
 
 **Named break: requires Pirbaba >= 0.13.** 0.19.0 is

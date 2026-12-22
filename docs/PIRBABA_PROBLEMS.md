@@ -934,3 +934,53 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   Pirbaba 0.13.0 (regression vs 0.12.0). Agents: 1-2.
   Restore inline in clap only when a released compiler
   passes this repro.
+
+## Step 17 verification on released Pirbaba 0.13.1 (2026-12-22)
+
+Checksum-verified tarball (SHA256 a72e571a...663fd).
+Repro-verified: CL49 FIXED (inline restored in 0.21.0,
+floor >= 0.13.1), CL30 FIXED (expression-position macro
+let still clean-rejects), CL44 FIXED (guard-page trap
+exit 139 in 0.021s, no diagnostic; sized spawn works),
+CL45 FIXED (churn probe 0 nonzero; clap keeps explicit
+zeroing because arena epoch memory is reused, not
+because boraddo is untrusted), CL48 FIXED (English and
+Banglish out-param deref exit 42). CL32 STILL BROKEN
+changed form (f64 vec push int-truncates: 1.5/2.5/-3.25
+read back 1/2/-3) — see CL50. CL38 PARTIAL (literal cap
+lifted to >=1024; static array and array parameter
+still reject). CL47 PARTIAL (trilingual trap message,
+exit 101; no location/operation, no wrapping spelling).
+Design gates unchanged: CL20 (builtin derives exist,
+library derive absent), CL28, CL35, CL5, CL10.
+CL40 PARTIAL: reason codes surface, but clap-sized
+prebuilt publish still fails — see CL51.
+
+## CL50 — no working f64 vec push on 0.13.1 (Step 17)
+
+- Observed: `vektor_dhokao` by value truncates
+  doshomik64 to songkhya (CL32 changed form), and the
+  documented workaround `vektor_dhokao_dhar(&bodlano v,
+  &bodlano x)` with x: doshomik64 fails to compile:
+  `error at std/vec.prr:354:48 EN: type mismatch` at
+  `vektor_bhitor_shunno(x)`, build exit 1. Control
+  vektor<songkhya> by-ref works. So on 0.13.1 there is
+  no working way to push an f64 into vektor<doshomik64>
+  through either API. Severity: medium. Agents: 1.
+
+## CL51 — publish --prebuilt reason 16 undocumented asm size limit (Step 17)
+
+- Observed: `pirbaba publish --prebuilt` on clap
+  (855 KB lib.prr) exit 1: `source published but
+  prebuilt build failed (reason 16: asm transform
+  failed, target 0)`, zero .prlib. Synthetic no-std
+  repro: 75 fns x 120 statements passes (5 targets),
+  110 fns reason 16, 200 fns reason 15 documented asm
+  size cap. Reason 16 is an undocumented transform
+  buffer/size limit below the documented cap; error
+  names no fn/file/size/limit. Retry into existing
+  version still claims corrupt artifact. Tiny library
+  prebuilt flow works end-to-end (5/5 targets, consumer
+  proof). Expected: name limit+size, or raise/stream
+  transform buffer. Severity: high for reusable-prebuilt
+  goal. Agents: 2-4.

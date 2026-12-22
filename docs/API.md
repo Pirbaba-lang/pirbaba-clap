@@ -1,6 +1,6 @@
 # pirbaba-clap API reference (Step 14)
 
-Complete public surface of `src/lib.prr` at package 0.20.0
+Complete public surface of `src/lib.prr` at package 0.21.0
 (requires Pirbaba >= 0.13): **415 methods + 102 free
 functions + 4 macros + 91 constants** (482 names per
 `scripts/check_api_docs.sh`, which enforces missing=0;
@@ -307,6 +307,26 @@ what it does.
 | `Arg::allow_hyphen_values(&bodlano ami, v: bul) -> Arg` | Builder: set allow hyphen values; mutates the shared handle and returns it for chaining. |
 | `Arg::hyphen_man(&bodlano ami, v: bul) -> Arg` | Banglish alias of `allow_hyphen_values`. |
 | `Arg::allow_negative_numbers(&bodlano ami, v: bul) -> Arg` | Builder: set allow negative numbers; mutates the shared handle and returns it for chaining. |
+| `Arg::rinattok_sonkha_onumoti(&bodlano ami, v: bul) -> Arg` | Banglish alias of `allow_negative_numbers`. |
+| `Arg::ঋণাত্মক_সংখ্যা_অনুমতি(&বদলানো আমি, v: বুল) -> Arg` | Bangla alias of `allow_negative_numbers`. |
+| `Arg::is_allow_negative_numbers_set(&ami) -> bul` | True if allow_negative_numbers is set on this arg (Step 17). |
+| `Arg::rinattok_sonkha_onumoti_ache(&ami) -> bul` | Banglish alias of `is_allow_negative_numbers_set`. |
+| `Arg::ঋণাত্মক_সংখ্যা_অনুমতি_আছে(&আমি) -> বুল` | Bangla alias of `is_allow_negative_numbers_set`. |
+| `Command::allow_negative_numbers(&bodlano ami, v: bul) -> Command` | Upstream `Command::allow_negative_numbers` (deprecated upstream, still functional): at parse/help entry every takes-value arg of this command gains arg-level allow_negative_numbers; subcommands do not inherit (Step 17). |
+| `Command::rinattok_sonkha_onumoti(&bodlano ami, v: bul) -> Command` | Banglish alias of `Command::allow_negative_numbers`. |
+| `Command::ঋণাত্মক_সংখ্যা_অনুমতি(&বদলানো আমি, v: বুল) -> Command` | Bangla alias of `Command::allow_negative_numbers`. |
+| `Command::is_allow_negative_numbers_set(&ami) -> bul` | True if command-level allow_negative_numbers is enabled (Step 17). |
+| `Command::rinattok_sonkha_onumoti_ache(&ami) -> bul` | Banglish alias of `Command::is_allow_negative_numbers_set`. |
+| `Command::ঋণাত্মক_সংখ্যা_অনুমতি_আছে(&আমি) -> বুল` | Bangla alias of `Command::is_allow_negative_numbers_set`. |
+| `Arg::value_terminator(&bodlano ami, v: &lekha) -> Arg` | Upstream `Arg::value_terminator` as a real method (Step 17): token that ends this arg's values and is consumed, not stored. |
+| `Arg::man_shesh_chinho(&bodlano ami, v: &lekha) -> Arg` | Banglish alias of `value_terminator`. |
+| `Arg::মান_শেষ_চিহ্ন(&বদলানো আমি, v: &লেখা) -> Arg` | Bangla alias of `value_terminator`. |
+| `Arg::value_terminator_clear(&bodlano ami) -> Arg` | Upstream `value_terminator(None)` spelling (Step 17): clear the terminator back to unset. |
+| `Arg::man_shesh_chinho_muchho(&bodlano ami) -> Arg` | Banglish alias of `value_terminator_clear`. |
+| `Arg::মান_শেষ_চিহ্ন_মুছো(&বদলানো আমি) -> Arg` | Bangla alias of `value_terminator_clear`. |
+| `Arg::get_value_terminator(&ami, out: &bodlano nijlekha) -> bul` | Copy the value terminator into `out`; false if unset (Step 17). |
+| `Arg::man_shesh_chinho_nao(&ami, out: &bodlano nijlekha) -> bul` | Banglish alias of `get_value_terminator`. |
+| `Arg::মান_শেষ_চিহ্ন_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল` | Bangla alias of `get_value_terminator`. |
 | `Arg::require_equals(&bodlano ami, v: bul) -> Arg` | Builder: set require equals; mutates the shared handle and returns it for chaining. |
 | `Arg::soman_chai(&bodlano ami, v: bul) -> Arg` | Banglish alias of `require_equals`. |
 | `Arg::default_missing_value(&bodlano ami, v: &lekha) -> Arg` | Builder: set default missing value; mutates the shared handle and returns it for chaining. |
@@ -314,8 +334,18 @@ what it does.
 | `Arg::default_value_add(&bodlano ami, v: &lekha) -> Arg` | Append one value to the default-values list; builder. |
 | `Arg::default_values(&bodlano ami, vals: &vektor<nijlekha>) -> Arg` | Set the default-values list from a vektor<nijlekha>; builder. |
 | `Arg::action_set_false(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_SET_FALSE (flag, absent = true, present = false). |
-| `Arg::action_help(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_HELP (display help when present; implemented, untested per PARITY). |
-| `Arg::action_version(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_VERSION (display version when present; implemented, untested per PARITY). |
+| `Arg::action_help(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_HELP (display help when present). |
+| `Arg::action_sahajjo(&bodlano ami) -> Arg` | Banglish alias of `action_help`. |
+| `Arg::সাহায্য_দেখাও(&বদলানো আমি) -> Arg` | Bangla alias of `action_help`. |
+| `Arg::action_help_short(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_HELP_SHORT (always display short help, whatever spelling invoked it; Step 17). |
+| `Arg::action_sahajjo_chhoto(&bodlano ami) -> Arg` | Banglish alias of `action_help_short`. |
+| `Arg::ছোট_সাহায্য_দেখাও(&বদলানো আমি) -> Arg` | Bangla alias of `action_help_short`. |
+| `Arg::action_help_long(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_HELP_LONG (always display long help, whatever spelling invoked it; Step 17). |
+| `Arg::action_sahajjo_lomba(&bodlano ami) -> Arg` | Banglish alias of `action_help_long`. |
+| `Arg::লম্বা_সাহায্য_দেখাও(&বদলানো আমি) -> Arg` | Bangla alias of `action_help_long`. |
+| `Arg::action_version(&bodlano ami) -> Arg` | Preset: action = CLAP_ACTION_VERSION (display version when present). |
+| `Arg::action_shongskoron(&bodlano ami) -> Arg` | Banglish alias of `action_version`. |
+| `Arg::সংস্করণ_দেখাও(&বদলানো আমি) -> Arg` | Bangla alias of `action_version`. |
 | `Arg::value_parser_i64(&bodlano ami) -> Arg` | Typed parser: values must parse as i64 or parsing fails with InvalidValue/ValueValidation; builder. |
 | `Arg::value_parser_u64(&bodlano ami) -> Arg` | Typed parser: values must parse as u64 or parsing fails with InvalidValue/ValueValidation; builder. |
 | `Arg::value_parser_ranged_i64(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Typed parser: values must parse as ranged i64 or parsing fails with InvalidValue/ValueValidation; builder. |
@@ -669,8 +699,10 @@ No methods (CL36 cap): use the `clap_candidate_*` / `clap_completer_*` free func
 | `clap_adeshe_harano_obosthan_onumoti(cmd: &bodlano Command, v: bul) -> Command` | Banglish alias of `clap_command_allow_missing_positional`. |
 | `clap_command_is_allow_missing_positional_set(cmd: &Command) -> bul` | True if allow_missing_positional is enabled on cmd (free fn, CL36). |
 | `clap_adeshe_harano_obosthan_onumoti_ache(cmd: &Command) -> bul` | Banglish alias of `clap_command_is_allow_missing_positional_set`. |
-| `clap_arg_value_terminator(jarg: &bodlano Arg, v: &lekha) -> Arg` | Upstream `Arg::value_terminator`: token that ends this arg's values and is consumed, not stored (free fn, CL36; Step 16 residue A). Clearing with None is not expressible. |
+| `clap_arg_value_terminator(jarg: &bodlano Arg, v: &lekha) -> Arg` | Upstream `Arg::value_terminator`: token that ends this arg's values and is consumed, not stored (free fn, CL36; Step 16 residue A). Clearing: `clap_arg_value_terminator_clear` (Step 17). |
 | `clap_juktir_man_shesh_chinho(jarg: &bodlano Arg, v: &lekha) -> Arg` | Banglish alias of `clap_arg_value_terminator`. |
+| `clap_arg_value_terminator_clear(jarg: &bodlano Arg) -> Arg` | Upstream `value_terminator(None)`: clear the terminator back to unset (Step 17). |
+| `clap_juktir_man_shesh_chinho_muchho(jarg: &bodlano Arg) -> Arg` | Banglish alias of `clap_arg_value_terminator_clear`. |
 | `clap_arg_get_value_terminator(jarg: &Arg, out: &bodlano nijlekha) -> bul` | Copy the value terminator into `out`; false if unset (free fn, CL36). |
 | `clap_juktir_man_shesh_chinho_nao(jarg: &Arg, out: &bodlano nijlekha) -> bul` | Banglish alias of `clap_arg_get_value_terminator`. |
 | `clap_command_args_override_self(cmd: &bodlano Command, v: bul) -> Command` | Upstream `Command::args_override_self`: later occurrences of any arg override earlier ones (free fn, CL36; Step 16 residue A). |
@@ -719,8 +751,9 @@ are not expressible yet (CL28/CL30/CL35).
 ## Constants (83)
 
 All `songkhya` (i64). Groups: `CLAP_ACTION_*` (SET, SET_TRUE,
-COUNT, APPEND, SET_FALSE, HELP, VERSION; + Banglish `kaj_*`
-and Bangla `কাজ_*` spellings for the first five),
+COUNT, APPEND, SET_FALSE, HELP, VERSION, HELP_SHORT,
+HELP_LONG; + Banglish `kaj_*` and Bangla `কাজ_*` spellings
+for all of them),
 `CLAP_ERR_*` (17 upstream ErrorKinds; EMPTY_VALUE,
 VALUE_PARSER, TOO_MANY_OCCURRENCES are documented aliases of
 INVALID_VALUE, VALUE_VALIDATION, ARGUMENT_CONFLICT),
