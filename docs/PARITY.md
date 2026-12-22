@@ -1339,3 +1339,70 @@ names=508 missing=0, zero Python. CL50/CL51 status
 unchanged (0.13.1 still latest at final check;
 prebuilt source-only). No new compiler problem
 (CL52+: none). 1.0 verdict unchanged NOT_READY.
+
+## Step 18 remainder movement (2026-12-22, 0.23.0)
+
+Deviation closure (worker DEVIATION, scratch
+`a-dev`, oracle clap 4.6.10 debug, Pirbaba 0.13.1):
+
+- **allow_negative propagation upstream-exact**:
+  propagation is a once-per-command build mark, not
+  once-per-arg. Build entries measured: parse (entered
+  chain only), render_help/render_usage (self only),
+  `build()`/completion/man generation (recursive),
+  render_version (no build). Enabling after a build,
+  or adding an arg after a build, gains nothing;
+  switching the command off after propagation leaves
+  args on. New trilingual `Command::build`/`banao`/
+  `বানাও`.
+- **Debug-assert wording upstream-exact** (body
+  verbatim; established `error: debug assertion
+  failed: ` prefix + FORMAT/exit-101 shape remain,
+  since a library cannot panic with upstream
+  location/backtrace framing): ordering
+  (`"a" index Some(1)`), only-highest/only-last/
+  only-one, positional flag action, duplicate
+  id/long/short/alias (incl. auto help/version tips),
+  self/unknown relations, duplicate subcommand
+  name/alias (insertion order, help collision name
+  form), group unknown, long/long_flag dash,
+  inverted num_args. Shapes upstream does not assert
+  no longer assert: required+default,
+  exclusive+required, long alias starting with `-`
+  (`---y` parses). Remaining: `index(0)` is
+  indistinguishable from auto in storage; ordering
+  id Debug-quoting escapes only `"` and `\`.
+- **Subcommand flag aliases + long_about fallback**:
+  full trilingual `short_flag`/`long_flag`/
+  `short_flag_alias`/`visible_short_flag_alias`/
+  `long_flag_alias`/`visible_long_flag_alias`,
+  plural `*_aliases` forms, `*_clear` None-spellings
+  (short_flag and alias lists; long_flag is not
+  resettable upstream), and count/at getters.
+  Short spellings take the first byte like
+  `Arg::short`, plus `short_flag_akkhor`. Help left
+  column `debug, -d, --debug`, spec order visible
+  short flag aliases, visible long flag aliases,
+  visible plain aliases; usage prefix
+  `{debug|--debug|-d}`; dispatch via name/plain
+  aliases/short/long/visible/hidden flag aliases,
+  cluster remainder as synthetic `-<rest>`,
+  `--debug=file` value dropped, acws names the
+  canonical subcommand, allow_hyphen positional
+  captures `-d` but not `--debug`, digit short flag
+  wins over negative-number classification.
+  Duplicate-flag asserts oracle-measured (arg vs
+  subcommand, subcommand vs subcommand, auto
+  help/version; upstream says "short flag" even for
+  long collisions). Commands-section about falls
+  back to long_about; empty about pads to the help
+  column. AOT completions carry no flag entries
+  (oracle-measured, unchanged). Dynamic-completion
+  flag candidates not probed in this slice.
+- Verification: in-binary 730/730 (682 kept
+  unchanged + 5 changed expected substrings + 43 new
+  runtime checks), api-docs names=583 missing=0.
+  No new compiler problem (CL52+: none). The
+  arg-ext-113 once-per-arg marker sat one word past
+  the Arg extension allocation; removing it fixes a
+  library overflow, not a compiler problem.

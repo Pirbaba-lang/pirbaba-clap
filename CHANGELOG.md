@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.23.0 — Step 18 remainder (2026-12-22)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). Deviation closure shipped. 1.0 verdict
+unchanged NOT_READY.
+
+- **Deviation closure**: allow_negative propagation
+  is a once-per-command build mark (upstream-exact
+  build entries; new trilingual `Command::build`),
+  debug assert bodies are upstream-verbatim
+  (prefix/FORMAT/101 shape retained), subcommand
+  short/long flag aliases implemented trilingually
+  (help left column, alias spec order,
+  `{name|--long|-short}` usage, dispatch, duplicate
+  asserts), Commands-section about falls back to
+  long_about.
+- **Named breaks** (upstream-exact, behaviour/output
+  change vs 0.22.0): enabling allow_negative or
+  adding an arg after a build gains no propagation;
+  switching the command off after propagation leaves
+  args on; assert message bodies changed to upstream
+  wording; required+default, exclusive+required and
+  long alias starting with `-` no longer assert;
+  help/usage/dispatch now honour subcommand flag
+  aliases; Commands about falls back to long_about.
+- In-binary 730/730 (682 kept + 5 changed + 43 new),
+  api-docs 583/0. No new compiler problem
+  (CL52+: none).
+
 ## 0.22.0 — Step 18 (2026-12-22)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor). Signed

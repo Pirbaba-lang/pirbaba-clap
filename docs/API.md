@@ -250,6 +250,84 @@ what it does.
 | `Command::print_version(&ami) -> songkhya` | Print version line to stdout; returns bytes written. |
 | `Command::sequence_width(&bodlano ami, v: bul) -> Command` | Opt-in sequence-aware (ZWJ/skin-tone/keycap/Bangla-syllable) help width; default false = per-char clap parity. |
 
+| `Command::chhoto_potaka(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::chhoto_potaka_akkhor(&bodlano ami, c: akkhor) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::chhoto_potaka_muchho(&bodlano ami) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::chhoto_potaka_nao(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::chhoto_potaka_onno_nam(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::chhoto_potaka_onno_nam_gulo(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::chhoto_potaka_onno_nam_gulo_muchho(&bodlano ami) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_chhoto_potaka_onno_nam(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_chhoto_potaka_onno_nam_gulo(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_chhoto_potaka_onno_nam_nao(&ami, idx: songkhya) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_chhoto_potaka_onno_nam_sonkha(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_lomba_potaka_onno_nam(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_lomba_potaka_onno_nam_gulo(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_lomba_potaka_onno_nam_nao(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::dekha_lomba_potaka_onno_nam_sonkha(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_all_long_flag_alias_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_all_long_flag_aliases_count(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_all_short_flag_alias_at(&ami, idx: songkhya) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_all_short_flag_aliases_count(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_long_flag(&ami, out: &bodlano nijlekha) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_long_flag_string(&ami, out: &bodlano String) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_short_flag(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_visible_long_flag_alias_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_visible_long_flag_aliases_count(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_visible_short_flag_alias_at(&ami, idx: songkhya) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::get_visible_short_flag_aliases_count(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::lomba_potaka(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::lomba_potaka_nao(&ami, out: &bodlano nijlekha) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::lomba_potaka_onno_nam(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::lomba_potaka_onno_nam_gulo(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::lomba_potaka_onno_nam_gulo_muchho(&bodlano ami) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::long_flag(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::long_flag_alias(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::long_flag_aliases(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::long_flag_aliases_clear(&bodlano ami) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::short_flag(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::short_flag_akkhor(&bodlano ami, c: akkhor) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::short_flag_alias(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::short_flag_aliases(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::short_flag_aliases_clear(&bodlano ami) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::short_flag_clear(&bodlano ami) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::sob_chhoto_potaka_onno_nam_nao(&ami, idx: songkhya) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::sob_chhoto_potaka_onno_nam_sonkha(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::sob_lomba_potaka_onno_nam_nao(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::sob_lomba_potaka_onno_nam_sonkha(&ami) -> songkhya` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::visible_long_flag_alias(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::visible_long_flag_aliases(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::visible_short_flag_alias(&bodlano ami, v: &lekha) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::visible_short_flag_aliases(&bodlano ami, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা(&বদলানো আমি, v: &লেখা) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা_অক্ষর(&বদলানো আমি, c: অক্ষর) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা_অন্য_নাম(&বদলানো আমি, v: &লেখা) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা_অন্য_নামগুলো(&বদলানো আমি, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা_অন্য_নামগুলো_মুছো(&বদলানো আমি) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা_নাও(&আমি) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::ছোট_পতাকা_মুছো(&বদলানো আমি) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_ছোট_পতাকা_অন্য_নাম(&বদলানো আমি, v: &লেখা) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_ছোট_পতাকা_অন্য_নাম_নাও(&আমি, idx: সংখ্যা) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_ছোট_পতাকা_অন্য_নাম_সংখ্যা(&আমি) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_ছোট_পতাকা_অন্য_নামগুলো(&বদলানো আমি, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_লম্বা_পতাকা_অন্য_নাম(&বদলানো আমি, v: &লেখা) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_লম্বা_পতাকা_অন্য_নাম_নাও(&আমি, idx: সংখ্যা, out: &বদলানো নিজলেখা) -> বুল` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_লম্বা_পতাকা_অন্য_নাম_সংখ্যা(&আমি) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::দেখা_লম্বা_পতাকা_অন্য_নামগুলো(&বদলানো আমি, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::লম্বা_পতাকা(&বদলানো আমি, v: &লেখা) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::লম্বা_পতাকা_অন্য_নাম(&বদলানো আমি, v: &লেখা) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::লম্বা_পতাকা_অন্য_নামগুলো(&বদলানো আমি, vals: &vektor<nijlekha>) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::লম্বা_পতাকা_অন্য_নামগুলো_মুছো(&বদলানো আমি) -> Command` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::লম্বা_পতাকা_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::সব_ছোট_পতাকা_অন্য_নাম_নাও(&আমি, idx: সংখ্যা) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::সব_ছোট_পতাকা_অন্য_নাম_সংখ্যা(&আমি) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::সব_লম্বা_পতাকা_অন্য_নাম_নাও(&আমি, idx: সংখ্যা, out: &বদলানো নিজলেখা) -> বুল` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+| `Command::সব_লম্বা_পতাকা_অন্য_নাম_সংখ্যা(&আমি) -> সংখ্যা` | Step 18 remainder subcommand-flag surface (see PARITY Step 18 remainder). |
+
+| `Command::build(&bodlano ami) -> Command` | Step 18 remainder: upstream `Command::build` — prepare the tree (recursive allow_negative build mark); returns handle. |
+| `Command::banao(&bodlano ami) -> Command` | Banglish alias of `build`. |
+| `Command::বানাও(&বদলানো আমি) -> Command` | Bangla alias of `build`. |
+
 ## Arg (154 methods)
 
 | Signature (as in src/lib.prr) | Semantics |
