@@ -334,19 +334,27 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 // Man: 0 cmd 1 title_p 2 title_l 3 section_p 4 section_l
 //  5 date_p 6 date_l 7 source_p 8 source_l 9 manual_p 10 manual_l
 
-shorashori kaj cl_w(buf: songkhya, idx: songkhya) -> songkhya {
+// CL49 (0.13.0 regression): shorashori (inline) word
+// accessors miscompile on released 0.13.0 — required/action
+// builder writes were lost and ext-field writes landed
+// shifted (ranged lo read back garbage). Dropping shorashori
+// from the nine accessors plus local copies in cl_aw/cl_cw/
+// cl_awset/cl_cwset restores byte-identical behaviour
+// (in-binary 568/568). Restore inline only when a released
+// compiler passes the repro in docs/PIRBABA_PROBLEMS.md.
+kaj cl_w(buf: songkhya, idx: songkhya) -> songkhya {
   jodi buf == 0 { ferot 0; }
   onirapod { ferot poro64(buf, idx); }
 }
-shorashori kaj cl_wset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+kaj cl_wset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
   jodi buf == 0 { ferot 0; }
   onirapod { dhoro r: songkhya = lekho64(buf, idx, v); ferot v; }
 }
-shorashori kaj cl_b(p: songkhya, i: songkhya) -> songkhya {
+kaj cl_b(p: songkhya, i: songkhya) -> songkhya {
   jodi p == 0 { ferot 0; }
   onirapod { ferot poro8(p, i); }
 }
-shorashori kaj cl_bset(p: songkhya, i: songkhya, v: songkhya) -> songkhya {
+kaj cl_bset(p: songkhya, i: songkhya, v: songkhya) -> songkhya {
   onirapod { ferot lekho8(p, i, v); }
 }
 // ---- Step 11: opt-in arena for long-running re-parsers ----
@@ -642,17 +650,27 @@ kaj cl_fldset(buf: songkhya, idx: songkhya, v: songkhya, slot: songkhya) -> song
   }
   ferot cl_wset(ext, idx - 80, v);
 }
-shorashori kaj cl_aw(buf: songkhya, idx: songkhya) -> songkhya {
-  ferot cl_fld(buf, idx, 63);
+kaj cl_aw(buf: songkhya, idx: songkhya) -> songkhya {
+  dhoro b2: songkhya = buf;
+  dhoro i2: songkhya = idx;
+  ferot cl_fld(b2, i2, 63);
 }
-shorashori kaj cl_awset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
-  ferot cl_fldset(buf, idx, v, 63);
+kaj cl_awset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  dhoro b2: songkhya = buf;
+  dhoro i2: songkhya = idx;
+  dhoro v2: songkhya = v;
+  ferot cl_fldset(b2, i2, v2, 63);
 }
-shorashori kaj cl_cw(buf: songkhya, idx: songkhya) -> songkhya {
-  ferot cl_fld(buf, idx, 78);
+kaj cl_cw(buf: songkhya, idx: songkhya) -> songkhya {
+  dhoro b2: songkhya = buf;
+  dhoro i2: songkhya = idx;
+  ferot cl_fld(b2, i2, 78);
 }
-shorashori kaj cl_cwset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
-  ferot cl_fldset(buf, idx, v, 78);
+kaj cl_cwset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  dhoro b2: songkhya = buf;
+  dhoro i2: songkhya = idx;
+  dhoro v2: songkhya = v;
+  ferot cl_fldset(b2, i2, v2, 78);
 }
 // Step 10 perf: scratch buffers sized from the actual tree
 // instead of fixed 512/256 words (~52KB of zeroed allocation
@@ -735,7 +753,7 @@ kaj cl_set_lekha_slot(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha, 
   dhoro z2: songkhya = cl_fldset(buf, lidx, len, slot);
   ferot buf;
 }
-shorashori kaj cl_set_lekha(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha) -> songkhya {
+kaj cl_set_lekha(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha) -> songkhya {
   ferot cl_set_lekha_slot(buf, pidx, lidx, s, 0);
 }
 kaj cl_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
@@ -1433,8 +1451,11 @@ kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v
 kaj cl_arr_push_persistent(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
   ferot cl_arr_push_mode(buf, pidx, nidx, cidx, v, 1);
 }
+// 0.13 re-pin (CL42): process_exit (exit_group) so a live
+// worker thread cannot keep the process alive past the exit
+// code (raw syscall 60 exits only the calling thread).
 kaj cl_exit(code: songkhya) -> songkhya {
-  onirapod { dhoro r: songkhya = systemcall(60, code, 0, 0); }
+  dhoro r: songkhya = prokriya_ber_hao(code);
   ferot code;
 }
 kaj cl_chhapao_ptr(fd: songkhya, p: songkhya, len: songkhya) -> songkhya {
@@ -2429,15 +2450,12 @@ kaj cl_parse_bool(p: songkhya, len: songkhya, boolish: bul, out: songkhya) -> bu
   }
   ferot mittha;
 }
-// env lookup by ptr/len into nijlekha; uses std env overlay-aware
-// internal (no public ptr/len env API in std — see problems doc)
+// env lookup by ptr/len into nijlekha; 0.13 re-pin adopts the
+// public poribesh_nao_thikana (CL16 fixed; overlay-aware, base
+// environment cached in std — CL39).
 kaj cl_env_nao(p: songkhya, len: songkhya, out: &bodlano nijlekha) -> bul {
   dhoro z: songkhya = nijlekha_khali(out);
-  onirapod {
-    dhoro r: songkhya = env_i_get(p, len, dhar_thikana(out));
-    jodi r == 1 { ferot sotto; }
-  }
-  ferot mittha;
+  ferot poribesh_nao_thikana(p, len, out);
 }
 kaj cl_env_achhe(p: songkhya, len: songkhya) -> bul {
   dhoro bodlano tmp: nijlekha = nijlekha_notun();
@@ -2447,13 +2465,12 @@ kaj cl_env_achhe(p: songkhya, len: songkhya) -> bul {
   ferot ok;
 }
 // Step 10: does the std env overlay hold an entry (set or
-// removed) for this name? Internal std probe, same surface as
-// env_i_get above; overlay hits are the only way the effective
-// environment can change after process start.
+// removed) for this name? 0.13 re-pin adopts the public
+// poribesh_stor_obostha_thikana (0 base, 1 set, 2 removed);
+// overlay hits are the only way the effective environment can
+// change after process start.
 kaj cl_overlay_achhe(p: songkhya, len: songkhya) -> bul {
-  onirapod {
-    jodi env_i_overlay_find(p, len) >= 0 { ferot sotto; }
-  }
+  jodi poribesh_stor_obostha_thikana(p, len) != 0 { ferot sotto; }
   ferot mittha;
 }
 // ---- colour ----

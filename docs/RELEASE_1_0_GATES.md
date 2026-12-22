@@ -2,10 +2,10 @@
 
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
-Step 14 + remainder, Step 15 + residue, Step 16 (2026-12-22),
-package 0.19.0 is the API-freeze candidate (clap
-package 0.19.0; Pirbaba compiler
-0.12.0, compiler 0.13 still unreleased).
+Step 14 + remainder, Step 15 + residue, Step 16,
+0.13 re-pin (2026-12-22), package 0.20.0 is the
+API-freeze candidate (clap package 0.20.0; Pirbaba
+compiler 0.13.0, floor >= 0.13).
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.
@@ -496,3 +496,20 @@ CL20/CL28/CL35, CL39, CL41-CL48) and user gates
 real-machine verdict) remain. The path is sequenced:
 0.19.0 freeze candidate, Pirbaba 0.13 compiler re-pin
 re-verifying CL20-CL48, user checks, then the ruling.
+
+0.13 re-pin evidence (2026-12-22, package 0.20.0):
+Pirbaba 0.13.0 adopted, floor >= 0.13. CL36 hard gate
+lifted (cap 4096, verified), CL39/CL42/CL43/CL46
+verified fixed, CL16 public env adopted. New compiler
+gate CL49 (inline accessor miscompile, workaround
+shipped, creator fix owed). Still unverified on 0.13:
+CL30/CL32/CL38/CL44/CL45/CL47/CL48 + CL40 prebuilt
+(flag-stopped, go-ahead owed); CL20/CL28/CL35 design
+gates unchanged. Verification: in-binary 568/568,
+run_tests pass=186, robustness 369/369, regression
+5123/5123, derive 759/759, round 5 4009/4200 on
+0.13.0. Verdict unchanged
+NOT_READY: compiler gates (CL49, CL40, CL20/CL28/CL35,
+unverified CL30/CL45/CL48) and user gates (scope fork
++ ruling, seed backup, PC hosted-fetch, real-machine
+verdict) remain.

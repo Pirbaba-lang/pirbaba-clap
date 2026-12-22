@@ -13,7 +13,7 @@
 #     s14       Step 14 round 3 (7 trees, derive3 excluded),
 #               fresh seed 777001           -> 4200 cases
 #   Regression 5123 = s12 4200 + s13dyn 923.
-# Env: PIRBABA=/path/to/pirbaba (default released 0.12.0),
+# Env: PIRBABA=/path/to/pirbaba (default released 0.13.0),
 #      S12_SEED, S14_SEED override seeds.
 # s14 harness-default seed 333332 also 4200/4200 since
 # Step 15 residue A2 (tmpl3 wrap fixed; was 4199/4200).
@@ -21,7 +21,7 @@
 set -eu
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
-PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.12.0/pirbaba}"
+PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.13.0/pirbaba}"
 export PIRBABA_HOME="${PIRBABA_HOME:-$(dirname "$PIRBABA")}"
 SECTION="${1:-all}"
 export PATH="$HOME/.cargo/bin:$PATH"

@@ -10,10 +10,10 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.19.0 (requires Pirbaba >= 0.12; the Pirbaba
-compiler is still 0.12.0 — compiler 0.13 unreleased at
-ship time), signed in the hosted registry (see Step 15
-residue movement). 1.0 verdict
+Package 0.20.0 (requires Pirbaba >= 0.13; compiler
+0.13.0 adopted at the 0.13 re-pin, CL49 workaround
+shipped), signed in the hosted registry (see 0.13
+re-pin movement). 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -1129,3 +1129,23 @@ CL39, CL41-CL48) and user gates (scope fork + ruling,
 seed backup, PC hosted-fetch, real-machine verdict)
 remain. 1.0 verdict unchanged NOT_READY. No new
 Pirbaba compiler problem (CL49+: none).
+
+## 0.13 re-pin movement (2026-12-22, package 0.20.0)
+
+Pirbaba 0.13.0 interim release adopted (checksum-verified
+tarball, CI floor >= 0.13; 0.19.0 last 0.12-compatible).
+Pristine library was broken on 0.13.0 by CL49 (shorashori
+inline word-accessor miscompile — required/action writes
+lost, ranged bounds garbage); workaround (nine accessors
+non-inline + local copies in cl_aw/cl_cw/cl_awset/cl_cwset)
+restores byte-identical behaviour. Public env/process
+APIs adopted (CL16/CL39/CL42). Verified fixed by repro:
+CL36 cap 4096 (~3627 consumer headroom lean), CL39, CL42,
+CL43, CL46; CL41/CL37 partial. Not verified (flag-stopped
+workers, go-ahead returned): CL30/CL32/CL38/CL44/CL45/
+CL47/CL48, CL40 prebuilt retry, CL20/CL28/CL35/CL5/CL10.
+Verification on 0.13.0: in-binary 568/568, run_tests
+pass=186, robustness 369/369, API-docs 482/0, fuzz
+regression 5123/5123, derive 759/759, round 5
+4009/4200, dynamic 2100/2100. Detail:
+docs/REPIN_0_13.md. 1.0 NOT_READY unchanged.

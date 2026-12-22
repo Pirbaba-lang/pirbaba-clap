@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.20.0 — Pirbaba 0.13 re-pin (2026-12-22)
+
+**Named break: requires Pirbaba >= 0.13.** 0.19.0 is
+the last 0.12-compatible release. Pirbaba 0.13.0
+interim release (checksum-verified tarball) adopted;
+CI floor 0.12 -> 0.13. Signed in the hosted registry
+with the project Ed25519 key. No public name
+removed/renamed, no signature change, no new impl
+methods (415 = 415). 1.0 verdict unchanged NOT_READY.
+
+- **CL49 (new, 0.13.0 regression)**: `shorashori`
+  (inline) word accessors miscompile on released
+  0.13.0 — pristine 0.19.0 lost required/action
+  builder writes and read garbage ranged bounds.
+  Workaround: nine accessors non-inline + local
+  parameter copies in `cl_aw/cl_cw/cl_awset/cl_cwset`.
+  Byte-identical behaviour restored (below). Logged
+  in docs/PIRBABA_PROBLEMS.md for the creator chat;
+  restore inline only on a released compiler that
+  passes the repro. Perf cost not yet measured.
+- **Adopted public APIs**: `cl_exit` ->
+  `prokriya_ber_hao` (process_exit, CL42);
+  `cl_env_nao` -> `poribesh_nao_thikana`,
+  `cl_overlay_achhe` ->
+  `poribesh_stor_obostha_thikana` (CL16/CL39).
+- **Verified fixed on 0.13.0 by repro**: CL36 method
+  cap 512 -> 4096 (consumer headroom ~3627 lean),
+  CL39 env cache (200 lookups: 200 environ opens ->
+  1), CL42, CL43 vendor auto-refresh, CL46 gettid
+  (9000 -> 1). CL41/CL37 partial (see
+  docs/REPIN_0_13.md).
+- **Not verified** (execution-risk flag stopped the
+  repro workers; go-ahead returned, not routed
+  around): CL30/CL32/CL38/CL44/CL45/CL47/CL48,
+  CL40 prebuilt publish retry, CL20/CL28/CL35/CL5/
+  CL10 design gates. Defensive zeroing stays;
+  source-only publish as before; no native derive /
+  literal `arg!` / zero-arg `command!()` faked.
+- **Verification on Pirbaba 0.13.0**: in-binary
+  568/568 (kept 568, changed 0, new 0), run_tests
+  pass=186 fail=0, robustness 369/369, API-docs
+  names=482 missing=0, zero tracked Python, fuzz
+  regression 5123/5123 (s12 4200 + s13dyn 923),
+  derive 759/759, fuzz round 5 4009/4200 (191
+  dump-oracle, same as 0.12.0), dynamic 2100/2100,
+  locale 300/300, fuzz round 4 4177/4200 (23
+  dump-oracle, same as 0.12.0), r4 dynamic
+  1200/1200. Measured trees/seeds only.
+- Derive tool version tracks the package (0.20.0).
+
 ## 0.19.0 — Step 16 (2026-12-22)
 
 **0.19.0 is the clap package version; the Pirbaba

@@ -10,7 +10,7 @@
 set -u
 cd "$(dirname "$0")/../.."
 export PATH="$HOME/.cargo/bin:$PATH"
-PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.12.0/pirbaba}"
+PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.13.0/pirbaba}"
 export PIRBABA_HOME="${PIRBABA_HOME:-$(dirname "$PIRBABA")}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 # Step 15 residue B: build both sides outside the repo tree.

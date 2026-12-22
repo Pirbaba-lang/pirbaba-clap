@@ -900,3 +900,37 @@ the compiler. All on Pirbaba **0.11.0** unless stated.
   segfault. Severity: high if isolated (silent crash),
   candidate until then. Version: released Pirbaba
   0.12.0. Agents: 1-2 to isolate, then fix.
+
+## CL49 — shorashori (inline) word accessors miscompile on 0.13.0 (re-pin)
+
+- Observed (released Pirbaba 0.13.0, 2026-12-22 re-pin):
+  pristine pirbaba-clap 0.19.0 on 0.13.0 renders
+  `--debug <debug>` (SetTrue action lost), does not
+  enforce required args, in-binary cases segfault/killed,
+  ranged parser bounds read garbage
+  (`2 is not in 4988559..=1`). Same tree on 0.12.0 is
+  byte-identical green (568/568).
+- Minimal repro isolated outside the library: a struct
+  handle with chained builder methods writing word fields
+  through a `shorashori kaj wset(buf, idx, v)` wrapping
+  `onirapod { lekho64(buf, idx, v) }`. On 0.12.0:
+  `a9=1 b12=1 b6=5`. On 0.13.0: `a9=488652816 b12=0
+  b6=5` (required/action writes lost or shifted; the
+  `&lekha` help write survives). Making `wset`
+  non-inline fixes the repro on both versions. In the
+  library the extension-field writes additionally landed
+  shifted by one word (range_lo garbage, range_hi = lo).
+- Workaround shipped in clap 0.20.0: drop `shorashori`
+  from the nine word accessors (`cl_w/cl_wset/cl_b/
+  cl_bset/cl_aw/cl_awset/cl_cw/cl_cwset/cl_set_lekha`)
+  and copy parameters to locals in `cl_aw/cl_cw/
+  cl_awset/cl_cwset`. Result byte-identical: in-binary
+  568/568, run_tests pass=186, robustness 369/369 on
+  0.13.0. Perf cost of lost inlining not yet measured.
+- Expected: inline functions compile to the same
+  semantics as non-inline. Severity: high (silent
+  miscompile of safe-looking code; every consumer using
+  shorashori setters is at risk). Version: released
+  Pirbaba 0.13.0 (regression vs 0.12.0). Agents: 1-2.
+  Restore inline in clap only when a released compiler
+  passes this repro.

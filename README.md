@@ -7,20 +7,20 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 16 (package 0.19.0, API-freeze
+**Status: 0.13 re-pin (package 0.20.0, API-freeze
 candidate, signed in the hosted registry; requires
-Pirbaba >= 0.12) — two-positional reservation
-(low_index_mults) + allow_missing_positional /
-value_terminator / Command args_override_self free
-functions, interrupted-react verification, fuzz
-round 5 (7 new families, persisted tools/fuzz-r5),
-narrow suffix segment-wrap, fish completion now
-faster than real clap (every shell <1x both bench
-trees). Fuzz round 5 4009/4200 exact (remaining 191
-= dump-oracle quirk), dynamic 2100/2100, round 4
-4177/4200, regression 5123/5123. In-binary 568/568,
-run_tests pass=186, robustness 369/369. Named
-exactness breaks in CHANGELOG. 1.0 verdict still
+Pirbaba >= 0.13, 0.19.0 last 0.12-compatible) —
+compiler 0.13.0 adopted after fixing CL49 (inline
+word-accessor miscompile on 0.13.0; workaround in
+docs/REPIN_0_13.md), public env/process APIs adopted
+(CL16/CL39/CL42), CL36 method cap verified raised to
+4096, CL43/CL46 verified fixed. Step 16 surface
+unchanged: two-positional reservation, fuzz round 5
+4009/4200 exact (191 dump-oracle), dynamic 2100/2100,
+round 4 4177/4200, regression 5123/5123 (0.12.0
+numbers; 0.13.0 re-run in CHANGELOG 0.20.0).
+In-binary 568/568, run_tests pass=186, robustness
+369/369 on Pirbaba 0.13.0. 1.0 verdict still
 NOT_READY (docs/RELEASE_1_0_GATES.md).** This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
@@ -148,7 +148,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.19.0
+pirbaba add clap@0.20.0
 pirbaba fetch && pirbaba build
 ```
 

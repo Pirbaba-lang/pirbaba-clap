@@ -3,12 +3,12 @@
 # (cargo, offline, tooling only) + Pirbaba side (released
 # compiler), then run seeded differential modes.
 # Usage: sh tools/fuzz-r4/run.sh [seed] [per-tree]
-# Env: PIRBABA=/path/to/pirbaba (default released 0.12.0),
+# Env: PIRBABA=/path/to/pirbaba (default released 0.13.0),
 #      MODES="run dyn robust locale" (default all)
 set -eu
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
-PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.12.0/pirbaba}"
+PIRBABA="${PIRBABA:-$HOME/.local/share/pirbaba/0.13.0/pirbaba}"
 export PIRBABA_HOME="${PIRBABA_HOME:-$(dirname "$PIRBABA")}"
 SEED="${1:-20261222}"
 PER="${2:-600}"
