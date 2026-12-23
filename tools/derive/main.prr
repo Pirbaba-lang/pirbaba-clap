@@ -383,6 +383,13 @@ kaj sc_add_sec(sc: &bodlano Schema, kind: songkhya, parent: songkhya) -> songkhy
   ferot idx;
 }
 
+// Step 22 robustness: schema integers are i64-range. The old
+// parser returned 0 on overflow (silent wrong codegen, e.g.
+// num_args = 999... generated num_args(0)) and trapped
+// (exit 101) at 9223372036854775808 / -9223372036854775808.
+// is_int_text now rejects out-of-range magnitudes so the
+// caller reports a schema error naming the key; parse
+// accumulates negatively so i64::MIN is exact.
 kaj parse_i64_text(s: &nijlekha) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano neg: songkhya = 0;
@@ -394,17 +401,18 @@ kaj parse_i64_text(s: &nijlekha) -> songkhya {
     dhoro b: songkhya = b_at(s, i);
     jodi b < 48 { ferot 0; }
     jodi b > 57 { ferot 0; }
-    jodi v > 922337203685477580 { ferot 0; }
-    v = v * 10 + (b - 48);
+    jodi v < 0 - 922337203685477580 { ferot 0; }
+    v = v * 10 - (b - 48);
     i = i + 1;
   }
-  jodi neg == 1 { v = 0 - v; }
-  ferot v;
+  jodi neg == 1 { ferot v; }
+  ferot 0 - v;
 }
 kaj is_int_text(s: &nijlekha) -> bul {
   dhoro bodlano i: songkhya = 0;
+  dhoro bodlano neg: songkhya = 0;
   jodi nijlekha_doirgho(s) == 0 { ferot mittha; }
-  jodi b_at(s, 0) == 45 { i = 1; }
+  jodi b_at(s, 0) == 45 { neg = 1; i = 1; }
   jodi i >= nijlekha_doirgho(s) { ferot mittha; }
   jotokkhon i < nijlekha_doirgho(s) {
     dhoro b: songkhya = b_at(s, i);
@@ -412,9 +420,39 @@ kaj is_int_text(s: &nijlekha) -> bul {
     jodi b > 57 { ferot mittha; }
     i = i + 1;
   }
+  // magnitude range: skip leading zeros, then at most 19
+  // digits and lexicographically within the i64 bound
+  dhoro bodlano start: songkhya = neg;
+  dhoro bodlano scanning: songkhya = 1;
+  jotokkhon scanning == 1 {
+    jodi start >= nijlekha_doirgho(s) { scanning = 0; }
+    nahole jodi b_at(s, start) == 48 { start = start + 1; }
+    nahole { scanning = 0; }
+  }
+  dhoro digits: songkhya = nijlekha_doirgho(s) - start;
+  jodi digits > 19 { ferot mittha; }
+  jodi digits == 19 {
+    dhoro bodlano lim: nijlekha = nijlekha_notun();
+    dhoro ls: songkhya = nijlekha_shuru(&bodlano lim);
+    jodi neg == 1 { dhoro r: bul = lekha_jog(&bodlano lim, "9223372036854775808"); }
+    nahole { dhoro r: bul = lekha_jog(&bodlano lim, "9223372036854775807"); }
+    dhoro bodlano k: songkhya = 0;
+    jotokkhon k < 19 {
+      jodi b_at(s, start + k) > b_at(&lim, k) { ferot mittha; }
+      jodi b_at(s, start + k) < b_at(&lim, k) { k = 19; }
+      nahole { k = k + 1; }
+    }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano lim);
+  }
   ferot sotto;
 }
 kaj jog_num(out: &bodlano nijlekha, v: songkhya) -> songkhya {
+  // Step 22: i64::MIN has no positive counterpart; spelling
+  // it out avoids the negation trap in 0 - n below.
+  jodi v == 0 - 9223372036854775807 - 1 {
+    dhoro a: bul = lekha_jog(out, "-9223372036854775808");
+    ferot 0;
+  }
   dhoro bodlano n: songkhya = v;
   jodi n < 0 {
     dhoro a: bul = lekha_jog(out, "-");
@@ -486,6 +524,10 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
     // Step 14: external_subcommand / multicall command keys
     jodi lekha_mil(key, "external_subcommand") { ferot sotto; }
     jodi lekha_mil(key, "multicall") { ferot sotto; }
+    // Step 22 command keys
+    jodi lekha_mil(key, "subcommand_precedence_over_arg") { ferot sotto; }
+    jodi lekha_mil(key, "dont_delimit_trailing_values") { ferot sotto; }
+    jodi lekha_mil(key, "disable_colored_help") { ferot sotto; }
     // Step 11: parent names the enclosing [[subcommand]];
     // the root has no parent, so it is subcommand-only.
     jodi lekha_mil(key, "parent") {
@@ -590,6 +632,18 @@ kaj key_known(kind: songkhya, key: &nijlekha) -> bul {
   jodi lekha_mil(key, "default_value_t") { ferot sotto; }
   // Step 14: vec = true is derive Vec<T> (append inference)
   jodi lekha_mil(key, "vec") { ferot sotto; }
+  // Step 22 arg keys (packed lists mirror the builder
+  // spellings: required_if_eq_* = ["id=value"],
+  // requires_ifs = ["value=id"])
+  jodi lekha_mil(key, "hide_short_help") { ferot sotto; }
+  jodi lekha_mil(key, "hide_long_help") { ferot sotto; }
+  jodi lekha_mil(key, "use_value_delimiter") { ferot sotto; }
+  jodi lekha_mil(key, "required_if_eq_any") { ferot sotto; }
+  jodi lekha_mil(key, "required_if_eq_all") { ferot sotto; }
+  jodi lekha_mil(key, "requires_ifs") { ferot sotto; }
+  jodi lekha_mil(key, "requires_if_present") { ferot sotto; }
+  jodi lekha_mil(key, "default_missing_values") { ferot sotto; }
+  jodi lekha_mil(key, "overrides_with_all") { ferot sotto; }
   ferot mittha;
 }
 // Expected value kind for a key (Step 10 typed values):
@@ -631,6 +685,12 @@ kaj key_expected(key: &nijlekha) -> songkhya {
   jodi lekha_mil(key, "external_subcommand") { ferot VAL_BOOL; }
   jodi lekha_mil(key, "multicall") { ferot VAL_BOOL; }
   jodi lekha_mil(key, "vec") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "hide_short_help") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "hide_long_help") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "use_value_delimiter") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "subcommand_precedence_over_arg") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "dont_delimit_trailing_values") { ferot VAL_BOOL; }
+  jodi lekha_mil(key, "disable_colored_help") { ferot VAL_BOOL; }
   // integers
   jodi lekha_mil(key, "term_width") { ferot VAL_INT; }
   jodi lekha_mil(key, "max_term_width") { ferot VAL_INT; }
@@ -652,6 +712,11 @@ kaj key_expected(key: &nijlekha) -> songkhya {
   jodi lekha_mil(key, "conflicts_with_all") { ferot VAL_LIST; }
   jodi lekha_mil(key, "requires_all") { ferot VAL_LIST; }
   jodi lekha_mil(key, "required_unless_present_any") { ferot VAL_LIST; }
+  jodi lekha_mil(key, "required_if_eq_any") { ferot VAL_LIST; }
+  jodi lekha_mil(key, "required_if_eq_all") { ferot VAL_LIST; }
+  jodi lekha_mil(key, "requires_ifs") { ferot VAL_LIST; }
+  jodi lekha_mil(key, "default_missing_values") { ferot VAL_LIST; }
+  jodi lekha_mil(key, "overrides_with_all") { ferot VAL_LIST; }
   jodi lekha_mil(key, "required_unless_present_all") { ferot VAL_LIST; }
   // string-or-list (singular form, comma-separated allowed)
   jodi lekha_mil(key, "alias") { ferot 4; }
@@ -2182,26 +2247,77 @@ kaj emit_line_vektor(sc: &Schema, sec: songkhya, key_method: &lekha, var: &nijle
     dhoro b: songkhya = emit_nij(out, var);
     dhoro c: songkhya = emit(out, "_");
     dhoro d: songkhya = emit_nij(out, &method_buf);
-    dhoro e: songkhya = emit(out, ": vektor<nijlekha> = argv_notun();\n");
+    // Step 22: inline vektor construction (the old
+    // argv_notun()/push() helpers are not defined in the
+    // generated module, so list keys did not compile)
+    dhoro e: songkhya = emit(out, ": vektor<nijlekha> = vektor_notun::<nijlekha>();\n");
+    dhoro e1: songkhya = emit(out, "  dhoro s_ids_");
+    dhoro e2: songkhya = emit_nij(out, var);
+    dhoro e3x: songkhya = emit(out, "_");
+    dhoro e4: songkhya = emit_nij(out, &method_buf);
+    dhoro e5: songkhya = emit(out, ": songkhya = vektor_shuru(&bodlano ids_");
+    dhoro e6: songkhya = emit_nij(out, var);
+    dhoro e7: songkhya = emit(out, "_");
+    dhoro e8: songkhya = emit_nij(out, &method_buf);
+    dhoro e9: songkhya = emit(out, ");\n");
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < list_count(&v) {
       dhoro bodlano item: nijlekha = nijlekha_notun();
       dhoro is0: songkhya = nijlekha_shuru(&bodlano item);
       jodi list_at(&v, i, &bodlano item) {
         jodi nijlekha_doirgho(&item) > 0 {
-          dhoro a2: songkhya = emit(out, "  dhoro p_");
+          dhoro a2: songkhya = emit(out, "  dhoro bodlano it_");
           dhoro b2: songkhya = emit_nij(out, var);
           dhoro c2: songkhya = emit(out, "_");
           dhoro d2: songkhya = emit_nij(out, &method_buf);
           dhoro e2: songkhya = emit(out, "_");
           dhoro f2: songkhya = emit_int(out, i);
-          dhoro g2: songkhya = emit(out, ": songkhya = push(&bodlano ids_");
+          dhoro g2: songkhya = emit(out, ": nijlekha = nijlekha_notun();\n");
+          dhoro g3x: songkhya = emit(out, "  dhoro its_");
+          dhoro g4: songkhya = emit_nij(out, var);
+          dhoro g5: songkhya = emit(out, "_");
+          dhoro g6: songkhya = emit_nij(out, &method_buf);
+          dhoro g7: songkhya = emit(out, "_");
+          dhoro g8: songkhya = emit_int(out, i);
+          dhoro g9: songkhya = emit(out, ": songkhya = nijlekha_shuru(&bodlano it_");
           dhoro h2: songkhya = emit_nij(out, var);
           dhoro i2: songkhya = emit(out, "_");
           dhoro j2: songkhya = emit_nij(out, &method_buf);
-          dhoro k2: songkhya = emit(out, ", ");
-          dhoro l2: songkhya = emit_str_lit(out, &item);
-          dhoro m2: songkhya = emit(out, ");\n");
+          dhoro j3x: songkhya = emit(out, "_");
+          dhoro j4: songkhya = emit_int(out, i);
+          dhoro j5: songkhya = emit(out, ");\n");
+          dhoro j6: songkhya = emit(out, "  dhoro itb_");
+          dhoro j7: songkhya = emit_nij(out, var);
+          dhoro j8: songkhya = emit(out, "_");
+          dhoro j9: songkhya = emit_nij(out, &method_buf);
+          dhoro k2: songkhya = emit(out, "_");
+          dhoro k3x: songkhya = emit_int(out, i);
+          dhoro k4: songkhya = emit(out, ": bul = lekha_jog(&bodlano it_");
+          dhoro k5: songkhya = emit_nij(out, var);
+          dhoro k6: songkhya = emit(out, "_");
+          dhoro k7: songkhya = emit_nij(out, &method_buf);
+          dhoro k8: songkhya = emit(out, "_");
+          dhoro k9: songkhya = emit_int(out, i);
+          dhoro l2: songkhya = emit(out, ", ");
+          dhoro l3: songkhya = emit_str_lit(out, &item);
+          dhoro l4: songkhya = emit(out, ");\n");
+          dhoro m2: songkhya = emit(out, "  dhoro p_");
+          dhoro m3: songkhya = emit_nij(out, var);
+          dhoro m4: songkhya = emit(out, "_");
+          dhoro m5: songkhya = emit_nij(out, &method_buf);
+          dhoro m6: songkhya = emit(out, "_");
+          dhoro m7: songkhya = emit_int(out, i);
+          dhoro m8: songkhya = emit(out, ": songkhya = vektor_dhokao_dhar(&bodlano ids_");
+          dhoro m9: songkhya = emit_nij(out, var);
+          dhoro n2: songkhya = emit(out, "_");
+          dhoro n3: songkhya = emit_nij(out, &method_buf);
+          dhoro n4: songkhya = emit(out, ", &bodlano it_");
+          dhoro n5: songkhya = emit_nij(out, var);
+          dhoro n6: songkhya = emit(out, "_");
+          dhoro n7: songkhya = emit_nij(out, &method_buf);
+          dhoro n8: songkhya = emit(out, "_");
+          dhoro n9: songkhya = emit_int(out, i);
+          dhoro o2: songkhya = emit(out, ");\n");
         }
       }
       dhoro r3: songkhya = nijlekha_shuru(&bodlano item);
@@ -2353,6 +2469,13 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
   dhoro z19d: songkhya = emit_line_vektor(sc, sec, "required_unless_present_any:required_unless_present_any", var, out);
   dhoro z19e: songkhya = emit_line_vektor(sc, sec, "required_unless_present_all:required_unless_present_all", var, out);
   dhoro z19f: songkhya = emit_line_str(sc, sec, "default_value_t:default_value", var, out);
+  // Step 22 arg keys
+  dhoro z19g: songkhya = emit_line_vektor(sc, sec, "required_if_eq_any:required_if_eq_any", var, out);
+  dhoro z19h: songkhya = emit_line_vektor(sc, sec, "required_if_eq_all:required_if_eq_all", var, out);
+  dhoro z19i: songkhya = emit_line_vektor(sc, sec, "requires_ifs:requires_ifs", var, out);
+  dhoro z19j: songkhya = emit_line_str(sc, sec, "requires_if_present:requires_if_present", var, out);
+  dhoro z19k: songkhya = emit_line_vektor(sc, sec, "default_missing_values:default_missing_values", var, out);
+  dhoro z19l: songkhya = emit_line_vektor(sc, sec, "overrides_with_all:overrides_with_all", var, out);
   dhoro z20: songkhya = emit_line_bool(sc, sec, "exclusive:exclusive", var, out);
   dhoro z21: songkhya = emit_line_bool(sc, sec, "global:global", var, out);
   dhoro z22: songkhya = emit_line_int(sc, sec, "index:index", var, out);
@@ -2434,6 +2557,9 @@ kaj emit_arg_rest(sc: &Schema, sec: songkhya, var: &nijlekha, out: &bodlano nijl
   dhoro z35: songkhya = emit_line_str(sc, sec, "help_heading:help_heading", var, out);
   dhoro z36: songkhya = emit_line_int(sc, sec, "display_order:display_order", var, out);
   dhoro z37: songkhya = emit_line_bool(sc, sec, "next_line_help:next_line_help", var, out);
+  dhoro z37b: songkhya = emit_line_bool(sc, sec, "hide_short_help:hide_short_help", var, out);
+  dhoro z37c: songkhya = emit_line_bool(sc, sec, "hide_long_help:hide_long_help", var, out);
+  dhoro z37d: songkhya = emit_line_bool(sc, sec, "use_value_delimiter:use_value_delimiter", var, out);
   dhoro z38: songkhya = emit_line_bool(sc, sec, "last:last", var, out);
   dhoro z39: songkhya = emit_line_bool(sc, sec, "trailing_var_arg:trailing_var_arg", var, out);
   // value_hint by name
@@ -2648,6 +2774,10 @@ kaj emit_cmd_keys(sc: &Schema, sec: songkhya, var: &nijlekha, is_root: songkhya,
   // Step 14: external_subcommand / multicall command keys
   dhoro z32: songkhya = emit_line_bool(sc, sec, "external_subcommand:allow_external_subcommands", var, out);
   dhoro z33: songkhya = emit_line_bool(sc, sec, "multicall:multicall", var, out);
+  // Step 22 command keys
+  dhoro z34: songkhya = emit_line_bool(sc, sec, "subcommand_precedence_over_arg:subcommand_precedence_over_arg", var, out);
+  dhoro z35: songkhya = emit_line_bool(sc, sec, "dont_delimit_trailing_values:dont_delimit_trailing_values", var, out);
+  dhoro z36: songkhya = emit_line_bool(sc, sec, "disable_colored_help:disable_colored_help", var, out);
   // color = "auto"|"always"|"never"
   dhoro bodlano col: nijlekha = nijlekha_notun();
   dhoro cs: songkhya = nijlekha_shuru(&bodlano col);
@@ -3669,6 +3799,7 @@ kaj validate_references(sc: &Schema) -> songkhya {
       jodi check_ref_list(sc, sec, "overrides_with", &id, sa) != 0 { ferot 1; }
       jodi check_ref_list(sc, sec, "required_unless_present", &id, sa) != 0 { ferot 1; }
       jodi check_ref_list(sc, sec, "conflicts_with_all", &id, sa) != 0 { ferot 1; }
+      jodi check_ref_list(sc, sec, "overrides_with_all", &id, sa) != 0 { ferot 1; }
       jodi check_ref_list(sc, sec, "requires_all", &id, sa) != 0 { ferot 1; }
       jodi check_ref_list(sc, sec, "required_unless_present_any", &id, sa) != 0 { ferot 1; }
       jodi check_ref_list(sc, sec, "required_unless_present_all", &id, sa) != 0 { ferot 1; }

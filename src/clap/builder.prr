@@ -357,6 +357,19 @@ shorashori kaj cl_arg_is_positional(jarg: songkhya) -> bul {
   jodi cl_arg_has_long(jarg) == mittha { jodi cl_w(jarg, 4) == 0 { ferot sotto; } }
   ferot mittha;
 }
+// Step 22: upstream should_show_arg -- hide wins in both
+// modes; hide_short_help / hide_long_help hide in one mode;
+// next_line_help overrides both one-mode hides.
+kaj cl_arg_show_help(jarg: songkhya, long_mode: songkhya) -> bul {
+  jodi cl_w(jarg, 18) == 1 { ferot mittha; }
+  jodi cl_aw(jarg, 112) == 1 { ferot sotto; }
+  jodi long_mode == 1 {
+    jodi cl_aw(jarg, 115) == 1 { ferot mittha; }
+  } nahole {
+    jodi cl_aw(jarg, 114) == 1 { ferot mittha; }
+  }
+  ferot sotto;
+}
 kaj cl_pad(out: &bodlano nijlekha, cur: songkhya, target: songkhya) -> songkhya {
   // Step 10 perf: one append per 32 spaces, not per space
   dhoro bodlano i: songkhya = cur;
@@ -1798,14 +1811,21 @@ kaj cl_short_tables(cmd: songkhya, block: songkhya) -> songkhya {
 // its slot again. Occupied slots always carry a marker
 // >= 1 here (assert pass / alias pass set it).
 kaj cl_ht_convert(t: songkhya, arr: songkhya) -> songkhya {
-  dhoro cap: songkhya = cl_w(t, 0);
+  // Step 22 perf: direct word access (table and array are
+  // always live here); same slots visited, same writes.
+  jodi t == 0 { ferot t; }
+  dhoro bodlano cap: songkhya = 0;
+  onirapod { cap = poro64(t, 0); }
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano off: songkhya = 2;
   jotokkhon i < cap {
-    jodi cl_w(t, off) != 0 {
-      dhoro v: songkhya = cl_w(t, off + 2);
+    dhoro bodlano kp: songkhya = 0;
+    onirapod { kp = poro64(t, off); }
+    jodi kp != 0 {
+      dhoro bodlano v: songkhya = 0;
+      onirapod { v = poro64(t, off + 2); }
       jodi v > 0 {
-        dhoro z: songkhya = cl_wset(t, off + 2, cl_w(arr, v - 1));
+        onirapod { dhoro z: songkhya = lekho64(t, off + 2, poro64(arr, v - 1)); }
       }
     }
     off = off + 3;

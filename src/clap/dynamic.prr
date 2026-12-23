@@ -82,6 +82,18 @@ bastobayon ArgMatches {
   kaj get_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
     ferot ami.get_many(id, out);
   }
+  // Step 22 remove_occurrences: remove every entry for id,
+  // return the occurrence count removed (-1 when absent,
+  // the Pirbaba spelling of upstream Option<Occurrences>;
+  // read values first with get_occurrences)
+  kaj remove_occurrences(&bodlano ami, id: &lekha) -> songkhya {
+    dhoro n: songkhya = ami.get_occurrences_count(id);
+    jodi n == 0 { ferot 0 - 1; }
+    dhoro r: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot n;
+  }
+  kaj ghotona_sorao(&bodlano ami, id: &lekha) -> songkhya { ferot ami.remove_occurrences(id); }
+  কাজ ঘটনা_সরাও(&বদলানো আমি, id: &লেখা) -> সংখ্যা { ফেরত আমি.remove_occurrences(id); }
 }
 
 // ---- dynamic completions (Step 5 A, clap_complete dynamic) ----
@@ -1431,7 +1443,12 @@ kaj cl_dyn_walk(state: songkhya, p: songkhya, len: songkhya) -> songkhya {
       jodi len > 0 { jodi cl_b(p, 0) == 45 { bare = 0; } }
       jodi bare == 1 {
         dhoro sub: songkhya = cl_find_sub(ctx, p, len);
-        jodi sub != 0 { ferot cl_dyn_descend(state, sub); }
+        jodi sub != 0 {
+          dhoro was_esc: songkhya = cl_w(state, 1);
+          dhoro dd: songkhya = cl_dyn_descend(state, sub);
+          dhoro de: songkhya = cl_wset(state, 1, was_esc);
+          ferot 0;
+        }
         jodi cl_ptr_eq_lekha(p, len, "help") {
           jodi cl_w(ctx, 12) > 0 {
             jodi cl_w(ctx, 38) == 0 {
@@ -1465,7 +1482,17 @@ kaj cl_dyn_walk(state: songkhya, p: songkhya, len: songkhya) -> songkhya {
     }
     // ValueDone
     jodi cl_w(state, 1) == 1 {
-      // escaped: every word is a positional value
+      // Step 22 fuzz r11: upstream find_subcommand runs
+      // before the is_escaped check, so a subcommand word
+      // after `--` still descends (escaped stays set: the
+      // cursor then completes subcommands/positionals, no
+      // options). Other words are positional values.
+      dhoro esub: songkhya = cl_find_sub(ctx, p, len);
+      jodi esub != 0 {
+        dhoro ed: songkhya = cl_dyn_descend(state, esub);
+        dhoro ee: songkhya = cl_wset(state, 1, 1);
+        ferot 0;
+      }
       dhoro parg: songkhya = cl_find_positional(ctx, cl_w(state, 2));
       dhoro a: songkhya = cl_wset(state, 7, 1);
       jodi parg != 0 {

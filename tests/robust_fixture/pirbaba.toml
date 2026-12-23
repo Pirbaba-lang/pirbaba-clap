@@ -1,0 +1,8 @@
+[package]
+name = "robust-fixture"
+version = "0.1.0"
+entry = "main.prr"
+output = "robust-fixture"
+
+[dependencies]
+clap = { path = "../.." }

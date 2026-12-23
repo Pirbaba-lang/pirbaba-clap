@@ -852,6 +852,67 @@ hints), `CLAP_PARSER_*` (13 parser kinds), `CLAP_SOURCE_*`
 INVALID slot ids). Exact names/values: see `src/lib.prr`
 lines 27–153 (also reproduced in `api-inventory.txt`).
 
+## Step 22 additions (API-shape gaps, worker B)
+
+Measured against real clap 4.6.10 (upstream source +
+scratch probe) before implementing; in-binary assertions
+in `tests/cases` (`s22 ...` labels). Packed list spellings
+follow the existing `vektor<nijlekha>` convention.
+`check_api_docs.sh` names total after this step: 687.
+
+### Arg
+
+| Method | Semantics |
+|---|---|
+| `hide_short_help(&bodlano ami, v: bul) -> Arg` / `chhoto_sahajjo_lukao` / `ছোট_সাহায্য_লুকাও` | Hide from short help only (upstream `should_show_arg`); usage and completions unaffected; `next_line_help` overrides; counts toward long-help availability ("see more with '--help'"). |
+| `hide_long_help(&bodlano ami, v: bul) -> Arg` / `lomba_sahajjo_lukao` / `লম্বা_সাহায্য_লুকাও` | Hide from long help only; man body falls back to short help. Both hides set: man lists the option with no body. |
+| `is_hide_short_help_set(&ami) -> bul` / `chhoto_sahajjo_lukano_ache` / `ছোট_সাহায্য_লুকানো_আছে` | Getter. |
+| `is_hide_long_help_set(&ami) -> bul` / `lomba_sahajjo_lukano_ache` / `লম্বা_সাহায্য_লুকানো_আছে` | Getter. |
+| `required_if_eq(&bodlano ami, id: &lekha, val: &lekha) -> Arg` / `man_mille_abosshok` / `মান_মিললে_আবশ্যক` | Required when arg `id` has a non-default (CLI/env) value equal to `val`; a default condition value does not trigger, a group id never triggers, and this arg's own default does not satisfy it. Debug-asserts: unknown condition id, `required` conflict (upstream messages). |
+| `required_if_eq_any(&bodlano ami, pairs: &vektor<nijlekha>) -> Arg` / `man_mille_abosshok_ekta` | Packed `"id=value"` entries; any one hit triggers. Entries without `=` are ignored (packed convention). |
+| `required_if_eq_all(&bodlano ami, pairs: &vektor<nijlekha>) -> Arg` / `man_mille_abosshok_sob` | Packed `"id=value"`; all must hit. |
+| `requires_if(&bodlano ami, val: &lekha, id: &lekha) -> Arg` / `man_mille_dorkar` / `মান_মিললে_দরকার` | Upstream argument order: when this arg's own non-default value equals `val`, `id` (arg or group) is required; transitive `requires` unroll. |
+| `requires_if_present(&bodlano ami, id: &lekha) -> Arg` / `thakle_dorkar` / `থাকলে_দরকার` | `ArgPredicate::IsPresent` spelling: own non-default presence requires `id`. |
+| `requires_ifs(&bodlano ami, pairs: &vektor<nijlekha>) -> Arg` / `man_mille_dorkar_gulo` | Packed `"value=id"` entries (last `=` splits, so the value may contain `=`). |
+| `default_missing_values(&bodlano ami, vals: &vektor<nijlekha>) -> Arg` / `na_thakle_man_gulo` | Values stored when the flag is present without values; last setter wins vs `default_missing_value` in both orders; works under `require_equals`. |
+| `overrides_with_all(&bodlano ami, ids: &vektor<nijlekha>) -> Arg` / `bodle_dao_sob` | Bulk `overrides_with`. |
+| `use_value_delimiter(&bodlano ami, v: bul) -> Arg` / `man_bhag_byabohar` / `মান_ভাগ_ব্যবহার` | Upstream-exact: `sotto` sets the delimiter to `,` (overwriting any prior `value_delimiter`), `mittha` clears it (`get_value_delimiter` then reports none). |
+| `get_default_values_count(&ami) -> songkhya` / `purbo_man_sonkha` | `get_default_values` count/at spelling; a singular default counts 1. |
+| `get_default_value_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` / `purbo_man_nao` | One default value by index. |
+| `get_default_value_at_string(&ami, idx: songkhya) -> nijlekha` | String-returning form. |
+
+### Command
+
+| Method | Semantics |
+|---|---|
+| `subcommand_precedence_over_arg(&bodlano ami, v: bul) -> Command` / `upo_adesh_age` / `উপ_আদেশ_আগে` | A possible subcommand (name/alias/help/inferred prefix) interrupts an open positional run or option value consumption; an exact-arity option/positional interrupted this way errors missing-value / wrong-number-of-values as upstream. |
+| `is_subcommand_precedence_over_arg_set(&ami) -> bul` / `upo_adesh_age_ache` | Getter. |
+| `dont_delimit_trailing_values(&bodlano ami, v: bul) -> Command` / `shesh_man_bhag_na` / `শেষ_মান_ভাগ_না` | Global: values after `--` are not delimiter-split — the whole occurrence when it starts after `--`, only the first trailing value when the occurrence started before `--`; `trailing_var_arg` captures unsplit. Propagates to subcommands. |
+| `is_dont_delimit_trailing_values_set(&ami) -> bul` / `shesh_man_bhag_na_ache` | Getter. |
+| `disable_colored_help(&bodlano ami, v: bul) -> Command` / `rong_sahajjo_bondho` / `রঙ_সাহায্য_বন্ধ` | Global. Measured upstream scope: only `print_help`/`print_long_help` go uncoloured; `render_help` and error rendering keep colour. |
+| `is_disable_colored_help_set(&ami) -> bul` / `rong_sahajjo_bondho_ache` | Getter. |
+| `get_before_help(&ami, out: &bodlano nijlekha) -> bul` / `age_sahajjo_nao` / `get_before_help_string(&ami) -> nijlekha` | Introspection; `mittha`/empty when unset. |
+| `get_after_help(&ami, out: &bodlano nijlekha) -> bul` / `pore_sahajjo_nao` / `get_after_help_string(&ami) -> nijlekha` | Introspection. |
+| `get_before_long_help(&ami, out: &bodlano nijlekha) -> bul` / `age_lomba_sahajjo_nao` / `get_before_long_help_string(&ami) -> nijlekha` | Introspection. |
+| `get_after_long_help(&ami, out: &bodlano nijlekha) -> bul` / `pore_lomba_sahajjo_nao` / `get_after_long_help_string(&ami) -> nijlekha` | Introspection. |
+| `get_long_version(&ami, out: &bodlano nijlekha) -> bul` / `lomba_shongskoron_nao` / `get_long_version_string(&ami) -> nijlekha` | Introspection. |
+| `get_overridden_usage(&ami, out: &bodlano nijlekha) -> bul` / `override_babohar_nao` / `get_overridden_usage_string(&ami) -> nijlekha` | Introspection. |
+| `get_subcommand_value_name(&ami, out: &bodlano nijlekha) -> bul` / `upo_adesher_maner_nam_nao` / `get_subcommand_value_name_string(&ami) -> nijlekha` | Introspection. |
+| `get_next_help_heading(&ami, out: &bodlano nijlekha) -> bul` / `poroborti_sahajjo_shironam_nao` / `get_next_help_heading_string(&ami) -> nijlekha` | Introspection. |
+| `get_color(&ami) -> songkhya` / `rong_nao` / `রঙ_নাও` | `CLAP_COLOR_*` value. |
+
+### ArgMatches / ArgGroup
+
+| Method | Semantics |
+|---|---|
+| `args_present(&ami) -> bul` / `jukti_ache` / `যুক্তি_আছে` | True when any arg has a non-default (CLI/env) value; default-only and subcommand-only are `mittha`. |
+| `is_valid_subcommand(&ami, name: &lekha) -> bul` / `upo_adesh_thik_ache` | Canonical names only (aliases `mittha`); `""` and `"help"` (when the help subcommand exists) are `sotto`, as upstream. |
+| `remove_subcommand(&bodlano ami, out_name: &bodlano nijlekha) -> ArgMatches` / `upo_adesh_sorao` / `উপ_আদেশ_সরাও` | Removes and returns the subcommand matches, name in `out_name`; returned handle has `st == 0` when there was none (upstream `Option` spelling). |
+| `remove_occurrences(&bodlano ami, id: &lekha) -> songkhya` / `ghotona_sorao` / `ঘটনা_সরাও` | Removes every entry for `id`, returns the occurrence count removed, `-1` when absent (upstream `Option<Occurrences>` spelling; read values first with `get_occurrences`). |
+| `is_required_set(&ami) -> bul` / `abosshok_ache` | ArgGroup getter. |
+| `get_id_string(&ami) -> nijlekha` | ArgGroup string form. |
+| `get_arg_at_string(&ami, idx: songkhya) -> nijlekha` | ArgGroup string form. |
+
 ## Localization (Step 7 G, opt-in)
 
 Upstream clap has no i18n; pirbaba-clap adds opt-in template

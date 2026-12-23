@@ -983,6 +983,13 @@ kaj cl_join_last_raw(m: songkhya, jarg: songkhya, from_i: songkhya, to_i: songkh
 }
 kaj cl_store_value(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkhya, source: songkhya) -> songkhya {
   // are stored as empty values (clap behaviour with delimiter)
+  // Step 22 dont_delimit_trailing_values: the parse loop
+  // marks the first trailing value (matches word 22); it is
+  // stored whole, later values split as usual.
+  jodi cl_w(m, 22) == 1 {
+    dhoro z21: songkhya = cl_wset(m, 22, 0);
+    ferot cl_store_one(cmd, m, jarg, val_p, val_l, source);
+  }
   dhoro delim: songkhya = cl_w(jarg, 32);
   jodi delim == 0 {
     ferot cl_store_one(cmd, m, jarg, val_p, val_l, source);
@@ -1582,7 +1589,7 @@ kaj cl_usage_smart(cmd: songkhya, used: songkhya, used_n: songkhya, out: &bodlan
   }
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_w(jarg, 9) == 1 {
+    jodi cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg) {
       jodi cl_arg_is_positional(jarg) == mittha {
         jodi cl_arg_in_required_group(cmd, jarg) == mittha {
           jodi cl_buf_contains(spelled, spelled_n, jarg) == mittha {
@@ -1835,7 +1842,7 @@ kaj cl_help_usage_line(cmd: songkhya, msg: &bodlano nijlekha) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_w(jarg, 9) == 1 {
+    jodi cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg) {
       jodi cl_arg_is_positional(jarg) == mittha {
         jodi cl_arg_in_required_group(cmd, jarg) == mittha {
           dhoro c: songkhya = cl_jog(&bodlano bin, " ");
@@ -1879,7 +1886,7 @@ kaj cl_help_usage_line(cmd: songkhya, msg: &bodlano nijlekha) -> songkhya {
     jotokkhon i < cl_w(cmd, 9) {
       dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
       jodi cl_arg_slot(cmd, jarg) == slot {
-        jodi cl_w(jarg, 9) == 1 {
+        jodi cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg) {
           jodi cl_arg_in_required_group(cmd, jarg) == mittha {
             dhoro c: songkhya = cl_jog(&bodlano bin, " ");
             dhoro d: songkhya = cl_render_arg_val_mode(jarg, &bodlano bin, 1);
@@ -2382,7 +2389,35 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
     }
     // Step 9 fuzz: a hidden suggested arg (--secret) is tipped
     // but not spelled in usage; visible suggestions are.
+    // Step 22 fuzz r11: upstream start_custom_arg reacts the
+    // suggested arg into the matcher, so an overrides pair
+    // (either direction) drops the used arg from smart usage
+    // (--force --other usage is just --over; --over --forc
+    // is just --force).
     jodi best_arg_outer != 0 {
+      dhoro bodlano wn22: songkhya = 0;
+      dhoro bodlano ui22: songkhya = 0;
+      jotokkhon ui22 < used_n {
+        dhoro uarg22: songkhya = cl_w(used, ui22);
+        dhoro bodlano drop22: songkhya = 0;
+        dhoro bodlano oj22: songkhya = 0;
+        jotokkhon oj22 < cl_w(best_arg_outer, 65) {
+          jodi cl_ptr_eq(cl_w(cl_w(best_arg_outer, 64), oj22), cl_w(cl_w(best_arg_outer, 64), oj22 + 1), cl_w(uarg22, 0), cl_w(uarg22, 1)) { drop22 = 1; }
+          oj22 = oj22 + 2;
+        }
+        oj22 = 0;
+        jotokkhon oj22 < cl_w(uarg22, 65) {
+          jodi cl_ptr_eq(cl_w(cl_w(uarg22, 64), oj22), cl_w(cl_w(uarg22, 64), oj22 + 1), cl_w(best_arg_outer, 0), cl_w(best_arg_outer, 1)) { drop22 = 1; }
+          oj22 = oj22 + 2;
+        }
+        jodi uarg22 == best_arg_outer { drop22 = 0; }
+        jodi drop22 == 0 {
+          dhoro z22: songkhya = cl_wset(used, wn22, uarg22);
+          wn22 = wn22 + 1;
+        }
+        ui22 = ui22 + 1;
+      }
+      used_n = wn22;
       jodi cl_w(best_arg_outer, 18) == 0 {
         jodi cl_buf_contains(used, used_n, best_arg_outer) == mittha {
           dhoro z: songkhya = cl_wset(used, used_n, best_arg_outer);

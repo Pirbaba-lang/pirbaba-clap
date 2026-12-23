@@ -226,10 +226,17 @@ kaj cl_man_option_entry(cmd: songkhya, jarg: songkhya, out: &bodlano nijlekha) -
     }
   }
   dhoro nl: songkhya = cl_jog(out, "\n");
-  // body: long_help else help
-  dhoro bodlano hp: songkhya = cl_w(jarg, 5);
-  dhoro bodlano hl: songkhya = cl_w(jarg, 6);
-  jodi cl_w(jarg, 56) != 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
+  // body: upstream option_help -- long_help unless
+  // hide_long_help, else help unless hide_short_help,
+  // else no body (Step 22)
+  dhoro bodlano hp: songkhya = 0;
+  dhoro bodlano hl: songkhya = 0;
+  jodi cl_aw(jarg, 115) == 0 {
+    jodi cl_w(jarg, 56) != 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
+  }
+  jodi hp == 0 {
+    jodi cl_aw(jarg, 114) == 0 { hp = cl_w(jarg, 5); hl = cl_w(jarg, 6); }
+  }
   jodi hl > 0 {
     dhoro b: songkhya = cl_roff_escape_text(out, hp, hl);
     dhoro c: songkhya = cl_jog(out, "\n");

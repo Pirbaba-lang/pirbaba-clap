@@ -1,0 +1,173 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+// Step 22 robustness fixture: adversarial schema families the
+// example binaries cannot express (deep nesting, huge
+// num_args, delimiter/possible/alias floods, unicode
+// ids/longs/shorts, wide trees, infer ambiguity). Driven by
+// scripts/robustness.sh; prints the matched subcommand and
+// value counts, exit codes come from the parser.
+kaj make_name(out: &bodlano nijlekha, prefix: &lekha, i: songkhya) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < prefix.doirgho() {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(lekha_thikana(prefix), j); }
+    dhoro ok: bul = bait_jog(out, c);
+    j = j + 1;
+  }
+  jodi i >= 1000 { dhoro b: bul = bait_jog(out, 48 + i / 1000); }
+  jodi i >= 100 { dhoro b: bul = bait_jog(out, 48 + (i / 100) % 10); }
+  jodi i >= 10 { dhoro c: bul = bait_jog(out, 48 + (i / 10) % 10); }
+  dhoro d: bul = bait_jog(out, 48 + i % 10);
+  ferot 0;
+}
+kaj build_cmd() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("robust").version("0.1.0")
+    .about("Robustness fixture").arg_required_else_help(sotto);
+  // nest: 120-deep subcommand chain, all named "n"
+  dhoro bodlano nest: Command = cmd.subcommand_new("nest").about("Deep chain");
+  dhoro bodlano cur: Command = nest;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < 120 {
+    dhoro bodlano nxt: Command = cur.subcommand_new("n").about("level");
+    cur = nxt;
+    i = i + 1;
+  }
+  dhoro bodlano leaf: Arg = cur.arg_new("leaf").help("leaf value");
+  // vals: num_args / delimiter / env families
+  dhoro bodlano vals: Command = cmd.subcommand_new("vals").about("Value shapes");
+  dhoro bodlano pair: Arg = vals.arg_new("pair").long("pair").num_args(2);
+  dhoro bodlano exact: Arg = vals.arg_new("exact").long("exact").num_args(1000);
+  dhoro bodlano range: Arg = vals.arg_new("range").long("range").num_args_range(2, 100000);
+  dhoro bodlano delim: Arg = vals.arg_new("delim").long("delim").action_append().value_delimiter(",");
+  dhoro bodlano semi: Arg = vals.arg_new("semi").long("semi").action_append().value_delimiter(";");
+  dhoro bodlano unidelim: Arg = vals.arg_new("unidelim").long("unidelim").action_append().value_delimiter("é");
+  dhoro bodlano envdelim: Arg = vals.arg_new("envdelim").long("envdelim").env("ROBUST_DELIM").value_delimiter(",");
+  dhoro bodlano envposs: Arg = vals.arg_new("envposs").long("envposs").env("ROBUST_POSS").possible_value("aa").possible_value("bb");
+  dhoro bodlano rest: Arg = vals.arg_new("rest").num_args_any();
+  // poss: 1000 possible values, 200 aliases, 50 visible aliases
+  dhoro bodlano poss: Command = cmd.subcommand_new("poss").about("Possible flood");
+  dhoro bodlano mode: Arg = poss.arg_new("mode").long("mode");
+  i = 0;
+  jotokkhon i < 1000 {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro mn: songkhya = make_name(&bodlano nm, "v", i);
+    dhoro bodlano a2: Arg = mode.possible_value(nijlekha_lekha(&nm));
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    i = i + 1;
+  }
+  i = 0;
+  jotokkhon i < 200 {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro mn: songkhya = make_name(&bodlano nm, "al", i);
+    dhoro bodlano a2: Arg = mode.alias(nijlekha_lekha(&nm));
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    i = i + 1;
+  }
+  i = 0;
+  jotokkhon i < 50 {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro mn: songkhya = make_name(&bodlano nm, "va", i);
+    dhoro bodlano a2: Arg = mode.visible_alias(nijlekha_lekha(&nm));
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    i = i + 1;
+  }
+  i = 0;
+  jotokkhon i < 200 {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro mn: songkhya = make_name(&bodlano nm, "possalias", i);
+    dhoro bodlano c2: Command = poss.alias(nijlekha_lekha(&nm));
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    i = i + 1;
+  }
+  // uni: unicode id/long/short/subcommand/alias
+  dhoro bodlano uni: Command = cmd.subcommand_new("uni").about("Unicode schema");
+  dhoro bodlano u1: Arg = uni.arg_new("নাম").short("é").long("নাম");
+  dhoro bodlano u2: Arg = uni.arg_new("emoji").short("😀").long("😀");
+  dhoro bodlano u3: Arg = uni.arg_new("comb").short("e").long("café");
+  dhoro bodlano usub: Command = uni.subcommand_new("উপ").alias("éé").about("unicode sub");
+  dhoro bodlano ufile: Arg = usub.arg_new("file");
+  // wide: 400 args + 150 subcommands
+  dhoro bodlano wide: Command = cmd.subcommand_new("wide").about("Wide tree");
+  i = 0;
+  jotokkhon i < 400 {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro mn: songkhya = make_name(&bodlano nm, "opt", i);
+    dhoro bodlano a2: Arg = wide.arg_new(nijlekha_lekha(&nm)).long(nijlekha_lekha(&nm)).help("an option");
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    i = i + 1;
+  }
+  i = 0;
+  jotokkhon i < 150 {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro mn: songkhya = make_name(&bodlano nm, "sub", i);
+    dhoro bodlano s2: Command = wide.subcommand_new(nijlekha_lekha(&nm)).about("a subcommand");
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    i = i + 1;
+  }
+  // infer: ambiguous prefixes
+  dhoro bodlano infer: Command = cmd.subcommand_new("infer").about("Infer")
+    .infer_long_args(sotto).infer_subcommands(sotto);
+  dhoro bodlano ia: Arg = infer.arg_new("alpha").long("alpha");
+  dhoro bodlano ib: Arg = infer.arg_new("alpine").long("alpine");
+  dhoro bodlano ic: Arg = infer.arg_new("alps").long("alps");
+  dhoro bodlano is1: Command = infer.subcommand_new("start");
+  dhoro bodlano is2: Command = infer.subcommand_new("status");
+  dhoro bodlano is3: Command = infer.subcommand_new("stop");
+  ferot cmd;
+}
+kaj report(m: &ArgMatches, id: &lekha) -> songkhya {
+  dhoro a: songkhya = chhapao(id);
+  dhoro b: songkhya = chhapao("=");
+  dhoro c: songkhya = songkhya_chhapao_line(m.get_many_count(id));
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano cmd: Command = build_cmd();
+  dhoro bodlano m: ArgMatches = cmd.get_matches();
+  dhoro bodlano sub: nijlekha = nijlekha_notun();
+  dhoro ss: songkhya = nijlekha_shuru(&bodlano sub);
+  jodi m.subcommand_name(&bodlano sub) {
+    dhoro a: songkhya = chhapao("sub=");
+    dhoro b: songkhya = nijlekha_chhapao_line(&sub);
+    dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+    dhoro r1: songkhya = report(&sm, "pair");
+    dhoro r2: songkhya = report(&sm, "exact");
+    dhoro r3: songkhya = report(&sm, "range");
+    dhoro r4: songkhya = report(&sm, "delim");
+    dhoro r5: songkhya = report(&sm, "semi");
+    dhoro r6: songkhya = report(&sm, "unidelim");
+    dhoro r7: songkhya = report(&sm, "envdelim");
+    dhoro r8: songkhya = report(&sm, "envposs");
+    dhoro r9: songkhya = report(&sm, "rest");
+    dhoro r10: songkhya = report(&sm, "mode");
+    // walk the nest chain as far as it matched
+    dhoro bodlano cur: ArgMatches = sm;
+    dhoro bodlano depth: songkhya = 0;
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro ns: songkhya = nijlekha_shuru(&bodlano nm);
+    jotokkhon cur.subcommand_name(&bodlano nm) {
+      depth = depth + 1;
+      dhoro bodlano nxt: ArgMatches = cur.subcommand_matches();
+      cur = nxt;
+      jodi depth > 1000 { depth = 1001; }
+    }
+    dhoro d1: songkhya = chhapao("depth=");
+    dhoro d2: songkhya = songkhya_chhapao_line(depth);
+  }
+  ferot 0;
+}

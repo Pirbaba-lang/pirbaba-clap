@@ -259,6 +259,9 @@ kaj cl_usage_mode(cmd: songkhya, out: &bodlano nijlekha, heading: songkhya) -> s
   // (or an own --help value arg) gets no [OPTIONS] tag.
   dhoro bodlano has_opt: songkhya = 0;
   dhoro bodlano i: songkhya = 0;
+  // Step 22 perf: stop at the first qualifying option (the
+  // scan has no other side effect) and skip the required-
+  // group probe entirely when no groups exist.
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
     jodi cl_arg_is_positional(jarg) == mittha {
@@ -268,7 +271,8 @@ kaj cl_usage_mode(cmd: songkhya, out: &bodlano nijlekha, heading: songkhya) -> s
             jodi cl_w(jarg, 12) != CLAP_ACTION_VERSION {
               jodi cl_ptr_eq_lekha(cl_w(jarg, 2), cl_w(jarg, 3), "help") == mittha {
                 jodi cl_ptr_eq_lekha(cl_w(jarg, 2), cl_w(jarg, 3), "version") == mittha {
-                  jodi cl_arg_in_required_group(cmd, jarg) == mittha { has_opt = 1; }
+                  jodi cl_w(cmd, 23) == 0 { has_opt = 1; }
+                  nahole jodi cl_arg_in_required_group(cmd, jarg) == mittha { has_opt = 1; }
                 }
               }
             }
@@ -276,6 +280,7 @@ kaj cl_usage_mode(cmd: songkhya, out: &bodlano nijlekha, heading: songkhya) -> s
         }
       }
     }
+    jodi has_opt == 1 { i = cl_w(cmd, 9); }
     i = i + 1;
   }
   jodi has_opt == 1 {
@@ -284,13 +289,20 @@ kaj cl_usage_mode(cmd: songkhya, out: &bodlano nijlekha, heading: songkhya) -> s
   }
   // required options spelled out (incl. required via a
   // required group's requires, Step 16 fuzz r5)
+  // Step 22 perf: note positional presence for the slot
+  // scan below and skip the group-requires probe when no
+  // groups exist.
+  dhoro bodlano any_pos: songkhya = 0;
   i = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_arg_is_positional(jarg) == mittha {
+    jodi cl_arg_is_positional(jarg) { any_pos = 1; }
+    nahole {
       dhoro bodlano req_opt: songkhya = 0;
       jodi cl_w(jarg, 9) == 1 { req_opt = 1; }
-      jodi cl_arg_required_by_group(cmd, jarg) { req_opt = 1; }
+      jodi cl_w(cmd, 23) > 0 {
+        jodi cl_arg_required_by_group(cmd, jarg) { req_opt = 1; }
+      }
       jodi req_opt == 1 {
         dhoro c: songkhya = cl_jog(out, " ");
         dhoro d: songkhya = cl_arg_invocation_styled(cmd, jarg, out, color);
@@ -323,9 +335,11 @@ kaj cl_usage_mode(cmd: songkhya, out: &bodlano nijlekha, heading: songkhya) -> s
     }
     i = i + 1;
   }
-  // positionals in index order (scan by slot)
+  // positionals in index order (scan by slot); Step 22
+  // perf: no positionals -> no slot scans at all
   dhoro bodlano slot: songkhya = 0 - 1;
   dhoro bodlano done: songkhya = 0;
+  jodi any_pos == 0 { done = 1; }
   jotokkhon done == 0 {
     dhoro bodlano found: songkhya = 0;
     i = 0;
@@ -1361,6 +1375,12 @@ kaj cl_has_long(cmd: songkhya) -> bul {
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
     jodi cl_w(jarg, 56) != 0 { ferot sotto; }
+    // Step 22: upstream has_long_help also counts
+    // hide_short_help / hide_long_help on a visible arg
+    jodi cl_w(jarg, 18) == 0 {
+      jodi cl_aw(jarg, 114) == 1 { ferot sotto; }
+      jodi cl_aw(jarg, 115) == 1 { ferot sotto; }
+    }
     jodi cl_poss_has_help(jarg) { ferot sotto; }
     i = i + 1;
   }
@@ -1380,7 +1400,7 @@ kaj cl_render_positionals_section(cmd: songkhya, width_in: songkhya, out: &bodla
     dhoro warg: songkhya = cl_w(cl_w(cmd, 8), wi);
     jodi cl_arg_is_positional(warg) {
       jodi cl_w(warg, 59) == 0 {
-      jodi cl_w(warg, 18) == 0 {
+      jodi cl_arg_show_help(warg, long_mode) {
         has_pos = 1;
         dhoro ls: songkhya = nijlekha_khali(&bodlano left);
         dhoro ln: songkhya = cl_left_column(warg, &bodlano left);
@@ -1409,7 +1429,7 @@ kaj cl_render_positionals_section(cmd: songkhya, width_in: songkhya, out: &bodla
       dhoro jarg2: songkhya = cl_w(cl_w(cmd, 8), i);
       jodi cl_arg_is_positional(jarg2) {
         jodi cl_w(jarg2, 59) == 0 {
-          jodi cl_w(jarg2, 18) == 0 {
+          jodi cl_arg_show_help(jarg2, long_mode) {
             dhoro hl2: songkhya = cl_arg_help_len(cmd, jarg2, color);
             jodi hl2 > max_help { max_help = hl2; }
             jodi cl_aw(jarg2, 112) == 1 { eff_mode = 2; }
@@ -1432,7 +1452,7 @@ kaj cl_render_positionals_section(cmd: songkhya, width_in: songkhya, out: &bodla
       jodi cl_arg_slot(cmd, jarg) == slot {
         found = 1;
         jodi cl_w(jarg, 59) == 0 {
-        jodi cl_w(jarg, 18) == 0 {
+        jodi cl_arg_show_help(jarg, long_mode) {
           jodi long_mode == 1 {
             jodi first_entry == 0 { dhoro sep: songkhya = cl_jog(out, "\n"); }
           }
@@ -1534,8 +1554,14 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
   // Step 14: heading_l == -1 renders template {options}: every
   // option (custom headings included), no heading line.
   // help_heading matches
+  // Step 22 fuzz r11: a custom-heading section interleaves
+  // its positionals with its options by option_sort_key
+  // upstream (write_args with option_sort_key over all
+  // heading args), not options-then-positionals-by-slot.
   dhoro buf: songkhya = cl_args_scratch(cmd, 8);
-  dhoro n: songkhya = cl_sorted_args(cmd, 0, buf);
+  dhoro bodlano sort_kind: songkhya = 0;
+  jodi heading_l > 0 { sort_kind = 2; }
+  dhoro n: songkhya = cl_sorted_args(cmd, sort_kind, buf);
   // Step 15 D perf: section-owned left/text scratch +
   // colour/term-width resolved once (see cl_render_arg_line)
   dhoro bodlano left: nijlekha = nijlekha_notun();
@@ -1550,7 +1576,7 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < n {
     dhoro jarg: songkhya = cl_w(buf, i);
-    jodi cl_w(jarg, 18) == 0 {
+    jodi cl_arg_show_help(jarg, long_mode) {
       jodi heading_l == 0 {
         jodi cl_w(jarg, 59) == 0 { any = 1; }
       } nahole jodi heading_l < 0 {
@@ -1567,7 +1593,7 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
   i = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro warg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_w(warg, 18) == 0 {
+    jodi cl_arg_show_help(warg, long_mode) {
       dhoro bodlano take_w: songkhya = 0;
       jodi heading_l == 0 {
         jodi cl_w(warg, 59) == 0 { jodi cl_arg_is_positional(warg) == mittha { take_w = 1; } }
@@ -1600,7 +1626,7 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
     i = 0;
     jotokkhon i < n {
       dhoro jarg2: songkhya = cl_w(buf, i);
-      jodi cl_w(jarg2, 18) == 0 {
+      jodi cl_arg_show_help(jarg2, long_mode) {
         dhoro bodlano take2: songkhya = 0;
         jodi heading_l == 0 { jodi cl_w(jarg2, 59) == 0 { take2 = 1; } }
         jodi heading_l < 0 { take2 = 1; }
@@ -1622,7 +1648,7 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
       jotokkhon i < cl_w(cmd, 9) {
         dhoro jarg2: songkhya = cl_w(cl_w(cmd, 8), i);
         jodi cl_arg_is_positional(jarg2) {
-          jodi cl_w(jarg2, 18) == 0 {
+          jodi cl_arg_show_help(jarg2, long_mode) {
             jodi cl_ptr_eq(cl_w(jarg2, 58), cl_w(jarg2, 59), heading_p, heading_l) {
               dhoro hl2: songkhya = cl_arg_help_len(cmd, jarg2, color);
               jodi hl2 > max_help { max_help = hl2; }
@@ -1659,7 +1685,7 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
   i = 0;
   jotokkhon i < n {
     dhoro jarg: songkhya = cl_w(buf, i);
-    jodi cl_w(jarg, 18) == 0 {
+    jodi cl_arg_show_help(jarg, long_mode) {
       dhoro bodlano take: songkhya = 0;
       jodi heading_l == 0 {
         jodi cl_w(jarg, 59) == 0 { take = 1; }
@@ -1697,33 +1723,6 @@ kaj cl_render_options_section(cmd: songkhya, width_in: songkhya, heading_p: song
       }
     }
     i = i + 1;
-  }
-  jodi heading_l > 0 {
-    dhoro bodlano slot: songkhya = 0 - 1;
-    dhoro bodlano done: songkhya = 0;
-    jotokkhon done == 0 {
-      dhoro bodlano found: songkhya = 0;
-      i = 0;
-      jotokkhon i < cl_w(cmd, 9) {
-        dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-        jodi cl_arg_slot(cmd, jarg) == slot {
-          found = 1;
-          jodi cl_w(jarg, 18) == 0 {
-            jodi cl_ptr_eq(cl_w(jarg, 58), cl_w(jarg, 59), heading_p, heading_l) {
-              jodi long_mode == 1 {
-                jodi first_entry == 0 { dhoro sep: songkhya = cl_jog(out, "\n"); }
-              }
-              first_entry = 0;
-              dhoro r: songkhya = cl_render_arg_line(cmd, jarg, width, out, eff_mode, color, tw, &bodlano left, &bodlano text);
-            }
-          }
-        }
-        i = i + 1;
-      }
-      jodi found == 0 { jodi slot >= 0 { done = 1; } }
-      slot = slot + 1;
-      jodi slot > 64 { done = 1; }
-    }
   }
   jodi heading_l <= 0 {
     jodi auto_help_done == 0 {
@@ -2202,6 +2201,36 @@ kaj cl_jaro(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkhya {
   jodi bl == 0 { ferot 0; }
   jodi al > 128 { ferot 0; }
   jodi bl > 128 { ferot 0; }
+  // Step 22 perf: folded-byte-set bound. Every caller only
+  // distinguishes scores >= 700 (and orders those), so when
+  // an upper bound on the match count already puts the
+  // score below 700 the bound itself is returned and the
+  // matching pass is skipped. With bytes folded to 6 bits
+  // into one mask word each: matched pairs share a folded
+  // byte, so matches <= common folded values + repeat
+  // positions on the tighter side. Exact scores at or
+  // above 700 are always computed by the full pass below.
+  jodi a != 0 { jodi b != 0 {
+    dhoro bodlano mask_a: songkhya = 0;
+    dhoro bodlano mask_b: songkhya = 0;
+    dhoro bodlano mi: songkhya = 0;
+    jotokkhon mi < al {
+      onirapod { mask_a = mask_a | (1 << (poro8(a, mi) & 63)); }
+      mi = mi + 1;
+    }
+    mi = 0;
+    jotokkhon mi < bl {
+      onirapod { mask_b = mask_b | (1 << (poro8(b, mi) & 63)); }
+      mi = mi + 1;
+    }
+    dhoro common: songkhya = popcnt(mask_a & mask_b);
+    dhoro bodlano repeat_a: songkhya = al - popcnt(mask_a);
+    dhoro bodlano repeat_b: songkhya = bl - popcnt(mask_b);
+    dhoro bodlano max_match: songkhya = common + repeat_a;
+    jodi repeat_b < repeat_a { max_match = common + repeat_b; }
+    dhoro bound: songkhya = (max_match * 1000 / al + max_match * 1000 / bl + 1000) / 3;
+    jodi bound < 700 { ferot bound; }
+  } }
   dhoro bodlano maxlen: songkhya = al;
   jodi bl > maxlen { maxlen = bl; }
   dhoro bodlano window: songkhya = maxlen / 2;

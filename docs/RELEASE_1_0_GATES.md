@@ -567,3 +567,18 @@ both seeds + dyn 5600/5600, regression
 gates unchanged: CL50, CL51/CL40, CL52, CL53,
 design gates, CL38/CL47 partial. User gates
 unchanged. Verdict NOT_READY.
+
+Step 22 evidence (2026-12-23, package 0.27.0,
+Pirbaba 0.13.1): fuzz r11 4200/4200 + dyn
+6300/6300 + locale 600/600, regression
+5123/5123 + derive 759/759 + s14 4200/4200,
+API gaps closed (hide_short/long_help,
+required_if_eq*, requires_if*,
+subcommand_precedence_over_arg,
+dont_delimit_trailing_values,
+disable_colored_help, getters, schema keys),
+robustness 763/763, in-binary 1002/1002,
+api-docs 687/0, Ir medium error -17.7%.
+Compiler gates unchanged: CL50, CL51/CL40,
+CL52, CL53, design gates, CL38/CL47 partial.
+User gates unchanged. Verdict NOT_READY.

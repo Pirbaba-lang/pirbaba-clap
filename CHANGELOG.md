@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.27.0 — Step 22 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). 1.0 verdict unchanged NOT_READY.
+Exactness breaks (output bytes are API): custom
+help-heading sections interleave positionals by
+option_sort_key; required-group requires target
+spells in ancestor prefix/smart/help usage; short
+flag-alias dispatch resolves a pending missing
+value first (long flag-alias defers it); suggested
+arg overrides drop the used arg from smart usage;
+subcommand word after `--` still descends in
+dynamic completion; plain-required conflicts/
+overrides excuse no longer applies to
+required_unless_*/required_if_eq* needs.
+
+- **Fuzz round 11 (A)** (`tools/fuzz-r11`, 7 new
+  families: deepglob/envchain/derive11/loccol/
+  dynctx/uniwidth/grpchain): 4200/4200 exact,
+  dynamic 6300/6300 (widened from 5600), locale
+  600/600 on the integrated tree; regression
+  5123/5123 + derive 759/759 + round 3 4200/4200
+  re-run exact.
+- **API gaps (B)**: hide_short_help/hide_long_help
+  (+is_*_set), default_missing_values,
+  use_value_delimiter, dont_delimit_trailing_values,
+  required_if_eq/_any/_all, requires_if/
+  requires_if_present/requires_ifs,
+  overrides_with_all, subcommand_precedence_over_arg,
+  disable_colored_help, ArgMatches args_present/
+  is_valid_subcommand/remove_subcommand/
+  remove_occurrences, introspection getters
+  (before/after/long help, long_version,
+  overridden_usage, subcommand_value_name,
+  next_help_heading, color, default values,
+  group is_required_set) with trilingual forms;
+  derive schema keys for the above; list-key
+  codegen undefined-helper bug fixed. Measured
+  vs clap 4.6.10 + tested. get_styles still
+  absent (shape undecided); design gates
+  CL20/CL28/CL35/CL5/CL10 not faked.
+- **Perf (C)**: declaration scans, direct word
+  access, length gates, any_need early return;
+  callgrind Ir medium parse -9.4% / error -17.7%,
+  large parse -4.3% / error -20.2%; same-session
+  best-of-3 vs real clap medium build 1.42x /
+  parse 1.63x / error 1.27x / help 0.78x /
+  fish 0.72x, large parse 1.25x / error 0.89x
+  (VM-load noisy; Ir is the stable number).
+  Bench binary 1,175,552 -> 1,216,512 B
+  (integrated tree incl. new API surface).
+- **Robustness (D)**: 435 -> 763 shapes
+  (COLUMNS/colour-env matrix, COMPLETE
+  adversarial, env/Unicode edges, derive-schema
+  adversarial, tests/robust_fixture deep/wide
+  trees); oracle 135/135 env/argv byte-exact,
+  COMPLETE 114/116 (2 app-level only). Derive
+  integer-overflow silent wrong codegen + trap
+  fixed (out-of-i64 schema integers are now a
+  clean key-named schema error; i64::MIN exact).
+- Verification (integrated tree): in-binary
+  1002/1002 (915 kept + 87 new, 0 changed),
+  run_tests pass=186 fail=0, robustness 763/763,
+  api-docs 687/0, zero tracked Python. Largest
+  module parse.prr 136,651 B.
+- Registry note: hosted-registry docs extraction
+  reports symbols=0 for split packages (it scans
+  only src/lib.prr) — registry-tooling residue,
+  package itself verified by consumer smoke.
+- No new compiler problems. CL50/CL51/CL52/CL53
+  unchanged compiler-side.
+
 ## 0.26.0 — Step 21 (2026-12-23)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1

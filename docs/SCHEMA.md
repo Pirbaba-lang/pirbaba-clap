@@ -91,6 +91,9 @@ nothing there (it hides a subcommand from help).
 | `arg_required_else_help` | bool | help when no args given |
 | `subcommand_required` | bool | a subcommand is required |
 | `args_conflicts_with_subcommands` | bool | root args vs subcommand |
+| `subcommand_precedence_over_arg` | bool | subcommand interrupts open positional/option values (Step 22) |
+| `dont_delimit_trailing_values` | bool | no delimiter split after `--` (Step 22) |
+| `disable_colored_help` | bool | print_help uncoloured (Step 22) |
 | `term_width` / `max_term_width` | int | help width (not negative) |
 | `display_order` | int | help ordering (not negative) |
 | `next_help_heading` | string | heading for following args |
@@ -130,6 +133,8 @@ id in the same command.
 | `hide` | bool | hide from help |
 | `hide_default_value` / `hide_possible_values` | bool | hide parts of help |
 | `hide_env` / `hide_env_values` | bool | hide env in help |
+| `hide_short_help` / `hide_long_help` | bool | hide from short/long help only (Step 22) |
+| `use_value_delimiter` | bool | true sets `,` delimiter, false clears it (Step 22; emitted after `value_delimiter`) |
 
 **Auto-long (Step 10, breaking):** when `long` is unspecified
 it defaults to the kebab-case id (`my_arg` → `--my-arg`,
@@ -164,6 +169,7 @@ matching command names. `long` combined with
 | `default_os` / `defaults_os` | string / list | OS-string defaults |
 | `default_value_t` | string | typed default (must parse as `type`) |
 | `default_missing_value` | string | value when flag present without one |
+| `default_missing_values` | list | values when flag present without one (Step 22; wins over `default_missing_value` when both set) |
 | `default_value_if` | string-or-list | `"cond=value:default"` or `"cond:default"`; `cond` must be a known id in the same command |
 | `possible` | list | allowed values |
 | `variants` | list | `value_enum` variant names (required for that type) |
@@ -206,6 +212,10 @@ args. Self-references are errors.
 | `required_unless_present` | string-or-list | required unless present |
 | `required_unless_present_any` | list | required unless any present |
 | `required_unless_present_all` | list | required unless all present |
+| `overrides_with_all` | list | overrides all of these (Step 22) |
+| `required_if_eq_any` / `required_if_eq_all` | list | packed `"id=value"`; required when any/all conditions hold (Step 22; condition ids are not codegen-validated, runtime debug-assert covers unknown ids) |
+| `requires_ifs` | list | packed `"value=id"`; own value requires id (Step 22) |
+| `requires_if_present` | string | own presence requires this id (Step 22) |
 | `alias` / `aliases` | string-or-list / list | hidden arg aliases |
 | `visible_alias` / `visible_aliases` | string-or-list / list | visible arg aliases |
 

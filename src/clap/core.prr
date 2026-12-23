@@ -300,6 +300,19 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 //  112 next_line_help (109 value_terminator_p 110 _l,
 //     Step 16 residue; ptr 0 = unset/cleared, empty string
 //     allow_negative propagation marker, retired Step 18
+//  113 index_zero (index(0) explicit, get_index returns 0)
+//  Step 22 API-shape: 114 hide_short_help 115 hide_long_help
+//  116 req_if_eq_p 117 _n 118 _cap (6 words/entry: group,
+//     mode 0=any 1=all, cond_id p/l, cond_val p/l)
+//  119 req_if_eq_next_group
+//  120 requires_if_p 121 _n 122 _cap (5 words/entry: kind
+//     0=equals 1=is-present, val p/l, target_id p/l)
+//  123 default_missing_values_p 124 _n 125 _cap (pairs;
+//     non-empty list wins over singular 35/36, last setter
+//     wins upstream -- singular setter clears the list)
+// Command (ext) Step 22: 121 subcommand_precedence_over_arg
+//  122 dont_delimit_trailing_values (global) 123
+//  disable_colored_help (global)
 // CompletionCandidate (12 words): 0 val_p 1 val_l 2 help_p
 //  3 help_l 4 id_p 5 id_l 6 tag_p 7 tag_l 8 order 9 hidden
 //  10 order_set 11 reserved
@@ -324,6 +337,10 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 //  entry word 9 = copied-from-subcommand global marker)
 //  19 presence hash table (Step 12 W5 perf, id -> record)
 //  20 presence dirty flag (entry drop/remove/rotate)
+//  21 ignore_errors final marker (Step 21)
+//  22 dont_delimit_next (Step 22: next stored value is the
+//     first trailing value under dont_delimit_trailing_values,
+//     so cl_store_value must not delimiter-split it)
 //  entry (12 words): 0 id_p 1 id_l 2 val_p 3 val_l 4 source 5 seq
 //  6 arg_buf 7 occ 8 present-only placeholder 9 copied-global
 //  10 no-index (Step 12: group/external/placeholder entries have
@@ -691,8 +708,10 @@ kaj cl_fldset(buf: songkhya, idx: songkhya, v: songkhya, slot: songkhya) -> song
   dhoro bodlano ext: songkhya = cl_w(buf, slot);
   jodi ext == 0 {
     jodi v == 0 { ferot 0; }
-    dhoro bodlano words: songkhya = 41;
-    jodi slot == 63 { words = 34; }
+    // Step 22: extension grew to 52 words (logical indices
+    // 80..131) for the API-shape fields above; handles are
+    // process-local, no persisted layout to migrate.
+    dhoro bodlano words: songkhya = 52;
     ext = cl_bump_alloc(words * 8);
     jodi ext != 0 {
       dhoro bodlano zi: songkhya = 0;
@@ -912,7 +931,11 @@ shorashori kaj cl_hash(p: songkhya, len: songkhya) -> songkhya {
     i = 4;
   }
   jotokkhon i < len {
-    h = ((h * 33) ^ cl_b(p, i)) & 144115188075855871;
+    // Step 22 perf: direct byte read (p is live whenever
+    // len > 0; the null-normalised callers pass "" instead)
+    dhoro bodlano byte: songkhya = 0;
+    onirapod { byte = poro8(p, i); }
+    h = ((h * 33) ^ byte) & 144115188075855871;
     i = i + 1;
   }
   onirapod { h = h ^ (h >> 29); }
@@ -937,20 +960,29 @@ kaj cl_ht_slot(t: songkhya, stride: songkhya, p: songkhya, len: songkhya, create
   ferot cl_ht_slot_h(t, stride, kp, len, create, cl_hash(kp, len));
 }
 kaj cl_ht_slot_h(t: songkhya, stride: songkhya, kp: songkhya, len: songkhya, create: songkhya, h: songkhya) -> songkhya {
-  dhoro cap: songkhya = cl_w(t, 0);
+  // Step 22 perf: direct word access in the probe loop
+  // (null table keeps the old cl_w answer: cap 0, absent).
+  jodi t == 0 { ferot 0 - 1; }
+  dhoro bodlano cap: songkhya = 0;
+  onirapod { cap = poro64(t, 0); }
   dhoro bodlano idx: songkhya = h & (cap - 1);
   dhoro bodlano off: songkhya = 2 + idx * stride;
   dhoro bodlano probes: songkhya = 0;
   jotokkhon probes < cap {
-    dhoro sp: songkhya = cl_w(t, off);
+    dhoro bodlano sp: songkhya = 0;
+    onirapod { sp = poro64(t, off); }
     jodi sp == 0 {
       jodi create == 0 { ferot 0 - 1; }
-      dhoro z: songkhya = cl_wset(t, off, kp);
-      dhoro z2: songkhya = cl_wset(t, off + 1, len);
-      dhoro z3: songkhya = cl_wset(t, 1, cl_w(t, 1) + 1);
+      onirapod {
+        dhoro z: songkhya = lekho64(t, off, kp);
+        dhoro z2: songkhya = lekho64(t, off + 1, len);
+        dhoro z3: songkhya = lekho64(t, 1, poro64(t, 1) + 1);
+      }
       ferot off;
     }
-    jodi cl_ptr_eq(sp, cl_w(t, off + 1), kp, len) { ferot off; }
+    dhoro bodlano sl: songkhya = 0;
+    onirapod { sl = poro64(t, off + 1); }
+    jodi cl_ptr_eq(sp, sl, kp, len) { ferot off; }
     idx = idx + 1;
     off = off + stride;
     jodi idx == cap { idx = 0; off = 2; }
