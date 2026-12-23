@@ -114,6 +114,40 @@ sthir CASE_UPPER: songkhya = 7;
 
 // ---- byte helpers ----
 kaj b_at(s: &nijlekha, i: songkhya) -> songkhya { ferot nijlekha_bait_e(s, i); }
+// Step 24: exactly one Unicode scalar value (upstream
+// Arg::short(char) / value_delimiter(char) are chars,
+// not bytes): a multibyte character like "é" (2 bytes)
+// or "ক" (3 bytes) is one character and legal, while
+// two ASCII letters, a combining sequence, invalid
+// UTF-8, overlong forms and surrogates are not.
+kaj is_one_char(s: &nijlekha) -> bul {
+  dhoro n: songkhya = nijlekha_doirgho(s);
+  jodi n == 0 { ferot mittha; }
+  dhoro b0: songkhya = b_at(s, 0);
+  jodi b0 < 128 {
+    jodi n == 1 { ferot sotto; }
+    ferot mittha;
+  }
+  dhoro bodlano need: songkhya = 0;
+  dhoro bodlano cp: songkhya = 0;
+  dhoro bodlano min_cp: songkhya = 0;
+  jodi b0 >= 194 && b0 <= 223 { need = 2; cp = b0 - 192; min_cp = 128; }
+  nahole jodi b0 >= 224 && b0 <= 239 { need = 3; cp = b0 - 224; min_cp = 2048; }
+  nahole jodi b0 >= 240 && b0 <= 244 { need = 4; cp = b0 - 240; min_cp = 65536; }
+  nahole { ferot mittha; }
+  jodi n != need { ferot mittha; }
+  dhoro bodlano i: songkhya = 1;
+  jotokkhon i < n {
+    dhoro b: songkhya = b_at(s, i);
+    jodi b < 128 || b > 191 { ferot mittha; }
+    cp = cp * 64 + (b - 128);
+    i = i + 1;
+  }
+  jodi cp < min_cp { ferot mittha; }
+  jodi cp > 1114111 { ferot mittha; }
+  jodi cp >= 55296 && cp <= 57343 { ferot mittha; }
+  ferot sotto;
+}
 kaj is_space(b: songkhya) -> bul {
   jodi b == 32 { ferot sotto; }
   jodi b == 9 { ferot sotto; }
@@ -4737,7 +4771,8 @@ kaj validate_arg_combos(sc: &Schema, sec: songkhya) -> songkhya {
   dhoro bodlano sht: nijlekha = nijlekha_notun();
   dhoro shs: songkhya = nijlekha_shuru(&bodlano sht);
   jodi sc_get(sc, sec, "short", &bodlano sht) {
-    jodi nijlekha_doirgho(&sht) != 1 {
+    // Step 24: one Unicode character, not one byte
+    jodi is_one_char(&sht) == mittha {
       ferot arg_value_error(&id, "short must be exactly one character, got ", &sht, "");
     }
     // Step 23 D (oracle clap 4.6.10 debug): short = "-"
@@ -4860,7 +4895,8 @@ kaj validate_arg_combos(sc: &Schema, sec: songkhya) -> songkhya {
   dhoro bodlano vd: nijlekha = nijlekha_notun();
   dhoro vds: songkhya = nijlekha_shuru(&bodlano vd);
   jodi sc_get(sc, sec, "value_delimiter", &bodlano vd) {
-    jodi nijlekha_doirgho(&vd) != 1 {
+    // Step 24: one Unicode character, not one byte
+    jodi is_one_char(&vd) == mittha {
       ferot arg_value_error(&id, "value_delimiter must be exactly one character, got ", &vd, "");
     }
   }

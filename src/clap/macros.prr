@@ -159,9 +159,10 @@ bastobayon Arg {
   কাজ শর্ত_পূর্ব_মান_গুলো_ওএস(&বদলানো আমি, cond: &লেখা, value: &OsString) -> Arg { ফেরত আমি.default_value_ifs_os(cond, value); }
 }
 // ---- ValueParser handle (Step 5 D, upstream ValueParser) ----
-kathamo ValueParser { st: songkhya }
+// ValueParser kathamo lives in core.prr (Step 24:
+// entry.prr signatures name the type before this segment)
 kaj cl_value_parser_buf(k: songkhya, lo: songkhya, hi: songkhya, has_range: songkhya) -> songkhya {
-  dhoro buf: songkhya = cl_buf_notun(4);
+  dhoro buf: songkhya = cl_buf_notun(8);
   dhoro a: songkhya = cl_wset(buf, 0, k);
   dhoro b: songkhya = cl_wset(buf, 1, lo);
   dhoro c: songkhya = cl_wset(buf, 2, hi);
@@ -225,6 +226,14 @@ bastobayon Arg {
     dhoro b: songkhya = cl_awset(ami.st, 100, cl_w(vp.st, 1));
     dhoro c: songkhya = cl_awset(ami.st, 101, cl_w(vp.st, 2));
     dhoro d: songkhya = cl_awset(ami.st, 102, cl_w(vp.st, 3));
+    // Step 24: ValueParser::possible_values list (vp
+    // words 4..6 pairs) copies into the arg possible list
+    dhoro bodlano pvi: songkhya = 0;
+    jotokkhon pvi < cl_w(vp.st, 5) {
+      dhoro pp: songkhya = cl_push3(ami.st, 14, cl_w(cl_w(vp.st, 4), pvi));
+      dhoro pl: songkhya = cl_push3(ami.st, 14, cl_w(cl_w(vp.st, 4), pvi + 1));
+      pvi = pvi + 2;
+    }
     jodi k == CLAP_PARSER_OS_STRING { dhoro e: songkhya = cl_awset(ami.st, 83, 1); }
     jodi k == CLAP_PARSER_PATH_BUF {
       dhoro e: songkhya = cl_awset(ami.st, 83, 1);
@@ -717,4 +726,44 @@ kaj clap_arg_visible_short_alias(jarg: &bodlano Arg, c: songkhya) -> songkhya {
   dhoro a: songkhya = cl_arr_push_slot(jarg.st, 90, 91, 92, c, 63);
   dhoro b: songkhya = cl_arr_push_slot(jarg.st, 90, 91, 92, 1, 63);
   ferot cl_aw(jarg.st, 91) / 2;
+}
+// Step 24 audit: ValueParser constructors (upstream
+// ValueParser::bool/string/os_string/path_buf/
+// possible_values + type_id as kind word). Exact
+// ::bool/::string names are reserved words in Pirbaba
+// 0.13.1 (compile error, probed Step 24) -- _parser
+// suffix spelling; see PARITY Step 24 audit residue.
+bastobayon ValueParser {
+  kaj bool_parser() -> ValueParser { ferot ValueParser { st: cl_value_parser_buf(CLAP_PARSER_BOOL, 0, 0, 0) }; }
+  kaj bul_dhoron() -> ValueParser { ferot ValueParser::bool_parser(); }
+  কাজ বুল_ধরন() -> ValueParser { ফেরত ValueParser::bool_parser(); }
+  kaj string_parser() -> ValueParser { ferot ValueParser { st: cl_value_parser_buf(CLAP_PARSER_STRING, 0, 0, 0) }; }
+  kaj lekha_dhoron() -> ValueParser { ferot ValueParser::string_parser(); }
+  কাজ লেখা_ধরন() -> ValueParser { ফেরত ValueParser::string_parser(); }
+  kaj os_string() -> ValueParser { ferot ValueParser { st: cl_value_parser_buf(CLAP_PARSER_OS_STRING, 0, 0, 0) }; }
+  kaj os_lekha_dhoron() -> ValueParser { ferot ValueParser::os_string(); }
+  কাজ ওএস_লেখা_ধরন() -> ValueParser { ফেরত ValueParser::os_string(); }
+  kaj path_buf() -> ValueParser { ferot ValueParser { st: cl_value_parser_buf(CLAP_PARSER_PATH_BUF, 0, 0, 0) }; }
+  kaj poth_dhoron() -> ValueParser { ferot ValueParser::path_buf(); }
+  কাজ পথ_ধরন() -> ValueParser { ফেরত ValueParser::path_buf(); }
+  kaj possible_values(vals: &vektor<nijlekha>) -> ValueParser {
+    dhoro buf: songkhya = cl_value_parser_buf(CLAP_PARSER_STRING, 0, 0, 0);
+    dhoro bodlano i: songkhya = 0;
+    dhoro bodlano sv: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano sv);
+    jotokkhon cl_vec_str_copy(vals, i, &bodlano sv) {
+      dhoro p: songkhya = cl_dup(cl_nij_ptr(&sv), nijlekha_doirgho(&sv));
+      dhoro a: songkhya = cl_push3(buf, 4, p);
+      dhoro b: songkhya = cl_push3(buf, 4, nijlekha_doirgho(&sv));
+      dhoro r: songkhya = nijlekha_shuru(&bodlano sv);
+      i = i + 1;
+    }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano sv);
+    ferot ValueParser { st: buf };
+  }
+  kaj sombhobbo_man_gulo(vals: &vektor<nijlekha>) -> ValueParser { ferot ValueParser::possible_values(vals); }
+  কাজ সম্ভাব্য_মানগুলো(vals: &vektor<nijlekha>) -> ValueParser { ফেরত ValueParser::possible_values(vals); }
+  kaj type_id(&ami) -> songkhya { ferot cl_w(ami.st, 0); }
+  kaj dhoron_id(&ami) -> songkhya { ferot ami.type_id(); }
+  কাজ ধরন_আইডি(&আমি) -> সংখ্যা { ফেরত আমি.type_id(); }
 }

@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.29.0 — Step 24 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). 1.0 verdict unchanged NOT_READY (user's
+ruling).
+
+- Residue (A): `mut_subcommand`/`mut_subcommands`
+  trilingual in the Step 23 callback shape (exact-name
+  lookup, singular moves to end keeping display order,
+  replacement dispatches under the new name only,
+  unknown name no-op vs upstream panic — documented
+  deviation); derive `short`/`value_delimiter` now
+  validate exactly one Unicode scalar (was byte
+  length); flatten_help x multicall/man/completions
+  measured vs clap 4.6.10 oracle, 64/64 probe
+  sections byte-exact, zsh phantom help entry fixed.
+- Fuzz round 13 (B): 7 new families, 4200/4200 exact
+  both seeds, dynamic 7700/7700, locale 600/600;
+  Count + explicit `num_args(0..=1)` +
+  `require_equals` value-spec rendering/parsing and
+  flatten x multicall error/help usage fixed.
+  Regression 5123/5123 holds.
+- Perf (C): sanitize ASCII fast path, jaro best-floor
+  pruning, word compare/skip, roff plain-run memcpy.
+  Callgrind Ir medium error -16.3%, help -17.7%,
+  bash -9.2%, man -9.0%; few-opt parse +0.09%
+  (predicate inlining tradeoff, documented).
+  Dumps byte-identical 16/16 vs pre-change.
+- API audit (D): upstream public surface counted
+  378 = 277 DONE / 80 PARTIAL / 21 MISSING
+  (docs/PARITY.md Step 24); library-fixable gaps
+  closed (override_help, display_name,
+  subcommand_negates_reqs, help_expected, defer,
+  value_names, default_values_if(s), bulk aliases,
+  is_*_set batches, ValueParser constructors, ...).
+  api-docs names 752 -> 936, missing=0.
+- Verification (integrated tree): in-binary
+  1198/1198 (1115 kept + 83 new: A 25 + B 13 + D 45,
+  0 changed), run_tests pass=197 fail=0, robustness
+  781/781, fuzz r13 seed 20261231 run 4200/4200 +
+  dyn 7700/7700 re-run integrated, zero tracked
+  Python. Largest module entry.prr 158,404 B.
+- New compiler problem CL54: `bool`/`string` reserved
+  words block exact `ValueParser::bool`/`::string`
+  names (workaround `_parser` suffix).
+  CL50/CL51/CL52/CL53 unchanged.
+
 ## 0.28.0 — Step 23 (2026-12-23)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1

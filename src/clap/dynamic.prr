@@ -1266,7 +1266,7 @@ kaj cl_dyn_options(list: songkhya, ctx: songkhya, cur_p: songkhya, cur_l: songkh
       jodi eq >= 0 {
         dhoro jarg: songkhya = cl_find_long(ctx, cur_p + 2, eq - 2);
         jodi jarg != 0 {
-          jodi cl_arg_takes_value(jarg) {
+          jodi cl_arg_spec_takes_value(jarg) {
             ferot cl_dyn_values(list, jarg, cur_p + eq + 1, cur_l - eq - 1, cur_p, eq + 1, arg_index);
           }
         }
@@ -1292,7 +1292,7 @@ kaj cl_dyn_options(list: songkhya, ctx: songkhya, cur_p: songkhya, cur_l: songkh
         dhoro adv: songkhya = cl_utf8_decode(cur_p, cur_l, i, cpbuf);
         dhoro jarg: songkhya = cl_find_short_dynamic(ctx, cl_w(cpbuf, 0));
         jodi jarg != 0 {
-          jodi cl_arg_takes_value(jarg) {
+          jodi cl_arg_spec_takes_value(jarg) {
             dhoro bodlano rest_p: songkhya = cur_p + i + adv;
             dhoro bodlano rest_l: songkhya = cur_l - i - adv;
             dhoro bodlano prefix_l: songkhya = i + adv;
@@ -1545,7 +1545,7 @@ kaj cl_dyn_walk(state: songkhya, p: songkhya, len: songkhya) -> songkhya {
           jodi eq >= 0 { name_l = eq - 2; }
           dhoro jarg: songkhya = cl_find_long_dynamic(ctx, p + 2, name_l);
           jodi jarg != 0 {
-            jodi cl_arg_takes_value(jarg) {
+            jodi cl_arg_spec_takes_value(jarg) {
               // Step 18 fuzz r7: an attached `--opt=val`
               // never enters the collecting state upstream
               // (clap_complete only sets Opt when the value
@@ -1573,7 +1573,7 @@ kaj cl_dyn_walk(state: songkhya, p: songkhya, len: songkhya) -> songkhya {
             dhoro adv: songkhya = cl_utf8_decode(p, len, i, cpbuf);
             dhoro jarg: songkhya = cl_find_short_dynamic(ctx, cl_w(cpbuf, 0));
             jodi jarg != 0 {
-              jodi cl_arg_takes_value(jarg) {
+              jodi cl_arg_spec_takes_value(jarg) {
                 // attached short value: no collecting
                 // state either (Step 18 fuzz r7, as above)
                 jodi i + adv < len {

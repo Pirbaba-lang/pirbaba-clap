@@ -1339,6 +1339,41 @@ kaj cl_debug_assert_aliases(cmd: songkhya) -> songkhya {
 }
 kaj cl_debug_assert(cmd: songkhya) -> songkhya {
   jodi cl_w(cmd, 64) == 1 { ferot 0; }
+  // Step 24 audit: help_expected (upstream
+  // _panic_on_missing_help, debug-assert class here):
+  // every arg needs help or long_help; ids listed in
+  // declaration order. Checked before the shape cache so
+  // a help_expected(true) after a first parse still fires.
+  jodi cl_cw(cmd, 131) == 1 {
+    dhoro bodlano missing: nijlekha = nijlekha_notun();
+    dhoro ms0: songkhya = nijlekha_shuru(&bodlano missing);
+    dhoro bodlano nmiss: songkhya = 0;
+    dhoro bodlano hi: songkhya = 0;
+    jotokkhon hi < cl_w(cmd, 9) {
+      dhoro harg: songkhya = cl_w(cl_w(cmd, 8), hi);
+      jodi cl_w(harg, 6) == 0 {
+        jodi cl_w(harg, 57) == 0 {
+          jodi nmiss > 0 { dhoro hc: songkhya = cl_jog(&bodlano missing, ", "); }
+          dhoro hd: songkhya = cl_jog_ptr(&bodlano missing, cl_w(harg, 0), cl_w(harg, 1));
+          nmiss = nmiss + 1;
+        }
+      }
+      hi = hi + 1;
+    }
+    jodi nmiss > 0 {
+      dhoro bodlano hmsg: nijlekha = nijlekha_notun();
+      dhoro hs0: songkhya = nijlekha_shuru(&bodlano hmsg);
+      dhoro ha: songkhya = cl_jog(&bodlano hmsg, "Command::help_expected is enabled for the Command ");
+      dhoro hb: songkhya = cl_jog_ptr(&bodlano hmsg, cl_w(cmd, 0), cl_w(cmd, 1));
+      dhoro hc2: songkhya = cl_jog(&bodlano hmsg, ", but at least one of its arguments does not have either `help` or `long_help` set. List of such arguments: ");
+      dhoro hd2: songkhya = cl_jog_ptr(&bodlano hmsg, cl_nij_ptr(&missing), nijlekha_doirgho(&missing));
+      dhoro herr: songkhya = cl_assert_error(cmd, cl_nij_ptr(&hmsg), nijlekha_doirgho(&hmsg));
+      dhoro hfr: songkhya = nijlekha_mukto(&bodlano hmsg);
+      dhoro hfr2: songkhya = nijlekha_mukto(&bodlano missing);
+      ferot herr;
+    }
+    dhoro hfr3: songkhya = nijlekha_mukto(&bodlano missing);
+  }
   jodi cl_w(cmd, 33) == 1 { ferot 0; }
   dhoro aa: songkhya = cl_debug_assert_aliases(cmd);
   jodi aa != 0 { ferot aa; }
@@ -1591,6 +1626,11 @@ kaj cl_dispatch_sub(cmd: songkhya, m: songkhya, sub: songkhya, toks: songkhya, s
   }
 }
 kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya, pctx: songkhya) -> folafol<ArgMatches, ClapError> {
+  // Step 24 audit: defer expansion + Arg::group
+  // materialisation at build of this command
+  dhoro zdef: songkhya = cl_apply_defer(cmd);
+  dhoro zmat: songkhya = cl_materialize_arg_groups(cmd);
+  dhoro zset: songkhya = cl_build_settings(cmd);
   dhoro znp: songkhya = cl_propagate_allow_negative(cmd);
   dhoro z92: songkhya = cl_cwset(cmd, 93, 0);
   dhoro zf: songkhya = cl_disp_finalize(cmd);
@@ -1958,6 +1998,12 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya, pctx: songkhya) -> 
               ferot bhul(ClapError { st: cl_err_or_pending_run(cmd, m, cl_version_error(cmd, 1)) });
             }
             jodi cl_arg_takes_value(jarg) == mittha {
+              jodi eq >= 0 && cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) {
+                dhoro err: songkhya = cl_store_count_value(cmd, m, jarg, p + eq + 1, len - eq - 1);
+                jodi err != 0 { ferot bhul(ClapError { st: err }); }
+                i = i + 1;
+                choluk;
+              }
               jodi eq >= 0 {
                 ferot bhul(ClapError { st: cl_unexpected_value_error(cmd, m, jarg, p, 2 + name_l, p + eq + 1, len - eq - 1) });
               }
@@ -2185,6 +2231,16 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya, pctx: songkhya) -> 
                   ferot bhul(ClapError { st: cl_err_or_pending_run(cmd, m, cl_version_error(cmd, 0)) });
                 }
                 jodi cl_arg_takes_value(jarg) == mittha {
+                  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) {
+                    jodi k + adv < len {
+                      jodi cl_b(p, k + adv) == 61 {
+                        dhoro err: songkhya = cl_store_count_value(cmd, m, jarg, p + k + adv + 1, len - k - adv - 1);
+                        jodi err != 0 { ferot bhul(ClapError { st: err }); }
+                        k = len;
+                        choluk;
+                      }
+                    }
+                  }
                   dhoro err: songkhya = cl_store_flag(cmd, m, jarg);
                   jodi err != 0 { ferot bhul(ClapError { st: err }); }
                   k = k + adv;
@@ -2319,6 +2375,17 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya, pctx: songkhya) -> 
               jotokkhon k < n {
                 dhoro dummy: songkhya = cl_buf_notun(80);
                 dhoro zd: songkhya = cl_set_str(dummy, 0, "");
+                // Step 24 audit: external_subcommand_value_parser
+                // validates each raw arg (error name "...")
+                jodi cl_cw(cmd, 134) > 0 {
+                  dhoro zk: songkhya = cl_wset(dummy, 40, cl_cw(cmd, 134) - 1);
+                  dhoro zrlo: songkhya = cl_awset(dummy, 100, cl_cw(cmd, 137));
+                  dhoro zrhi: songkhya = cl_awset(dummy, 101, cl_cw(cmd, 138));
+                  dhoro zrhas: songkhya = cl_awset(dummy, 102, cl_cw(cmd, 139));
+                  dhoro zmark: songkhya = cl_awset(dummy, 139, 1);
+                  dhoro verr24: songkhya = cl_validate_value(cmd, dummy, cl_token_p(toks, k), cl_token_l(toks, k));
+                  jodi verr24 != 0 { ferot bhul(ClapError { st: verr24 }); }
+                }
                 dhoro ze: songkhya = cl_entry_add(ext_m, dummy, cl_token_p(toks, k), cl_token_l(toks, k), CLAP_SOURCE_COMMAND_LINE);
                 // Step 12 fuzz: external raw args get no index
                 // upstream (add_val_to, never add_index_to)

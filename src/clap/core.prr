@@ -128,6 +128,7 @@ kathamo Styles { st: songkhya }
 kathamo ValueEnum { st: songkhya }
 kathamo OsString { st: songkhya }
 kathamo CompletionCandidate { st: songkhya }
+kathamo ValueParser { st: songkhya }
 // Step 13: no render/parse-in-flight globals. Colour mode,
 // Styles and sequence-width mode are read from the Command
 // being rendered/parsed (words 43/63/65, propagated to
@@ -315,8 +316,27 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 //  disable_colored_help (global)
 // Command (ext) Step 23: 124 flatten_help
 //  125 flat_help_dots (transient, fuzz r12: unknown-long
+//  142 flat_multi_no_bin (transient, fuzz r13: multicall
+//  argv0 stemless with no next token: flat usage prefix
+//  is empty even though bin spells the command name)
 //  suggestion search built subcommands unexpanded, so
 //  nested flatten help lines render [COMMAND]...)
+// Command (ext) Step 24 audit: 126 override_help_p 127 _l
+//  128 display_name_p 129 _l 130 subcommand_negates_reqs
+//  131 help_expected 132 defer_code 133 defer_env
+//  134 external_value_parser_kind+1 (0 = unset)
+//  135 next_line_help (global) 136 hide_possible_values
+//  (global) 137 external_value_parser_lo 138 _hi
+//  139 external_value_parser_has_range
+// Arg (ext) Step 24 audit: 126 value_names_p 127 _n 128 _cap
+//  (ptr/len pairs) 129 default_values_if_p 130 _n 131 _cap
+//  (6 words/entry: cond_id p/l, cond_val p/l, defaults_p,
+//  defaults_n pairs) 132 group_ids_p 133 _n 134 _cap (pairs,
+//  Arg::group/groups, materialised at build/parse/render)
+//  139 external-dummy marker (error name "...")
+// Command (ext) Step 24: 140 allow_hyphen_values
+//  (deprecated command form) 141 trailing_var_arg
+//  (deprecated command form)
 // CompletionCandidate (12 words): 0 val_p 1 val_l 2 help_p
 //  3 help_l 4 id_p 5 id_l 6 tag_p 7 tag_l 8 order 9 hidden
 //  10 order_set 11 reserved
@@ -382,6 +402,21 @@ shorashori kaj cl_b(p: songkhya, i: songkhya) -> songkhya {
 }
 shorashori kaj cl_bset(p: songkhya, i: songkhya, v: songkhya) -> songkhya {
   onirapod { ferot lekho8(p, i, v); }
+}
+// Step 24 perf: all 8 bytes printable ASCII (32..126)?
+// SWAR masks as signed decimal: 0x8080.. =
+// -9187201950435737472, 0x2020.. = 2314885530818453536,
+// 0x7f7f.. = 9187201950435737471, 0x0101.. =
+// 72340172838076673. The high-bit test runs first, so
+// w >= 0 and the subtractions cannot overflow.
+shorashori kaj cl_word_printable(w: songkhya) -> bul {
+  jodi (w & (0 - 9187201950435737472)) != 0 { ferot mittha; }
+  dhoro low: songkhya = (w - 2314885530818453536) & (w ^ (0 - 1)) & (0 - 9187201950435737472);
+  jodi low != 0 { ferot mittha; }
+  dhoro xd: songkhya = w ^ 9187201950435737471;
+  dhoro del: songkhya = (xd - 72340172838076673) & (xd ^ (0 - 1)) & (0 - 9187201950435737472);
+  jodi del != 0 { ferot mittha; }
+  ferot sotto;
 }
 // ---- Step 11: opt-in arena for long-running re-parsers ----
 // Every clap-owned allocation (word buffers, string dups,
@@ -715,7 +750,8 @@ kaj cl_fldset(buf: songkhya, idx: songkhya, v: songkhya, slot: songkhya) -> song
     // Step 22: extension grew to 52 words (logical indices
     // 80..131) for the API-shape fields above; handles are
     // process-local, no persisted layout to migrate.
-    dhoro bodlano words: songkhya = 52;
+    // Step 24 audit: 64 words (80..143).
+    dhoro bodlano words: songkhya = 64;
     ext = cl_bump_alloc(words * 8);
     jodi ext != 0 {
       dhoro bodlano zi: songkhya = 0;
@@ -823,7 +859,7 @@ kaj cl_dup(p: songkhya, len: songkhya) -> songkhya {
   dhoro z2: songkhya = cl_bset(buf, len, 0);
   ferot buf;
 }
-kaj cl_lekha_ptr(s: &lekha) -> songkhya {
+shorashori kaj cl_lekha_ptr(s: &lekha) -> songkhya {
   onirapod { ferot lekha_thikana(s); }
 }
 kaj cl_dup_lekha(s: &lekha) -> songkhya {
@@ -881,7 +917,16 @@ kaj cl_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
   jodi d != 0 { ferot mittha; }
   onirapod { d = poro8(p, len - 1) - poro8(q, len - 1); }
   jodi d != 0 { ferot mittha; }
+  // Step 24 perf: word-at-a-time interior compare (reads
+  // stay inside both strings: i + 8 <= len - 1).
   dhoro bodlano i: songkhya = 1;
+  jotokkhon i + 8 <= len - 1 {
+    dhoro bodlano wp: songkhya = 0;
+    dhoro bodlano wq: songkhya = 0;
+    onirapod { wp = poro64(p + i, 0); wq = poro64(q + i, 0); }
+    jodi wp != wq { ferot mittha; }
+    i = i + 8;
+  }
   jotokkhon i < len - 1 {
     onirapod { d = poro8(p, i) - poro8(q, i); }
     jodi d != 0 { ferot mittha; }
@@ -1048,7 +1093,7 @@ kaj cl_set_dup_persistent(buf: songkhya, pidx: songkhya, lidx: songkhya, p: song
   ferot cl_set_dup_persistent_slot(buf, pidx, lidx, 0, p, len);
 }
 // append ptr/len bytes to a nijlekha
-kaj cl_nij_ptr(s: &nijlekha) -> songkhya {
+shorashori kaj cl_nij_ptr(s: &nijlekha) -> songkhya {
   onirapod { ferot nijlekha_tottho_thikana(s); }
 }
 kaj cl_jog_ptr(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
@@ -1077,7 +1122,10 @@ kaj cl_jog_ptr(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
 kaj cl_jog(out: &bodlano nijlekha, s: &lekha) -> songkhya {
   // Step 13 perf: same reserve+memcpy as cl_jog_ptr instead of
   // the std lekha_jog call layers; cl_jog is the most-called
-  // append in help/bash/error rendering.
+  // append in help/bash/error rendering. Step 24 perf:
+  // shorashori measured and dropped (fish Ir +1.6%, binary
+  // +45 KB; the wrapper call is cheaper than the inlined
+  // lekha accessors at every site).
   ferot cl_jog_ptr(out, cl_lekha_ptr(s), s.doirgho());
 }
 // Step 7 re-pin: Pirbaba 0.12 vektor_nao_dhar takes &bodlano
@@ -1488,6 +1536,14 @@ kaj cl_str_width_char(p: songkhya, len: songkhya) -> songkhya {
   // as before, even after a non-ASCII byte.
   dhoro bodlano ei: songkhya = 0;
   dhoro bodlano ascii: songkhya = 1;
+  // Step 24 perf: printable-ASCII words are width 1/byte
+  // and hold no ESC; skip them whole (help left columns).
+  jotokkhon ei + 8 <= len {
+    dhoro bodlano w: songkhya = 0;
+    onirapod { w = poro64(p + ei, 0); }
+    jodi cl_word_printable(w) == mittha { thamo; }
+    ei = ei + 8;
+  }
   jotokkhon ei < len {
     dhoro c0: songkhya = cl_b(p, ei);
     jodi c0 == 27 { thamo; }

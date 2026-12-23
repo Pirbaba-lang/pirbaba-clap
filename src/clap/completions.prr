@@ -1418,10 +1418,22 @@ kaj cl_comp_zsh(cmd: songkhya, bin_p: songkhya, bin_l: songkhya, out: &bodlano n
         }
         si = si + 1;
       }
-      jodi cl_w(node, 1) == 3 {
-        dhoro l6: songkhya = cl_jog(out, "    )\n");
-      } nahole {
+      // Step 24: the auto help entry only exists when
+      // the help subcommand does -- a real subcommand
+      // named "help" with disable_help_subcommand (or
+      // disable_help_subcommand alone) must not gain a
+      // second, phantom 'help:' entry (measured zsh;
+      // kind 1 is the help context itself, whose leaf
+      // entry stays)
+      dhoro bodlano show_help_entry: songkhya = 0;
+      jodi cl_w(node, 1) == 1 { show_help_entry = 1; }
+      jodi cl_w(node, 1) == 0 {
+        jodi cl_comp_help_sub(src) { show_help_entry = 1; }
+      }
+      jodi show_help_entry == 1 {
         dhoro l6: songkhya = cl_jog(out, "'help:Print this message or the help of the given subcommand(s)' \\\n    )\n");
+      } nahole {
+        dhoro l6: songkhya = cl_jog(out, "    )\n");
       }
     }
     dhoro h7: songkhya = cl_jog(out, "    _describe -t commands '");

@@ -10,10 +10,11 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.21.0 (requires Pirbaba >= 0.13.1; compiler
+Package 0.29.0 (requires Pirbaba >= 0.13.1; compiler
 0.13.1 adopted Step 17, CL49 fixed inline restored
-shipped), signed in the hosted registry (see 0.13
-re-pin movement). 1.0 verdict
+shipped), signed in the hosted registry (see Step 23
+movement). Steps 11-23 movements are recorded below;
+the Step 24 API/docs audit is the last section. 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -21,23 +22,26 @@ DONE = implemented and covered by a passing test in
 different API spelling, or implemented without a dedicated test.
 MISSING = not implemented.
 
-Scale check (measured at Step 1): upstream `Command` has 216
-pub fns, `Arg` 134, `ArgMatches` 31. This library covers the
-slice below in one file, `src/lib.prr` (~14,200 lines), plus
-`tools/derive/main.prr` (~5,300 lines).
+Scale check (Step 24 audit, method below): upstream
+clap_builder default-feature surface counted here is
+378 pub fns across Command/Arg/ArgMatches/ArgGroup/
+Styles/Error/PossibleValue/ValueParser. This library is
+`src/lib.prr` (64 lines, splice entry) + `src/clap/*.prr`
+(~25,900 lines), plus `tools/derive/main.prr`
+(~9,000 lines).
 
 | Area | Upstream API | Status | Step 1+2 scope / gap |
 |---|---|---|---|
 | Command identity | `Command::new(name)` | DONE | `notun`/`new`; `bin_name` too |
 | Command metadata | `.version()`, `.about()`, `.author()` | DONE | author stored, not rendered in default help (clap 4 default template also omits it); rendered in man AUTHORS |
 | Long metadata | `.long_version()`, `.long_about()`, before/after help | DONE | `--help`/`help` = long mode, `-h` = short; before/after + before/after long tested for long_about/before/after |
-| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.add_arg(&Arg)` + `arg_new(id)` chaining + bulk `args(&vektor<Arg>)` tested (Step 9; Step 22 re-verified two-arg bulk); `.arg()` restored Step 7 on Pirbaba 0.12 (CL11 fixed); `mut_arg(id)` DONE Step 3 (shared handle, closure form differs; Step 23: moves to end of registration list, upstream remove+push); Step 23: `mut_args`/`mut_group` DONE in Pirbaba callback shape `fn(songkhya) -> songkhya` (handle word in/out, 0 = keep, other word = replace; CL5 blocks upstream `FnMut(Arg) -> Arg`), order preserved / group moves to end, unknown group id no-op vs upstream panic (documented deviation), tested |
+| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.add_arg(&Arg)` + `arg_new(id)` chaining + bulk `args(&vektor<Arg>)` tested (Step 9; Step 22 re-verified two-arg bulk); `.arg()` restored Step 7 on Pirbaba 0.12 (CL11 fixed); `mut_arg(id)` DONE Step 3 (shared handle, closure form differs; Step 23: moves to end of registration list, upstream remove+push); Step 23: `mut_args`/`mut_group` DONE in Pirbaba callback shape `fn(songkhya) -> songkhya` (handle word in/out, 0 = keep, other word = replace; CL5 blocks upstream `FnMut(Arg) -> Arg`), order preserved / group moves to end, unknown group id no-op vs upstream panic (documented deviation), tested; Step 24: `mut_subcommand`/`mut_subcommands` DONE in same callback shape (exact-name lookup, aliases do not match; singular moves to end keeping display order, plural preserves order; replacement dispatches under new name only; unknown name no-op vs upstream panic, documented), tested |
 | Subcommands | `.subcommand()`, nesting | DONE | `subcommand(&Command)` + `subcommand_new(name)`; nested dispatch + `help sub` |
 | Parsing entry | `.get_matches()`, `.try_get_matches_from(itr)` | DONE | + `try_get_matches()`; argv[0] = program name |
 | Parsing, rest | `.get_matches_from()`, `*_mut`, `.ignore_errors()`, `.no_binary_name()` | PARTIAL | `get_matches_from`, `ignore_errors`, `no_binary_name` DONE Step 3, tested; Step 6: `clap_get_matches_mut` + `clap_try_get_matches_from_mut` free functions (the only two upstream `*_mut`; handles are already mutable/shared, so honest aliases — CL36 blocks method form), re-parse state tested (same Command twice, count reset, default re-evaluated, help-then-subcommand) |
 | Auto help/version | `-h/--help`, `-V/--version` | DONE | clap-4-style help; long/short help+version split |
 | `help` subcommand | `prog help [sub]` | DONE | + `disable_help_subcommand` tested |
-| Help rendering | `render_help/usage/version`, `flatten_help` | DONE | + long-help render; English `String` variants (`render_help_string`, …); Step 23: `flatten_help` render slice DONE on measured shapes (multiline usage declaration-order + recursive, sections display-order, global exclusion, custom headings, template `{all-args}`/`{subcommands}`, subcommand_required own-line drop, bin_name/propagate_version, depth-2 help `[COMMAND]...` error-only quirk; byte-exact short+long vs clap 4.6.10 probe tree), tested. Not measured: flatten+multicall, real subcommand named `help`, man/completions effect |
+| Help rendering | `render_help/usage/version`, `flatten_help` | DONE | + long-help render; English `String` variants (`render_help_string`, …); Step 23: `flatten_help` render slice DONE on measured shapes (multiline usage declaration-order + recursive, sections display-order, global exclusion, custom headings, template `{all-args}`/`{subcommands}`, subcommand_required own-line drop, bin_name/propagate_version, depth-2 help `[COMMAND]...` error-only quirk; byte-exact short+long vs clap 4.6.10 probe tree), tested. Step 24: flatten+multicall measured byte-exact (empty-chain applet lines/sections, bin_name chain, nested applet flatten, flag applet, hidden/display-order, override/template/no-help-subcommand, error usage) and man/completions measured unaffected by flatten on flat/flatmulti/help-named trees (64/64 probe sections exact vs clap 4.6.10); zsh phantom help entry with real `help` subcommand + `disable_help_subcommand` fixed |
 | Usage strings | auto `[OPTIONS] <ARGS> [COMMAND]` | DONE | required options/groups spelled out; `override_usage` tested |
 | Help wrapping | `wrap_help`, term width | PARTIAL | Step 6 upstream semantics: explicit `term_width` (0 = no wrap) wins and ignores `max_term_width`; else terminal width (stdout/stderr/stdin), else `COLUMNS` strict-usize parse, else 100; max caps terminal/COLUMNS/default, not explicit; term width propagates to subcommands; tested in-binary + shell (COLUMNS end-to-end). Deviation: `COLUMNS=0` = no wrap here, upstream wraps at 0 |
 | help_template / headings / display_order | | DONE | Step 14 fuzz: full template tag set measured vs upstream (`{before-help}`/`{after-help}` with long variants, `{about}`/`{about-with-newline}` long-aware, `{author-with-newline}`, `{usage}` bare + `{usage-heading}`, bare `{options}`/`{positionals}`/`{subcommands}`, `{all-args}` incl Commands, `{name}`/`{bin}` hyphenated chains, `{tab}`, unknown tags literal, `{{bin}}` brace rules); narrow-terminal next-line help switch measured (help_col > 40% width and longest help overflows); `help_heading`/`next_help_heading`; Step 6 display_order upstream-exact: explicit 0 ≠ unset (unset → 999 when auto-assignment disabled/bypassed), args+subcommands share one counter, explicit still consumes a slot, positionals neither get nor consume, alphabetical tie-break (option_sort_key), `clap_next_display_order` reseed/disable (free function, CL36), dynamic candidate order 999 for help/version pseudo-entries; explicit order ≥999 interleaves with help/version/help-sub at order 999 (Step 15 r4) |
@@ -1732,4 +1736,162 @@ fuzz r12 seed 777009) found and fixed.
   api-docs 752/0, zero tracked Python. Largest
   module parse.prr 139,468 B. No new compiler
   problems; CL50/CL51/CL52/CL53 unchanged.
+  1.0 NOT_READY (user's ruling).
+
+## Step 24 movement (API/docs completeness audit, worker D)
+
+Method: extracted upstream `pub fn` names per type from
+clap_builder 4.6.10 (`~/workspace/clap-upstream`
+@275db34, impl-block aware, default features), diffed
+exact English names against pirbaba-clap method/free
+names, then hand-classified equivalents (count/at
+spellings, `clap_`-prefixed free functions, packed-string
+conditions CL14, callback-word shapes CL5, kind-word
+getters) as PARTIAL rather than DONE. Behaviour of every
+newly closed gap was probed against real clap_builder
+4.6.10 (scratch cargo probe) before implementing.
+Denominator excludes `unstable-ext` `add`/`get`/`remove`
+on Command/Arg (generic Extension storage; MISSING by
+design, listed in residue). DONE here means implemented
+with a passing in-binary or run_tests assertion on the
+measured shapes, not universal parity.
+
+| Type | Denominator | DONE | PARTIAL | MISSING |
+|---|---|---|---|---|
+| Command | 161 | 125 | 36 | 0 |
+| Arg | 120 | 100 | 20 | 0 |
+| ArgMatches | 31 | 9 | 15 | 7 |
+| ArgGroup | 14 | 13 | 1 | 0 |
+| Styles | 20 | 20 | 0 | 0 |
+| Error | 15 | 6 | 1 | 8 |
+| PossibleValue | 10 | 0 | 4 | 6 |
+| ValueParser | 7 | 4 | 3 | 0 |
+| **Total** | **378** | **277** | **80** | **21** |
+
+PARTIAL is mostly spelling, not behaviour: iterator/
+slice returns as count+at, `FnMut(T)->T` as CL5 handle
+word, generic typed getters as out-param/kind-word
+(CL3), `io::Write` as out-param append, packed
+`"id=value"` conditions (CL14). Enumerated PARTIAL:
+Command allow_missing_positional, args_override_self,
+debug_assert, defer, error, external_subcommand_value_
+parser, find_subcommand_mut, get_aliases, get_all_
+aliases, get_all_long/short_flag_aliases, get_arg_
+conflicts_with, get_arguments, get_display_name,
+get_external_subcommand_value_parser, get_groups,
+get_matches_mut, get_name_and_visible_aliases, get_opts,
+get_positionals, get_subcommand_help_heading,
+get_subcommands(_mut), get_visible_aliases, group,
+mut_arg/args/group/subcommand/subcommands,
+next_display_order, set_bin_name, styles,
+try_get_matches_from_mut, write_help, write_long_help.
+Arg default_value_if(s), default_values_if(s) (mixed
+singular/plural order not interleaved), get_aliases,
+get_all_aliases, get_all_short_aliases, get_default_
+values, get_long_and_visible_aliases, get_num_args,
+get_possible_values, get_short_and_visible_aliases,
+get_value_names, get_value_parser, get_visible_aliases,
+get_visible_short_aliases, num_args, requires_if(s),
+value_parser. ArgMatches get_many, get_occurrences,
+get_one, get_raw, ids, indices_of, remove_many/
+occurrences/one, subcommand, try_contains_id,
+try_get_many, try_get_one (+ mut variants). ArgGroup
+get_args. Error render. PossibleValue new/help/hide/
+alias via ValueEnum variant_* forms. ValueParser
+bool/string (renamed, see CL54 candidate), type_id
+(kind word).
+
+MISSING (21): ArgMatches try_clear_id,
+try_get_occurrences, try_get_raw,
+try_get_raw_occurrences, try_remove_many,
+try_remove_occurrences, try_remove_one (typed
+`Result<_, MatchesError>` shapes; non-try equivalents
+exist). Error apply, context, format, get, insert, raw,
+remove, with_cmd (generic formatter/context map; no
+Pirbaba shape yet). PossibleValue aliases,
+get_name_and_aliases, matches, is_hide_set, get_help,
+get_name (no PossibleValue handle type; ValueEnum
+variant_* covers construction). Plus, outside the
+denominator: Command/Arg unstable-ext add/get/remove,
+ValueRange/ArgAction::takes_values/ColorChoice::
+possible_values/ContextKind+ErrorKind::as_str/Id/Str/
+OsStr wrapper types (small types, not yet modelled),
+native derive (CL20; schema codegen PARTIAL, 98 schema
+keys in docs/SCHEMA.md — Step 24 builder additions
+override_help/display_name/subcommand_negates_reqs/
+help_expected/defer/command next_line_help/command
+hide_possible_values/value_names/default_values_if are
+not yet schema keys), literal `arg!` (CL28), zero-arg
+`command!` (CL35), clap_complete/clap_mangen PARTIAL
+byte-exact on measured trees only.
+
+Closed this slice (45 new in-binary cases, `s24 ...`,
+1160/1160 from repo root; api-docs names 752 -> 936,
+missing=0): mut_subcommand/mut_subcommands,
+override_help, display_name (+sub chain),
+subcommand_negates_reqs, help_expected, defer,
+dont_collapse_args_in_usage, external_subcommand_value_
+parser (kind/range validation, `'...'` error name),
+command next_line_help/hide_possible_values (global,
+propagating), aliases/visible_aliases bulk (Command +
+Arg), groups/subcommands bulk, Command::name, Arg::id,
+write_help/write_long_help, find_subcommand_mut,
+deprecated command allow_hyphen_values/trailing_var_arg,
+Command::error, get_opts/positionals, get_arg_
+conflicts_with, visible-alias count/at, is_*_set batch
+(Command 14 + Arg 12, oracle-probed defaults incl.
+is_disable_version_flag_set=true with no version),
+short_alias family as methods, value_names per-value
+rendering (single name repeats, overflow dots),
+default_values_if(s), Arg::raw, number_of_values,
+Arg::group/groups materialisation, ArgGroup arg/id/
+conflicts_with_all/requires_all, ArgMatches
+try_contains_id + get_raw count/at, ValueParser
+bool_parser/string_parser/os_string/path_buf/
+possible_values/type_id (+ Arg::value_parser copies
+possible values), clap_command_handle. Extension buffer
+grown 52 -> 64 words (logical 80..143).
+
+Stale doc facts fixed: PARITY header package 0.21.0 ->
+0.28.0 and one-file/~14,200-line claim -> split modules
+~25,900 lines; API.md header Step 14/0.21.0/482 names ->
+Step 24/0.28.0/936 names; GUIDE header 0.21.0 -> 0.28.0;
+RELEASE_1_0_GATES freeze candidate 0.21.0 -> 0.28.0
+(verdict NOT_READY unchanged). Historical per-step
+counts left as history.
+
+CL54 candidate (compiler): exact upstream
+`ValueParser::bool` / `::string` method names are
+reserved words in Pirbaba 0.13.1 — defining
+`kaj bool(&ami) -> ValueParser` fails with
+`reserved word: 'bool' is a keyword/builtin and cannot
+be used as a name`. Workaround `_parser` suffix.
+
+## Step 24 movement (residue + fuzz r13 + perf, integrated)
+
+- A residue: mut_subcommand(s) DONE (above);
+  derive short/value_delimiter one-Unicode-scalar
+  exact; flatten+multicall/man/completions 64/64
+  probe sections byte-exact vs clap 4.6.10.
+  Unmeasured: flatten+multicall styled rendering,
+  dynamic protocol, man-after-flat-render order.
+- B fuzz round 13: tools/fuzz-r13, 7 families
+  (mutrebuild/osdefaults/styleget/flatmulti/
+  flatinfer/derive13/countcap), 4200/4200 both
+  seeds, dynamic 7700/7700, locale 600/600,
+  regression 5123/5123; integrated re-run seed
+  20261231 run+dyn exact. Fixes: Count explicit
+  num_args value spec, flatten x multicall usage.
+- C perf: Ir medium error -16.3%, help -17.7%,
+  bash -9.2%, zsh -7.5%, man -9.0%, fish -2.9%;
+  few-opt parse +0.09% medium / +0.31% large
+  (predicate inlining tradeoff); dumps 16/16
+  byte-identical vs pre-change, 15/16 vs real clap
+  (large-man section order pre-existing; bare-sub
+  fish `-d ''` pre-existing, itemised).
+- Integrated verification: in-binary 1198/1198
+  (1115 + A25 + B13 + D45, 0 changed), run_tests
+  pass=197, robustness 781/781, api-docs 936/0,
+  zero tracked Python, package 0.29.0.
+  CL54 new; CL50/CL51/CL52/CL53 unchanged.
   1.0 NOT_READY (user's ruling).

@@ -1,14 +1,12 @@
-# pirbaba-clap API reference (Step 14)
+# pirbaba-clap API reference (Step 24)
 
-Complete public surface of `src/lib.prr` at package 0.21.0
-(requires Pirbaba >= 0.13): **415 methods + 102 free
-functions + 4 macros + 91 constants** (482 names per
-`scripts/check_api_docs.sh`, which enforces missing=0;
-Step 14 added `Styles::context`/`context_value` methods
-+ `CLAP_STYLE_CONTEXT`/`CLAP_STYLE_CONTEXT_VALUE`
-constants — method additions are breaking-adjacent
-while CL36 stands, consuming 2 of the lean-import
-consumer headroom).
+Complete public surface of `src/lib.prr` + `src/clap/*.prr`
+at package 0.28.0 (requires Pirbaba >= 0.13.1): **936
+names** per `scripts/check_api_docs.sh` (unique public
+method/free-function names, which enforces missing=0;
+752 at Step 23, +184 unique names in the Step 24 audit
+slice below). Historical per-step sections keep their
+own counts.
 Thread-safety (Step 13): concurrent use of *separate*
 Command trees is supported for parse, help/version/error
 rendering and completion generation; sharing handles is
@@ -925,17 +923,20 @@ cover the measured shapes only, not universal parity.
 
 | Method | Semantics |
 |---|---|
-| `flatten_help(&bodlano ami, v: bul) -> Command` / `sahajjo_chapta_koro` / `সাহায্য_চ্যাপ্টা_করো` | Help/usage render slice: usage becomes one line per visible subcommand (declaration order, recursive through nested `flatten_help`, help subcommand last per level; own line dropped under `subcommand_required` without `args_conflicts_with_subcommands`), and the Commands section is replaced by one `<chain>:` section per visible subcommand (display-order sorted) listing its shown non-global args interleaved with auto `-h`/`-V`. Template `{all-args}` carries the flat sections, `{subcommands}` stays normal; smart usage is unaffected; full error usage is the flattened form. Rendering propagates globals/settings and recomputes usage prefixes, like upstream build. Override usage still wins the usage block; sections still flatten. |
+| `flatten_help(&bodlano ami, v: bul) -> Command` / `sahajjo_chapta_koro` / `সাহায্য_চ্যাপ্টা_করো` | Help/usage render slice: usage becomes one line per visible subcommand (declaration order, recursive through nested `flatten_help`, help subcommand last per level; own line dropped under `subcommand_required` without `args_conflicts_with_subcommands`), and the Commands section is replaced by one `<chain>:` section per visible subcommand (display-order sorted) listing its shown non-global args interleaved with auto `-h`/`-V`. Template `{all-args}` carries the flat sections, `{subcommands}` stays normal; smart usage is unaffected; full error usage is the flattened form. Rendering propagates globals/settings and recomputes usage prefixes, like upstream build. Override usage still wins the usage block; sections still flatten. Step 24: flatten wins over `multicall` (empty-chain applet lines/sections ` ls`, own line dropped, explicit `bin_name` spells the chain, nested applet flatten, template `{usage}`/`{all-args}`/`{subcommands}`, error usage; byte-exact vs clap 4.6.10 on measured trees incl. man/completions, which flatten does not affect). |
 | `is_flatten_help_set(&ami) -> bul` / `sahajjo_chapta_ache` / `সাহায্য_চ্যাপ্টা_আছে` | Getter. |
 | `get_styles(&ami) -> Styles` / `rong_dhoron_nao` / `রঙ_ধরন_নাও` | Upstream returns `&Styles` (the default when unset). Attached Styles comes back as the same shared buffer (mutating it restyles the command); unset returns a fresh default Styles each call, so mutating it does not affect the command. |
 | `mut_args(&bodlano ami, f: fn(songkhya) -> songkhya) -> Command` / `sob_jukti_bodlao` / `সব_যুক্তি_বদলাও` | Apply `f` to every registered arg in declaration order, preserving order; built-in `-h`/`-V` are never visited. Pirbaba shape (CL5: no by-value struct parameters, so upstream `FnMut(Arg) -> Arg` is impossible): `f` receives the Arg handle word and returns a handle word — `0` keeps the original, the same word means mutated in place, any other word replaces the entry. Use `clap_arg_handle` inside the callback. |
 | `mut_group(&bodlano ami, id: &lekha, f: fn(songkhya) -> songkhya) -> Command` / `dol_bodlao` / `দল_বদলাও` | Mutate one group by id; the group moves to the end of the group list (upstream remove+push). Same callback shape as `mut_args` with `clap_group_handle`. Unknown id is a no-op (upstream panics; documented deviation, as `mut_arg`). |
+| `mut_subcommand(&bodlano ami, name: &lekha, f: fn(songkhya) -> songkhya) -> Command` / `upo_adesh_bodlao` / `উপ_আদেশ_বদলাও` | Step 24: mutate one subcommand by exact name (aliases do not match, measured); it moves to the end of the registration list (upstream remove+push) while display order is kept. Same callback shape as `mut_args` with `clap_command_handle` (`0` keeps, same word in place, other word replaces and the old name stops dispatching). Unknown name is a no-op and `f` is not called (upstream panics `Command \`x\` is undefined`; documented deviation, as `mut_group`). |
+| `mut_subcommands(&bodlano ami, f: fn(songkhya) -> songkhya) -> Command` / `sob_upo_adesh_bodlao` / `সব_উপ_আদেশ_বদলাও` | Step 24: apply `f` to every registered subcommand in declaration order, preserving order; the built-in help subcommand is never visited. Same callback shape as `mut_subcommand`. |
 | `যুক্তি_বদলাও(&বদলানো আমি, id: &লেখা) -> Arg` | Bangla alias of `mut_arg`. Step 23: `mut_arg` now also moves the arg to the end of the registration list, matching upstream remove+push. |
 
 | Function | Semantics |
 |---|---|
 | `clap_arg_handle(w: songkhya) -> Arg` / `jukti_handle_nao` / `যুক্তি_হ্যান্ডেল_নাও` | Turn a `mut_args` callback word back into the typed Arg handle. |
 | `clap_group_handle(w: songkhya) -> ArgGroup` / `dol_handle_nao` / `দল_হ্যান্ডেল_নাও` | Turn a `mut_group` callback word back into the typed ArgGroup handle. |
+| `clap_command_handle(w: songkhya) -> Command` / `adesh_handle_nao` / `আদেশ_হ্যান্ডেল_নাও` | Step 24: turn a `mut_subcommand`/`mut_subcommands` callback word back into the typed Command handle. |
 
 ### Arg (`_os` family)
 
@@ -980,6 +981,70 @@ context/context_value empty.
 | `get_invalid(&ami, out: &bodlano nijlekha) -> bul` / `oboidho_rong_nao` | Invalid slot code. |
 | `get_context(&ami, out: &bodlano nijlekha) -> bul` / `prosongo_nao` | Context slot code. |
 | `get_context_value(&ami, out: &bodlano nijlekha) -> bul` / `prosongo_man_nao` | Context-value slot code. |
+
+## Step 24 additions (API/docs completeness audit, worker D)
+
+Oracle-measured against clap 4.6.10 (upstream source +
+scratch probe) before implementing; in-binary assertions
+in `tests/cases` (`s24 ...` labels, 45 new). Callback
+shapes follow Step 23 (CL5 handle word in/out, `0` =
+keep, same word = mutated in place, other word =
+replace; `clap_command_handle` / `adesh_handle_nao` /
+`আদেশ_হ্যান্ডেল_নাও` turn a word back into a Command).
+
+### Command
+
+| Method | Semantics |
+|---|---|
+| `mut_subcommand(name, f)` / `upo_adesh_bodlao` / `উপ_আদেশ_বদলাও` | Mutate one subcommand by name; moves to end (upstream remove+push). Unknown name no-op (upstream panics; documented deviation). |
+| `mut_subcommands(f)` / `sob_upo_adesh_bodlao` / `সব_উপ_আদেশ_বদলাও` | Apply `f` to every subcommand, order preserved. |
+| `override_help(v)` / `sahajjo_bodli` / `সাহায্য_বদলি` | Replaces generated help, short and long; trim + final newline (empty renders as one newline). |
+| `display_name(v)` / `dekhanor_nam` / `দেখানোর_নাম` | Version/template `{name}` override; usage keeps bin/name; subcommands inherit `<display>-<sub>` chain. `get_display_name` prefers it. |
+| `subcommand_negates_reqs(v)` / `upo_adesh_abosshok_batil`, `is_subcommand_negates_reqs_set()` / `upo_adesh_abosshok_batil_ache` / `উপ_আদেশ_আবশ্যক_বাতিল_আছে` | Present subcommand negates this command's required set (also implied by `args_conflicts_with_subcommands`, reflected in the getter). |
+| `help_expected(v)` / `sahajjo_asha` / `সাহায্য_আশা`, `is_help_expected_set()` / `sahajjo_asha_ache` / `সাহায্য_আশা_আছে` | Global: every arg needs `help`/`long_help`, else debug-assert error (exit 101) listing missing ids; propagates to subcommands. |
+| `defer(f)` / `pore_banao` / `পরে_বানাও` | Delay definition until first build/parse/render of this command (not when a parent lists it); applied once. |
+| `dont_collapse_args_in_usage(v)` / `babohar_jukti_guchhao_na` / `ব্যবহার_যুক্তি_গুছাও_না`, `is_dont_collapse_args_in_usage_set()` / `babohar_jukti_guchhao_na_ache` / `ব্যবহার_যুক্তি_গুছাও_না_আছে` | Deprecated upstream no-op; getter always true. |
+| `external_subcommand_value_parser(&vp)` / `bairer_upo_man_jachai` / `বাইরের_উপ_মান_যাচাই`, `get_external_subcommand_value_parser_kind()` / `bairer_upo_man_jachai_nao` / `বাইরের_উপ_মান_যাচাই_নাও` | Implies `allow_external_subcommands`; each raw arg validated by parser kind (error name `'...'`); getter -1 = unset. |
+| `next_line_help(v)` / `porer_line_sahajjo` / `পরের_লাইন_সাহায্য`, `is_next_line_help_set()` / `porer_line_sahajjo_ache` / `পরের_লাইন_সাহায্য_আছে` | Global next-line help (Commands/Arguments/Options), propagates. |
+| `hide_possible_values(v)` / `sombhobbo_man_lukao` / `সম্ভাব্য_মান_লুকাও` | Global hide of possible-values suffix/block, propagates. |
+| `aliases(vals)` / `onno_nam_gulo` / `অন্য_নামগুলো`, `visible_aliases(vals)` / `dekha_onno_nam_gulo` / `দেখা_অন্য_নামগুলো` | Bulk aliases. |
+| `groups(list)` / `dol_gulo` / `দলগুলো`, `subcommands(list)` / `upo_adesh_gulo` / `উপ_আদেশগুলো` | Bulk registration (`vektor<ArgGroup>` / `vektor<Command>`). |
+| `name(v)` / `nam_bodlao` / `নাম_বদলাও` | Rename. |
+| `write_help(out)` / `sahajjo_lekho` / `সাহায্য_লেখো`, `write_long_help(out)` / `lomba_sahajjo_lekho` / `লম্বা_সাহায্য_লেখো` | Append help to `out` (upstream `io::Write` spelling). |
+| `find_subcommand_mut(name)` / `upo_adesh_khujo_bodlano` / `উপ_আদেশ_খুঁজো_বদলানো` | Shared-handle form of `find_subcommand`. |
+| `allow_hyphen_values(v)` / `hyphen_man_sob` / `হাইফেন_মান_সব`, `is_allow_hyphen_values_set()` / `hyphen_man_sob_ache` / `হাইফেন_মান_সব_আছে` | Deprecated command form: applies to every takes-value arg at build/parse/render. |
+| `trailing_var_arg(v)` / `shesh_man_gulo` / `শেষ_মানগুলো` | Deprecated command form: applies to highest-index positional at build/parse/render. |
+| `error(kind, message)` / `bhul_banao` / `ভুল_বানাও` | Formatted `ClapError` for this command (usage + help tail; display kinds exit 0/stdout, others 2/stderr). |
+| `get_opts_count()` / `get_opt_at(idx)`, `get_positionals_count()` / `get_positional_at(idx)` | `get_opts`/`get_positionals` count+at spelling (Arg handle, `st` 0 past end). |
+| `get_arg_conflicts_with_count(&arg)` / `get_arg_conflicts_with_at(&arg, idx)` | Direct conflicts resolved to registered args. |
+| `get_visible_aliases_count()` / `get_visible_alias_at(idx, out)` | Visible-alias count+at. |
+| `is_allow_external_subcommands_set()`, `is_arg_required_else_help_set()`, `is_args_conflicts_with_subcommands_set()`, `is_args_override_self()`, `is_disable_help_flag_set()`, `is_disable_help_subcommand_set()`, `is_disable_version_flag_set()` (true when no version, as upstream), `is_multicall_set()`, `is_no_binary_name_set()`, `is_propagate_version_set()`, `is_subcommand_required_set()`, `is_trailing_var_arg_set()` | Introspection getters. |
+
+### Arg
+
+| Method | Semantics |
+|---|---|
+| `aliases(vals)` / `onno_nam_gulo` / `অন্য_নামগুলো`, `visible_aliases(vals)` / `dekha_onno_nam_gulo` / `দেখা_অন্য_নামগুলো` | Bulk aliases. |
+| `short_alias(v)` / `chhoto_onno_nam` / `ছোট_অন্য_নাম`, `visible_short_alias(v)` / `dekha_chhoto_onno_nam` / `দেখা_ছোট_অন্য_নাম`, `short_aliases(vals)` / `chhoto_onno_nam_gulo` / `ছোট_অন্য_নামগুলো`, `visible_short_aliases(vals)` / `dekha_chhoto_onno_nam_gulo` / `দেখা_ছোট_অন্য_নামগুলো` | Method forms of the Step 6 free functions. |
+| `value_names(vals)` / `maner_nam_gulo` / `মানের_নামগুলো`, `get_value_names_count()` / `maner_nam_sonkha` / `মানের_নাম_সংখ্যা`, `get_value_name_at(idx, out)` / `maner_nam_at` / `মানের_নাম_এ` | Per-value names: `<K> <V>`, overflow `<K> <V>...`, single name repeats; `value_name` sets a one-element list. |
+| `default_values_if(cond, vals)` / `sorto_purbo_man_gulo` / `শর্ত_পূর্ব_মানগুলো`, `default_values_ifs(cond, vals)` / `sorto_purbo_man_gulo_abar` / `শর্ত_পূর্ব_মানগুলো_আবার` | Packed `"id=value"` condition (CL14); first hit wins. Mixed singular/plural rule order is PARTIAL (singular checked first; upstream interleaves). |
+| `raw(v)` / `kacha_man` / `কাঁচা_মান` | `num_args(1..)` if unset + `allow_hyphen_values(v)` + `last(v)`. |
+| `number_of_values(n)` / `maner_sonkha_bosao` / `মানের_সংখ্যা_বসাও` | Deprecated alias of `num_args(n)`. |
+| `group(id)` / `dole_dao` / `দলে_দাও`, `groups(ids)` / `dol_gulote_dao` / `দলগুলোতে_দাও` | Group membership; groups materialise at build/parse/render (explicit group reused, declaration order). |
+| `id(v)` / `id_bodlao` / `আইডি_বদলাও` | Rename. |
+| `get_value_parser_kind()` / `man_jachai_dhoron_nao` / `মান_যাচাই_ধরন_নাও` | `CLAP_PARSER_*` kind word. |
+| `get_visible_aliases_count()` / `get_visible_alias_at(idx, out)` | Visible-alias count+at. |
+| `is_allow_hyphen_values_set()`, `is_exclusive_set()`, `is_global_set()`, `is_hide_default_value_set()`, `is_hide_env_set()`, `is_hide_env_values_set()`, `is_hide_possible_values_set()`, `is_ignore_case_set()`, `is_last_set()`, `is_next_line_help_set()`, `is_require_equals_set()`, `is_trailing_var_arg_set()` | Introspection getters. |
+
+### ArgGroup / ArgMatches / ValueParser
+
+| Method | Semantics |
+|---|---|
+| ArgGroup `arg(id)` / `jukti` / `যুক্তি`, `id(v)` / `id_bodlao` / `আইডি_বদলাও`, `conflicts_with_all(ids)` / `birodh_sob` / `বিরোধ_সব`, `requires_all(ids)` / `dorkar_sob` / `দরকার_সব` | Builder completion. |
+| ArgMatches `try_contains_id(id)` / `ache_ki_chesta` / `আছে_কি_চেষ্টা` | 1 present, 0 known-but-absent, -1 unknown id (upstream `Result<bool, MatchesError>`). |
+| ArgMatches `get_raw_count(id)` / `kacha_sonkha` / `কাঁচা_সংখ্যা`, `get_raw_at(id, idx, out)` / `kacha_at` / `কাঁচা_এ` | Raw values count+at (byte-exact storage). |
+| `ValueParser::bool_parser()` / `bul_dhoron` / `বুল_ধরন`, `ValueParser::string_parser()` / `lekha_dhoron` / `লেখা_ধরন` | Exact upstream `::bool`/`::string` are reserved words in Pirbaba 0.13.1 (probed compile error) — `_parser` suffix spelling. |
+| `ValueParser::os_string()` / `os_lekha_dhoron` / `ওএস_লেখা_ধরন`, `ValueParser::path_buf()` / `poth_dhoron` / `পথ_ধরন`, `ValueParser::possible_values(vals)` / `sombhobbo_man_gulo` / `সম্ভাব্য_মানগুলো`, `type_id()` / `dhoron_id` / `ধরন_আইডি` | Constructors; `type_id` returns the `CLAP_PARSER_*` kind. |
 
 ## Localization (Step 7 G, opt-in)
 

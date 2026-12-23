@@ -45,3 +45,5 @@ tools/fuzz-r10/pr/clap-fuzz-r10-pr
 tests/robust_fixture/robust-fixture
 tools/fuzz-r11/target/
 tools/fuzz-r11/Cargo.lock
+tools/fuzz-r13/target/
+tools/fuzz-r13/Cargo.lock

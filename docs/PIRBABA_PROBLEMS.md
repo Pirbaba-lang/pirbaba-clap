@@ -1017,3 +1017,18 @@ prebuilt publish still fails — see CL51.
   as internal. Expected: pub(crate)-style or
   module-group privacy. Severity: medium.
   Agents: 1-2.
+
+## CL54 — `bool`/`string` reserved words block exact method names (Step 24)
+
+- Observed (Pirbaba 0.13.1): defining
+  `kaj bool(&ami) -> ValueParser` in an impl fails
+  compile with `reserved word: 'bool' is a keyword/
+  builtin and cannot be used as a name`; same for
+  `string`. Upstream clap has `ValueParser::bool()`
+  and `ValueParser::string()` constructors, so the
+  exact 1:1 API name is unreachable.
+  Workaround shipped: `bool_parser`/`string_parser`
+  (trilingual aliases unaffected). Expected: allow
+  reserved words as method names after `.`/`::`
+  (Rust does), or a raw-identifier escape.
+  Severity: low (naming only). Agents: 1.

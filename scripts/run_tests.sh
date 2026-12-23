@@ -204,6 +204,84 @@ printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nrequired_if_eq = "noequals"\n
 check "derive singular pair format" 1 - "required_if_eq must look like" "$DERIVE_TOOL" "$TMP/bad9.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nrequires_if = "v=ghost"\n' > "$TMP/bad10.toml"
 check "derive singular pair unknown id" 1 - "unknown arg id 'ghost'" "$DERIVE_TOOL" "$TMP/bad10.toml"
+# Step 24 derive Unicode short/value_delimiter: one
+# Unicode character, not one byte (upstream char)
+cat > "$TMP/s24uni.toml" <<'EOF2'
+name = "unitool"
+[[arg]]
+id = "name"
+short = "é"
+long = "name"
+[[arg]]
+id = "tag"
+short = "ক"
+long = "tag"
+[[arg]]
+id = "items"
+long = "items"
+value_delimiter = "é"
+EOF2
+mkdir -p "$TMP/s24unipkg"
+if "$DERIVE_TOOL" "$TMP/s24uni.toml" -o "$TMP/s24unipkg/generated.prr" >/dev/null 2>&1 \
+   && grep -q 'short("é")' "$TMP/s24unipkg/generated.prr" \
+   && grep -q 'short("ক")' "$TMP/s24unipkg/generated.prr" \
+   && grep -q 'value_delimiter("é")' "$TMP/s24unipkg/generated.prr"; then
+  pass=$((pass+1)); echo "ok derive unicode short generates"
+else fail=$((fail+1)); echo "FAIL derive unicode short generates"; fi
+cat > "$TMP/s24unipkg/pirbaba.toml" <<EOF2
+[package]
+name = "s24unipkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s24unipkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s24unipkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: UnitoolArgs = unitool_parse();
+  dhoro bodlano name: nijlekha = nijlekha_notun();
+  dhoro ns: songkhya = nijlekha_shuru(&bodlano name);
+  dhoro g1: bul = unitool_args_name(&args, &bodlano name);
+  dhoro a: songkhya = chhapao("name:");
+  dhoro b: songkhya = nijlekha_chhapao_line(&name);
+  dhoro bodlano tag: nijlekha = nijlekha_notun();
+  dhoro ts: songkhya = nijlekha_shuru(&bodlano tag);
+  dhoro g2: bul = unitool_args_tag(&args, &bodlano tag);
+  dhoro c: songkhya = chhapao("tag:");
+  dhoro d: songkhya = nijlekha_chhapao_line(&tag);
+  dhoro bodlano items: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro is0: songkhya = vektor_shuru(&bodlano items);
+  dhoro n: songkhya = unitool_args_items(&args, &bodlano items);
+  dhoro e: songkhya = chhapao("items:");
+  dhoro f: songkhya = songkhya_chhapao_line(n);
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s24unipkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive unicode short pkg builds"
+  check "derive unicode short runs" 0 "name:x" - "$TMP/s24unipkg/s24unipkg" -é x -ক y --items "aéb"
+  check "derive unicode delimiter splits" 0 "items:2" - "$TMP/s24unipkg/s24unipkg" -é x -ক y --items "aéb"
+else fail=$((fail+1)); echo "FAIL derive unicode short pkg builds"; fi
+printf 'name = "x"\n[[arg]]\nid = "a"\nshort = "éx"\n' > "$TMP/s24bad.toml"
+check "derive unicode short two chars errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s24bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nshort = "e\314\201"\n' > "$TMP/s24bad.toml"
+check "derive unicode short combining errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s24bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nvalue_delimiter = "éé"\n' > "$TMP/s24bad.toml"
+check "derive unicode delimiter two chars errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s24bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nshort = "\303\050"\n' > "$TMP/s24bad.toml"
+check "derive unicode short invalid utf8 errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s24bad.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "string"\nignore_case = true\n' > "$TMP/bad8.toml"
 check "derive ignore_case orphan" 1 - "ignore_case requires" "$DERIVE_TOOL" "$TMP/bad8.toml"
 # wider schema: count/possible/bool_value/f64/set_false/env/alias

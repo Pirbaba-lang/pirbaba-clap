@@ -7,6 +7,9 @@
 
 // ---- man pages (Step 2 E, clap_mangen equivalent) ----
 kaj cl_roff_escape(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
+  // Step 24 perf: plain runs appended with one memcpy
+  // instead of bait_jog per byte (man generation hot spot);
+  // specials and line-start dot keep the exact bytes below.
   dhoro bodlano i: songkhya = 0;
   dhoro bodlano line_start: songkhya = 1;
   jotokkhon i < len {
@@ -19,15 +22,30 @@ kaj cl_roff_escape(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkh
     }
     jodi c == 45 {
       dhoro a: songkhya = cl_jog(out, "\\-");
+      line_start = 0;
+      i = i + 1;
     } nahole jodi c == 39 {
       dhoro a: songkhya = cl_jog(out, "\\*(Aq");
+      line_start = 0;
+      i = i + 1;
     } nahole jodi c == 92 {
       dhoro a: songkhya = cl_jog(out, "\\\\");
+      line_start = 0;
+      i = i + 1;
     } nahole {
-      dhoro ok: bul = bait_jog(out, c);
+      dhoro bodlano j: songkhya = i;
+      jotokkhon j < len {
+        dhoro d: songkhya = cl_b(p, j);
+        jodi d == 45 { thamo; }
+        jodi d == 39 { thamo; }
+        jodi d == 92 { thamo; }
+        j = j + 1;
+        jodi d == 10 { thamo; }
+      }
+      dhoro a: songkhya = cl_jog_ptr(out, p + i, j - i);
+      jodi cl_b(p, j - 1) == 10 { line_start = 1; } nahole { line_start = 0; }
+      i = j;
     }
-    jodi c == 10 { line_start = 1; } nahole { line_start = 0; }
-    i = i + 1;
   }
   ferot 0;
 }
@@ -108,7 +126,7 @@ kaj cl_man_synopsis_arg(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
   }
   jodi req == 1 { dhoro a: songkhya = cl_jog(out, ">"); }
   nahole { dhoro a: songkhya = cl_jog(out, "]"); }
-  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT { dhoro a: songkhya = cl_jog(out, "..."); }
+  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) == mittha { dhoro a: songkhya = cl_jog(out, "..."); }
   ferot 0;
 }
 kaj cl_man_env_note(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
@@ -385,7 +403,7 @@ kaj cl_man_group_member(cmd: songkhya, id_p: songkhya, id_l: songkhya, out: &bod
     dhoro b: songkhya = cl_roff_bold(out, cl_nij_ptr(&tmp), nijlekha_doirgho(&tmp));
     dhoro fr: songkhya = nijlekha_mukto(&bodlano tmp);
   }
-  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT { dhoro a: songkhya = cl_jog(out, "..."); }
+  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) == mittha { dhoro a: songkhya = cl_jog(out, "..."); }
   ferot 0;
 }
 kaj cl_man_sec_synopsis(man: songkhya, out: &bodlano nijlekha) -> songkhya {

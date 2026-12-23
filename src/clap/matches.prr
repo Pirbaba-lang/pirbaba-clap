@@ -173,6 +173,8 @@ kaj cl_group_entry_add(cmd: songkhya, m: songkhya, jarg: songkhya, source: songk
   ferot 0;
 }
 kaj cl_arg_error_name(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
+  // Step 24: external-subcommand dummy (ext 139 marker)
+  jodi cl_aw(jarg, 139) == 1 { ferot cl_jog(out, "..."); }
   // Step 7 fuzz: upstream error names use the long form with
   // the value name ('--jobs <N>'), not '-j <jobs>'. Short-only
   // args use '-j <N>'; positionals render as '[CHOICE]'.
@@ -182,14 +184,14 @@ kaj cl_arg_error_name(jarg: songkhya, out: &bodlano nijlekha) -> songkhya {
     // Step 10 fuzz: --eq[=<E>] / --flag [<FLAG>] / --duo <A> <A>
     dhoro v: songkhya = cl_arg_value_part(jarg, out);
     // Step 16 fuzz r5: Count error name is '--verbose...'
-    jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
+    jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) == mittha {
       dhoro e: songkhya = cl_jog(out, "...");
     }
   } nahole jodi cl_w(jarg, 4) != 0 {
     dhoro d: songkhya = cl_jog(out, "-");
     dhoro ok: songkhya = cl_cp_jog(out, cl_w(jarg, 4));
     dhoro v: songkhya = cl_arg_value_part(jarg, out);
-    jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
+    jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) == mittha {
       dhoro e: songkhya = cl_jog(out, "...");
     }
   } nahole {
@@ -490,10 +492,12 @@ kaj cl_validate_value(cmd: songkhya, jarg: songkhya, val_p: songkhya, val_l: son
   dhoro k: songkhya = cl_jog(&bodlano msg, "]\n");
   dhoro bodlano best: songkhya = 0 - 1;
   dhoro bodlano bestd: songkhya = 0;
+  dhoro bodlano val_mask: songkhya = 0;
+  jodi val_l <= 128 { val_mask = cl_jaro_mask(val_p, val_l); }
   i = 0;
   jotokkhon i < cl_poss_count(jarg) {
     jodi cl_poss_hidden(jarg, i) == mittha {
-      dhoro dd: songkhya = cl_jaro(val_p, val_l, cl_w(cl_w(jarg, 14), i * 2), cl_w(cl_w(jarg, 14), i * 2 + 1));
+      dhoro dd: songkhya = cl_jaro_floor_q(val_p, val_l, val_mask, cl_w(cl_w(jarg, 14), i * 2), cl_w(cl_w(jarg, 14), i * 2 + 1), bestd);
       jodi dd >= 700 {
         jodi dd >= bestd { bestd = dd; best = i; }
       }
@@ -2199,20 +2203,22 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
     dhoro bodlano bestj: songkhya = 0;
     dhoro bodlano best_arg: songkhya = 0;
     dhoro bodlano best_pseudo: songkhya = 0;
+    dhoro bodlano q_mask: songkhya = 0;
+    jodi len - 2 <= 128 { q_mask = cl_jaro_mask(p + 2, len - 2); }
     dhoro bodlano i: songkhya = 0;
     dhoro args_arr: songkhya = cl_w(cmd, 8);
     dhoro nargs: songkhya = cl_w(cmd, 9);
     jotokkhon i < nargs {
       dhoro jarg: songkhya = cl_w(args_arr, i);
       jodi cl_w(jarg, 2) != 0 {
-        dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_w(jarg, 2), cl_w(jarg, 3));
+        dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_w(jarg, 2), cl_w(jarg, 3), bestj);
         jodi d >= 700 {
           jodi d >= bestj { bestj = d; best_p = cl_w(jarg, 2); best_l = cl_w(jarg, 3); best_arg = jarg; }
         }
       }
       dhoro bodlano j: songkhya = 0;
       jotokkhon j < cl_w(jarg, 48) {
-        dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_w(cl_w(jarg, 47), j), cl_w(cl_w(jarg, 47), j + 1));
+        dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_w(cl_w(jarg, 47), j), cl_w(cl_w(jarg, 47), j + 1), bestj);
         jodi d >= 700 {
           jodi d >= bestj { bestj = d; best_p = cl_w(cl_w(jarg, 47), j); best_l = cl_w(cl_w(jarg, 47), j + 1); best_arg = jarg; }
         }
@@ -2223,7 +2229,7 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
     // Step 12 multicall: root has no --help/--version to suggest
     jodi cl_w(cmd, 18) == 0 {
      jodi cl_w(cmd, 62) == 0 {
-      dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("help"), 4);
+      dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_lekha_ptr("help"), 4, bestj);
       jodi d >= 700 {
         jodi d >= bestj { bestj = d; best_p = cl_lekha_ptr("help"); best_l = 4; best_arg = 0; best_pseudo = 1; }
       }
@@ -2232,7 +2238,7 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
     jodi cl_w(cmd, 3) > 0 {
       jodi cl_w(cmd, 19) == 0 {
        jodi cl_w(cmd, 62) == 0 {
-        dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("version"), 7);
+        dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_lekha_ptr("version"), 7, bestj);
         jodi d >= 700 {
           jodi d >= bestj { bestj = d; best_p = cl_lekha_ptr("version"); best_l = 7; best_arg = 0; best_pseudo = 2; }
         }
@@ -2274,14 +2280,14 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
           jotokkhon ai < cl_w(sub, 9) {
             dhoro sarg: songkhya = cl_w(cl_w(sub, 8), ai);
             jodi cl_arg_has_long(sarg) {
-              dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_w(sarg, 2), cl_w(sarg, 3));
+              dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_w(sarg, 2), cl_w(sarg, 3), cand_j);
               jodi d >= 700 {
                 jodi d >= cand_j { cand_j = d; cand_p = cl_w(sarg, 2); cand_l = cl_w(sarg, 3); }
               }
             }
             dhoro bodlano aj: songkhya = 0;
             jotokkhon aj < cl_w(sarg, 48) {
-              dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_w(cl_w(sarg, 47), aj), cl_w(cl_w(sarg, 47), aj + 1));
+              dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_w(cl_w(sarg, 47), aj), cl_w(cl_w(sarg, 47), aj + 1), cand_j);
               jodi d >= 700 {
                 jodi d >= cand_j { cand_j = d; cand_p = cl_w(cl_w(sarg, 47), aj); cand_l = cl_w(cl_w(sarg, 47), aj + 1); }
               }
@@ -2295,7 +2301,7 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
           // tip ('git --version' exists, not '--verbose')
           jodi cl_w(sub, 38) == 0 {
             jodi cl_w(sub, 62) == 0 {
-              dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("help"), 4);
+              dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_lekha_ptr("help"), 4, cand_j);
               jodi d >= 700 {
                 jodi d >= cand_j { cand_j = d; cand_p = cl_lekha_ptr("help"); cand_l = 4; }
               }
@@ -2304,7 +2310,7 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
           jodi cl_w(sub, 3) > 0 || (cl_w(cmd, 37) == 1 && cl_w(cmd, 3) > 0) {
             jodi cl_w(sub, 19) == 0 {
               jodi cl_w(sub, 62) == 0 {
-                dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("version"), 7);
+                dhoro d: songkhya = cl_jaro_floor_q(p + 2, len - 2, q_mask, cl_lekha_ptr("version"), 7, cand_j);
                 jodi d >= 700 {
                   jodi d >= cand_j { cand_j = d; cand_p = cl_lekha_ptr("version"); cand_l = 7; }
                 }

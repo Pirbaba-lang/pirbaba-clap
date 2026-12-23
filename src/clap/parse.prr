@@ -42,7 +42,7 @@ kaj cl_unexpected_value_error(cmd: songkhya, m: songkhya, jarg: songkhya, p: son
   dhoro d: songkhya = cl_jog_ptr(&bodlano msg, p, len);
   // Step 9 fuzz: count flags spell with ... in this error
   jodi jarg != 0 {
-    jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
+    jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && cl_arg_spec_takes_value(jarg) == mittha {
       dhoro dd: songkhya = cl_jog(&bodlano msg, "...");
     }
   }
@@ -1078,6 +1078,42 @@ kaj cl_default_if_try(cmd: songkhya, m: songkhya, jarg: songkhya, out: songkhya)
     }
     r = r + 6;
   }
+  // Step 24 audit: default_values_if(s) list (Arg ext
+  // 129..131, 6 words/entry: cond p/l, val p/l,
+  // defaults_p, defaults_n pairs). Singular entries above
+  // are checked first; upstream interleaves both kinds in
+  // one list, so mixed singular+plural order is PARTIAL.
+  r = 0;
+  jotokkhon r < cl_aw(jarg, 130) {
+    dhoro cp: songkhya = cl_w(cl_aw(jarg, 129), r);
+    dhoro cl2: songkhya = cl_w(cl_aw(jarg, 129), r + 1);
+    dhoro vp: songkhya = cl_w(cl_aw(jarg, 129), r + 2);
+    dhoro vl: songkhya = cl_w(cl_aw(jarg, 129), r + 3);
+    dhoro bodlano hit: songkhya = 0;
+    dhoro bodlano e_i: songkhya = 0;
+    jotokkhon e_i < cl_w(m, 2) {
+      dhoro e: songkhya = cl_w(cl_w(m, 1), e_i);
+      jodi cl_ptr_eq(cl_w(e, 0), cl_w(e, 1), cp, cl2) {
+        jodi vl == 0 { hit = 1; }
+        jodi cl_ptr_eq(cl_w(e, 2), cl_w(e, 3), vp, vl) { hit = 1; }
+      }
+      e_i = e_i + 1;
+    }
+    jodi hit == 1 {
+      dhoro occ: songkhya = cl_begin_occ(m);
+      dhoro dp: songkhya = cl_w(cl_aw(jarg, 129), r + 4);
+      dhoro dn: songkhya = cl_w(cl_aw(jarg, 129), r + 5);
+      dhoro bodlano di: songkhya = 0;
+      jotokkhon di < dn {
+        dhoro err: songkhya = cl_store_value(cmd, m, jarg, cl_w(dp, di), cl_w(dp, di + 1), CLAP_SOURCE_DEFAULT);
+        jodi err != 0 { ferot err; }
+        di = di + 2;
+      }
+      dhoro z1: songkhya = cl_wset(out, 0, 1);
+      ferot 0;
+    }
+    r = r + 6;
+  }
   ferot 0;
 }
 
@@ -1262,7 +1298,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
   jotokkhon scan_i < nargs {
     dhoro sarg: songkhya = cl_w(args_arr, scan_i);
     jodi cl_w(sarg, 52) > 0 { any_env = 1; }
-    jodi cl_w(sarg, 72) > 0 { any_def = 1; }
+    jodi cl_w(sarg, 72) > 0 || cl_aw(sarg, 130) > 0 { any_def = 1; }
     jodi cl_w(sarg, 38) > 0 { any_def = 1; }
     jodi cl_w(sarg, 11) > 0 { any_def = 1; }
     jodi cl_w(sarg, 9) == 0 {
@@ -1298,7 +1334,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
           dhoro bodlano has_def: songkhya = 0;
           jodi cl_w(jarg, 38) > 0 { has_def = 1; }
           jodi cl_w(jarg, 11) > 0 { has_def = 1; }
-          jodi cl_w(jarg, 72) > 0 { has_def = 1; }
+          jodi cl_w(jarg, 72) > 0 || cl_aw(jarg, 130) > 0 { has_def = 1; }
           jodi cl_w(jarg, 9) == 0 {
             jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT { has_def = 1; }
             jodi cl_w(jarg, 12) == CLAP_ACTION_SET_TRUE { has_def = 1; }
@@ -1318,7 +1354,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
     dhoro bodlano could_apply: songkhya = 0;
     jodi cl_w(jarg, 52) > 0 { could_apply = 1; }
     jodi phase == 1 {
-      jodi cl_w(jarg, 72) > 0 { could_apply = 1; }
+      jodi cl_w(jarg, 72) > 0 || cl_aw(jarg, 130) > 0 { could_apply = 1; }
       jodi cl_w(jarg, 38) > 0 { could_apply = 1; }
       jodi cl_w(jarg, 11) > 0 { could_apply = 1; }
       jodi cl_w(jarg, 9) == 0 {
@@ -1347,7 +1383,7 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
       dhoro bodlano dif_applied: songkhya = 0;
       jodi from_env == 0 {
         jodi phase == 1 {
-          jodi cl_w(jarg, 72) > 0 {
+          jodi cl_w(jarg, 72) > 0 || cl_aw(jarg, 130) > 0 {
             dhoro dif_out: songkhya = cl_buf_notun(2);
             dhoro dif_err: songkhya = cl_default_if_try(cmd, m, jarg, dif_out);
             jodi dif_err != 0 {
@@ -1513,6 +1549,10 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
   // pick leaf reports the root's missing args, not pick's
   // required group.
   jodi cl_w(cmd, 56) == 1 {
+    jodi cl_w(m, 7) != 0 { ferot 0; }
+  }
+  // Step 24 audit: explicit subcommand_negates_reqs
+  jodi cl_cw(cmd, 130) == 1 {
     jodi cl_w(m, 7) != 0 { ferot 0; }
   }
   // missing required set: required, requires, required_unless,
@@ -2198,6 +2238,36 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
   }
   ferot 0;
 }
+// Step 24 fuzz r13: Count with explicit num_args(0..=1)
+// accepts an equals value (--quiet=3 / -q=3): validated
+// as u8 and stored Set-like (last occurrence wins, one
+// value/occurrence), like its default_missing store.
+kaj cl_store_count_value(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkhya) -> songkhya {
+  dhoro pe: songkhya = cl_pending_run_verify(cmd, m);
+  jodi pe != 0 { ferot pe; }
+  dhoro occ: songkhya = cl_begin_occ(m);
+  dhoro bodlano w: songkhya = 0;
+  dhoro bodlano ri: songkhya = 0;
+  jotokkhon ri < cl_w(m, 2) {
+    dhoro e: songkhya = cl_w(cl_w(m, 1), ri);
+    dhoro bodlano drop: songkhya = 0;
+    jodi cl_ptr_eq(cl_w(e, 0), cl_w(e, 1), cl_w(jarg, 0), cl_w(jarg, 1)) {
+      jodi cl_w(e, 4) == CLAP_SOURCE_COMMAND_LINE { drop = 1; }
+    }
+    jodi drop == 0 {
+      dhoro z: songkhya = cl_wset(cl_w(m, 1), w, e);
+      w = w + 1;
+    }
+    ri = ri + 1;
+  }
+  dhoro zw: songkhya = cl_wset(m, 2, w);
+  dhoro zd: songkhya = cl_pres_dirty(m);
+  dhoro err: songkhya = cl_store_one(cmd, m, jarg, val_p, val_l, CLAP_SOURCE_COMMAND_LINE);
+  jodi err != 0 { ferot err; }
+  jodi cl_w(m, 10) != 0 { ferot cl_w(m, 10); }
+  dhoro zc: songkhya = cl_pending_clear(m);
+  ferot 0;
+}
 kaj cl_store_flag(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
   // Step 10 fuzz: flags react immediately upstream; a prior
   // pending error resolves first, a multiple-occurrence error
@@ -2383,6 +2453,7 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
   // empty bin name, so the applet prefix is the applet name
   // alone ("ls ...", not "busybox ls ...")
   dhoro bodlano parent_empty: songkhya = 0;
+  jodi cl_cw(parent, 142) == 1 { parent_empty = 1; }
   jodi cl_w(parent, 62) == 1 {
     jodi cl_w(parent, 31) == 1 {
       jodi cl_w(parent, 17) == 0 {
@@ -2440,7 +2511,9 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
   jodi parent_empty == 1 {
     dhoro vc0: songkhya = cl_jog_ptr(&bodlano vout, cl_w(sub, 0), cl_w(sub, 1));
   } nahole {
-    jodi cl_cw(parent, 88) > 0 {
+    jodi cl_cw(parent, 129) > 0 {
+      dhoro va: songkhya = cl_jog_ptr(&bodlano vout, cl_cw(parent, 128), cl_cw(parent, 129));
+    } nahole jodi cl_cw(parent, 88) > 0 {
       dhoro va: songkhya = cl_jog_ptr(&bodlano vout, cl_cw(parent, 87), cl_cw(parent, 88));
     } nahole {
       dhoro va: songkhya = cl_jog_ptr(&bodlano vout, cl_w(parent, 0), cl_w(parent, 1));
@@ -3131,6 +3204,11 @@ kaj cl_inject_globals_scan(parent: songkhya, sub: songkhya, scan: songkhya) -> s
   // disable_colored_help are global settings upstream
   jodi cl_cw(parent, 122) == 1 { dhoro zd22: songkhya = cl_cwset(sub, 122, 1); }
   jodi cl_cw(parent, 123) == 1 { dhoro zd23: songkhya = cl_cwset(sub, 123, 1); }
+  // Step 24 audit: help_expected / next_line_help /
+  // hide_possible_values are global settings upstream
+  jodi cl_cw(parent, 131) == 1 { dhoro zd24: songkhya = cl_cwset(sub, 131, 1); }
+  jodi cl_cw(parent, 135) == 1 { dhoro zd25: songkhya = cl_cwset(sub, 135, 1); }
+  jodi cl_cw(parent, 136) == 1 { dhoro zd26: songkhya = cl_cwset(sub, 136, 1); }
   ferot 0;
 }
 kaj cl_has_cli(m: songkhya, id_p: songkhya, id_l: songkhya) -> bul {

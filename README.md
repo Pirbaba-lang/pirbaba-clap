@@ -7,7 +7,7 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 23 (package 0.28.0, signed
+**Status: Step 24 (package 0.29.0, signed
 in the hosted registry; requires Pirbaba >= 0.13.1)
 — fuzz round 12 4200/4200 both seeds + dynamic
 7000/7000 + locale 600/600, regression 5123/5123
@@ -147,7 +147,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.28.0
+pirbaba add clap@0.29.0
 pirbaba fetch && pirbaba build
 ```
 

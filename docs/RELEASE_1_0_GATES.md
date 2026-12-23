@@ -3,9 +3,10 @@
 Status: Step 9 audit, Step 10 burn-down, Step 11
 evidence pack, Step 12 + remainder burn-down, Step 13,
 Step 14 + remainder, Step 15 + residue, Step 16,
-0.13 re-pin (2026-12-22), package 0.21.0 is the
-API-freeze candidate (clap package 0.21.0; Pirbaba
-compiler 0.13.1, floor >= 0.13.1).
+0.13 re-pin (2026-12-22), Steps 18-24 since; package
+0.28.0 is the current API-freeze candidate (Pirbaba
+compiler 0.13.1, floor >= 0.13.1). Step 24 audit
+counts are in PARITY.md; verdict unchanged.
 **Verdict: NOT_READY for 1.0.**
 Version stays 0.x until the user rules 1.0; this document
 is the checklist that ruling will be made against.

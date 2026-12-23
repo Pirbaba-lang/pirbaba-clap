@@ -119,7 +119,7 @@ id in the same command.
 | `type` | string | `string` (default), `i64`, `u64`, `f64`, `bool`, `bool_value`, `count`, `os_string`, `path_buf`, `value_enum` |
 | `action` | string | `set`, `append`, `count`, `set_true`, `set_false`; must agree with `type` (`set_true`/`set_false` need `bool`, `count` needs `count`, `append`/`set` reject `bool`/`count`) |
 | `vec` | bool | derive `Vec<T>` field: implies `action = "append"` (Vec args below) |
-| `short` | string | exactly one character; `"-"` is a schema error (upstream debug-asserts ``short option name cannot be `-` ``), `"="` is legal (`-=` flag, `-=v` value) |
+| `short` | string | exactly one Unicode character (multibyte legal, e.g. `"é"`, `"ক"`; Step 24 — was a byte-length check); `"-"` is a schema error (upstream debug-asserts ``short option name cannot be `-` ``), `"="` is legal (`-=` flag, `-=v` value) |
 | `long` | string | long name without `--`; non-empty, no leading `-`, `=` or spaces |
 | `no_long` | bool | suppress the auto-long (short-only arg) |
 | `positional` | bool | positional arg; suppresses auto-long |
@@ -248,7 +248,7 @@ does.
 |---|---|---|
 | `num_args` | int | exact value count (not negative) |
 | `num_args_min` / `num_args_max` | int | value count range (`min <= max`) |
-| `value_delimiter` | string | exactly one character; splits values |
+| `value_delimiter` | string | exactly one Unicode character (multibyte legal; Step 24); splits values |
 
 `num_args` must not combine with `num_args_min`/`num_args_max`.
 Positive counts and `value_delimiter` reject `bool`/`count`
