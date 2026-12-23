@@ -272,7 +272,7 @@ run env-name-equals-flood env "OS_NAME=$(head -c 20000 /dev/zero | tr '\0' '=')"
 run env-name-dashdash env OS_NAME=--help $O
 run env-name-newline-ansi env "OS_NAME=$(printf 'a\n\033[31mb')" $O
 run env-both-invalid-utf8 env "OS_NAME=$(printf '\377')" "OS_PATH=$(printf '\377')" $O
-run env-name-invalid-overridden env "OS_NAME=$(printf '\377')" $O --name ok
+run env-name-invalid-utf8-overridden env "OS_NAME=$(printf '\377')" $O --name ok
 # --- unicode / control argv edges ---
 run zwj-val $D -n "👨‍👩‍👧‍👦"
 run bidi-val $D -n "$(printf 'a\342\200\256b')"
