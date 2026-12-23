@@ -33,14 +33,18 @@ A TOML subset, one `key = value` per line:
   - string list: `["a", "b"]`
   - Singular reference/alias keys (`alias`, `visible_alias`,
     `conflicts`, `requires`, `overrides_with`,
-    `required_unless_present`, `default_value_if`, `use_shared`)
+    `required_unless_present`, `default_value_if`,
+    `default_values_if`, `default_values_ifs`, `group`,
+    `arg`, `use_shared`)
     accept one string or a string list; a single string may
     carry comma-separated ids (`conflicts = "a,b"`).
   - Plural list keys (`aliases`, `visible_aliases`, `defaults`,
     `defaults_os`, `variants`, `possible`, `args`,
     `conflicts_with_all`, `requires_all`,
     `required_unless_present_any`,
-    `required_unless_present_all`) require a list.
+    `required_unless_present_all`, `value_names`,
+    `short_aliases`, `visible_short_aliases`, `groups`,
+    `external_subcommand_possible_values`) require a list.
   - Everything else is a string, so `default = 1` and
     `name = true` are errors, as are `required = "yes"` and
     `num_args = "two"`.
@@ -101,8 +105,32 @@ nothing there (it hides a subcommand from help).
 | `hide` | bool | hide subcommand from help |
 | `external_subcommand` | bool | unknown subcommand names capture raw args (External subcommands below) |
 | `multicall` | bool | dispatch on argv[0] basename to a subcommand (Multicall below) |
+| `override_help` | string | replace generated help, short and long (Step 25; trimmed, final newline added; `""` renders one newline) |
+| `display_name` | string | version/template name override (Step 25; non-empty; usage keeps bin/name, subcommands inherit `<display>-<sub>`) |
+| `subcommand_negates_reqs` | bool | a present subcommand negates required args (Step 25) |
+| `help_expected` | bool | every arg needs help/long_help, propagates (Step 25) |
+| `next_line_help` | bool | global next-line help, propagates (Step 25 command form) |
+| `hide_possible_values` | bool | global hide possible values, propagates (Step 25 command form) |
+| `dont_collapse_args_in_usage` | bool | deprecated upstream no-op, accepted for parity (Step 25) |
+| `allow_hyphen_values` | bool | deprecated command form: all args allow hyphen values (Step 25) |
+| `trailing_var_arg` | bool | deprecated command form: last positional captures the rest (Step 25) |
+| `external_subcommand_value_parser` | string | validate external-subcommand raw args with this parser (Step 25; names below; implies `external_subcommand`, emitted last so it wins over `external_subcommand = false`; pair with `external_subcommand = true` for the `external_args` capture field) |
+| `external_subcommand_possible_values` | list | allowed values when the external parser is `"possible_values"` (Step 25; required with that spelling, rejected without it) |
 | `use_shared` | string-or-list | shared groups to expand here |
 | `parent` | string | subcommand only: name of the enclosing `[[subcommand]]` (nested subcommands below); rejected at the root |
+
+Not schema keys (Step 25 audit of the Step 24 builder
+additions): `defer` and `mut_subcommand`/`mut_subcommands`
+take callbacks, and the `is_*_set` batch plus
+`ValueParser::type_id` are introspection getters — none
+has a TOML form. Bulk `aliases`/`visible_aliases` were
+already list keys; generated code intentionally keeps
+the singular `alias(...)` calls so old schemas stay
+byte-identical. Bulk `groups`/`subcommands` builder
+forms are already the `[[group]]`/`[[subcommand]]`
+sections. `external_subcommand_value_parser` accepts
+the `value_parser` names above plus `possible_values`
+(with `external_subcommand_possible_values`).
 
 ## Arg keys
 
@@ -127,6 +155,13 @@ id in the same command.
 | `last` | bool | positional after `--`; multi-value like derive `Vec` + `last` (`num_args` defaults to `0..`) |
 | `trailing_var_arg` | bool | trailing positional capturing the rest (multi-value) |
 | `value_name` | string | value placeholder (non-empty); default is the uppercased id (`my_arg` → `MY_ARG`), matching clap derive |
+| `value_names` | list | value placeholders, bulk form (Step 25; non-empty items, value-taking args only; suppresses the auto `value_name` default and replaces an explicit `value_name` when both are set) |
+| `short_alias` / `visible_short_alias` | string | short alias, exactly one Unicode character, never `"-"` (Step 25; same rule as `short`) |
+| `short_aliases` / `visible_short_aliases` | list | bulk short aliases (Step 25; each item one character, never `"-"`) |
+| `group` | string-or-list | group membership by id (Step 25; unknown ids materialise a group upstream, so they are not codegen-validated; an explicit `[[group]]` with the same id is reused) |
+| `groups` | list | bulk group membership (Step 25; same materialisation rule) |
+| `raw` | bool | raw last positional (Step 25; builder `raw` sets `last` + `allow_hyphen_values` + `num_args 1..` when unset; positional shape, multi-value, no long/short, emitted after the other shape keys so it wins over `last = false`) |
+| `number_of_values` | int | deprecated `num_args` spelling (Step 25; not negative, must not combine with `num_args`/`num_args_min`/`num_args_max`; `> 1` is multi-value) |
 | `help` / `long_help` | string | help text |
 | `help_heading` | string | help section heading |
 | `display_order` | int | help ordering (not negative) |
@@ -175,13 +210,14 @@ matching command names. `long` combined with
 | `default_missing_values_os` | list | OS-string spelling of `default_missing_values` (Step 23) |
 | `env_os` | string | OS-string spelling of `env` (Step 23; wins over `env` when both set) |
 | `default_value_if` | string-or-list | `"cond=value:default"` or `"cond:default"`; `cond` must be a known id in the same command |
+| `default_values_if` / `default_values_ifs` | string-or-list | packed `"cond=value:v1,v2"` or `"cond:v1,v2"` (Step 25; `cond` validated like `default_value_if`, values must parse as `type` and canonicalise on `value_enum`; values may contain `:` after the first, never `,`; `"cond:"` is one empty value; an item with more than one value requires a multi-value arg; `default_values_if` items emit before `default_values_ifs` items, first hit wins; a conditional default does not count as supplied for `_present`) |
 | `possible` | list | allowed values |
 | `variants` | list | `value_enum` variant names (required for that type) |
 | `ignore_case` | bool | case-insensitive possible/variant match |
 | `rename_all` | string | variant casing: `camelCase`, `kebab-case`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `snake_case`, `lower`, `UPPER`, `verbatim` (spelling permissive; `screaming-kebab-case` is an error) |
 | `min` / `max` | int | ranged parser bounds for `i64`/`u64` (both or neither, `min <= max`, `u64` bounds not negative; Step 23: `u64` bounds accept the full unsigned range up to `18446744073709551615`, above that is a clean key-named error, and a bound above the `i64` range on `type = "i64"` is a schema error) |
 | `env` | string | environment variable fallback (non-empty) |
-| `value_parser` | string | `string`, `non_empty`, `non_empty_string`, `bool`, `boolish`, `i64`, `u64`, `f64`, `os_string`, `path_buf` |
+| `value_parser` | string | `string`, `string_parser`, `non_empty`, `non_empty_string`, `bool`, `bool_parser`, `boolish`, `i64`, `u64`, `f64`, `os_string`, `path_buf`, `possible_values` (Step 25: `*_parser` are the `ValueParser` constructor spellings, CL54; `possible_values` builds `ValueParser::possible_values` from the `possible` list — required with that spelling — instead of per-item `possible_value` lines; ranged parsers stay `type` + `min`/`max`) |
 | `value_hint` | string | `file`, `dir`, `any_path`, `executable`, `command`, `username`, `hostname`, `url`, `email` |
 | `allow_hyphen_values` | bool | values may start with `-` |
 | `allow_negative_numbers` | bool | negative numbers as values |
@@ -269,11 +305,14 @@ emit one `num_args_range(min, max)` call.
 | key | type | effect |
 |---|---|---|
 | `id` | string | group id (required, identifier, unique in command, no arg-id collision) |
-| `args` | list | member arg ids (required, must exist in the same command) |
+| `args` | list | member arg ids (required unless `arg` is set, must exist in the same command) |
+| `arg` | string-or-list | singular member form (Step 25; emitted after `args`) |
 | `required` | bool | one member is required |
 | `multiple` | bool | several members may be present |
 | `conflicts` | string-or-list | conflicts with arg/group ids |
 | `requires` | string-or-list | requires arg/group ids |
+| `conflicts_with_all` | list | bulk conflicts (Step 25; targets validated) |
+| `requires_all` | list | bulk requires (Step 25; targets validated) |
 
 ## Variant overlays
 

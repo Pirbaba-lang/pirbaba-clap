@@ -7,17 +7,19 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 24 (package 0.29.0, signed
+**Status: Step 25 (package 0.30.0, signed
 in the hosted registry; requires Pirbaba >= 0.13.1)
-— fuzz round 12 4200/4200 both seeds + dynamic
-7000/7000 + locale 600/600, regression 5123/5123
-re-run; deferred API closed (flatten_help render
-slice, _os family, mut_args/mut_group, singular
-derive keys, get_styles + Styles plain/styled +
-slot getters); robustness 763 -> 781 shapes; perf
-Ir medium parse -15%/error -13%, large parse
--16%; in-binary 1115/1115, run_tests pass=189
-fail=0, api-docs 752/0 on Pirbaba 0.13.1.
+— MISSING-21 API closed (audit 378 = 289 DONE /
+89 PARTIAL / 0 MISSING), derive schema keys for
+the Step 24 surface (old schemas byte-identical),
+large-man/fish/styled-flatten residue fixed;
+fuzz round 14 4200/4200 both seeds + dynamic
+8400/8400 / 8399/8400 (one upstream panic
+itemised) + locale 600/600, regression 5123/5123;
+perf Ir medium build -38%/parse -14%/error -27%/
+man -44%, large man -90%; in-binary 1282/1282,
+run_tests pass=218 fail=0, robustness 781/781,
+api-docs 1055/0 on Pirbaba 0.13.1.
 Prebuilt still blocked (CL51). 1.0 verdict still
 NOT_READY (docs/RELEASE_1_0_GATES.md).**
 This is
@@ -147,7 +149,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.29.0
+pirbaba add clap@0.30.0
 pirbaba fetch && pirbaba build
 ```
 

@@ -109,6 +109,44 @@ sthir CLAP_SOURCE_COMMAND_LINE: songkhya = 1;
 sthir CLAP_SOURCE_DEFAULT: songkhya = 2;
 sthir CLAP_SOURCE_ENV: songkhya = 3;
 sthir utso_poribesh: songkhya = 3;
+// Step 25: error context kinds (clap error::ContextKind, all
+// 17 upstream kinds in upstream declaration order) and
+// context value types (clap error::ContextValue variants).
+// Pirbaba has no enum payloads, so kind/value travel as
+// words (the CLAP_ERR_* pattern above).
+sthir CLAP_CTX_INVALID_SUBCOMMAND: songkhya = 0;
+sthir CLAP_CTX_INVALID_ARG: songkhya = 1;
+sthir CLAP_CTX_PRIOR_ARG: songkhya = 2;
+sthir CLAP_CTX_VALID_SUBCOMMAND: songkhya = 3;
+sthir CLAP_CTX_VALID_VALUE: songkhya = 4;
+sthir CLAP_CTX_INVALID_VALUE: songkhya = 5;
+sthir CLAP_CTX_ACTUAL_NUM_VALUES: songkhya = 6;
+sthir CLAP_CTX_EXPECTED_NUM_VALUES: songkhya = 7;
+sthir CLAP_CTX_MIN_VALUES: songkhya = 8;
+sthir CLAP_CTX_SUGGESTED_COMMAND: songkhya = 9;
+sthir CLAP_CTX_SUGGESTED_SUBCOMMAND: songkhya = 10;
+sthir CLAP_CTX_SUGGESTED_ARG: songkhya = 11;
+sthir CLAP_CTX_SUGGESTED_VALUE: songkhya = 12;
+sthir CLAP_CTX_TRAILING_ARG: songkhya = 13;
+sthir CLAP_CTX_SUGGESTED: songkhya = 14;
+sthir CLAP_CTX_USAGE: songkhya = 15;
+sthir CLAP_CTX_CUSTOM: songkhya = 16;
+sthir prosongo_bhul_jukti: songkhya = 1;
+sthir prosongo_bhul_man: songkhya = 5;
+sthir prosongo_babohar: songkhya = 15;
+sthir CLAP_CTXVAL_NONE: songkhya = 0;
+sthir CLAP_CTXVAL_BOOL: songkhya = 1;
+sthir CLAP_CTXVAL_STRING: songkhya = 2;
+sthir CLAP_CTXVAL_STRINGS: songkhya = 3;
+sthir CLAP_CTXVAL_STYLED: songkhya = 4;
+sthir CLAP_CTXVAL_STYLEDS: songkhya = 5;
+sthir CLAP_CTXVAL_NUMBER: songkhya = 6;
+// error formatters (clap error::RichFormatter/KindFormatter;
+// generic apply<EF> has no Pirbaba spelling, kind word here)
+sthir CLAP_FORMATTER_RICH: songkhya = 0;
+sthir CLAP_FORMATTER_KIND: songkhya = 1;
+sthir sajano_somriddho: songkhya = 0;
+sthir sajano_dhoron: songkhya = 1;
 
 // CL52 split: `st` was `gopon` (file-private) in the single-
 // file library. Pirbaba field privacy is per defining file
@@ -129,6 +167,8 @@ kathamo ValueEnum { st: songkhya }
 kathamo OsString { st: songkhya }
 kathamo CompletionCandidate { st: songkhya }
 kathamo ValueParser { st: songkhya }
+// Step 25: PossibleValue handle (clap builder::PossibleValue)
+kathamo PossibleValue { st: songkhya }
 // Step 13: no render/parse-in-flight globals. Colour mode,
 // Styles and sequence-width mode are read from the Command
 // being rendered/parsed (words 43/63/65, propagated to
@@ -337,6 +377,8 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 // Command (ext) Step 24: 140 allow_hyphen_values
 //  (deprecated command form) 141 trailing_var_arg
 //  (deprecated command form)
+// Command (ext) Step 25 fuzz r14: 143 external parser
+//  possible-values header triple (p/n/cap, pairs)
 // CompletionCandidate (12 words): 0 val_p 1 val_l 2 help_p
 //  3 help_l 4 id_p 5 id_l 6 tag_p 7 tag_l 8 order 9 hidden
 //  10 order_set 11 reserved
@@ -372,7 +414,20 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 //  11 delimiter continuation (Step 17: 1 = not the first
 //  segment of its raw token, so raw-value counts for
 //  num_args skip it; upstream verifies before the split)
-// ClapError: 0 kind 1 msg_p 2 msg_l 3 exit_code 4 to_stderr
+// ClapError (16 words, Step 25): 0 kind 1 msg_p 2 msg_l
+//  3 exit_code 4 to_stderr 5 cmd 6 context holder (0 = none;
+//  holder words 0/1/2 = entry array p/n/cap, entries 6 words:
+//  ctx kind, value type, val_p, val_l, num, strings holder)
+//  7 formatter (CLAP_FORMATTER_*) 8 state (0 preformatted
+//  parse/Command::error message, 1 raw unformatted, 2
+//  context-driven Error::new, 3 raw after format()) 9 raw_p
+//  10 raw_l 11 help_flag_p 12 help_flag_l (0 = no help flag)
+//  13 flags (bit0 help_flag known, bit1 context mutated on a
+//  preformatted error: render from context) 14/15 reserved
+// PossibleValue: 0 name_p 1 name_l 2 help_p 3 help_l
+//  (help_p 0 = no help; empty help is a real help) 4 hide
+//  5 aliases_p 6 aliases_n 7 aliases_cap (ptr/len pairs;
+//  upstream aliases are hidden-only)
 // Man: 0 cmd 1 title_p 2 title_l 3 section_p 4 section_l
 //  5 date_p 6 date_l 7 source_p 8 source_l 9 manual_p 10 manual_l
 
@@ -751,15 +806,16 @@ kaj cl_fldset(buf: songkhya, idx: songkhya, v: songkhya, slot: songkhya) -> song
     // 80..131) for the API-shape fields above; handles are
     // process-local, no persisted layout to migrate.
     // Step 24 audit: 64 words (80..143).
-    dhoro bodlano words: songkhya = 64;
-    ext = cl_bump_alloc(words * 8);
-    jodi ext != 0 {
-      dhoro bodlano zi: songkhya = 0;
-      jotokkhon zi < words {
-        dhoro zz: songkhya = cl_wset(ext, zi, 0);
-        zi = zi + 1;
-      }
-    }
+    // Step 25 perf: no zeroing loop. The extension always
+    // comes from cl_bump_alloc (permanent bump, never the
+    // arena epoch): anonymous-mmap chunk pages are kernel-
+    // zero and each offset is handed out exactly once and
+    // never reused, the same proof cl_buf_notun relies on
+    // with the arena off. The 64-word loop was the single
+    // largest self-Ir item in medium build (value_name
+    // materialises the extension on every Arg since
+    // Step 24).
+    ext = cl_bump_alloc(64 * 8);
     jodi ext == 0 { ferot 0; }
     dhoro z: songkhya = cl_wset(buf, slot, ext);
   }
@@ -1418,6 +1474,17 @@ shorashori kaj cl_has_long_flag(sub: songkhya) -> bul {
 shorashori kaj cl_arg_has_long(jarg: songkhya) -> bul {
   jodi jarg == 0 { ferot mittha; }
   jodi cl_w(jarg, 2) != 0 { ferot sotto; }
+  ferot mittha;
+}
+// Step 25 perf: cl_arg_is_positional's exact predicate as
+// direct word reads, for slot-scan loops that called
+// cl_arg_slot on every arg (47 Ir/call, mostly to learn
+// "not positional", slot -2). Callers gate the cl_arg_slot
+// call on this; non-positionals never match a slot >= -1,
+// and every slot loop here starts at -1.
+shorashori kaj cl_maybe_positional(jarg: songkhya) -> bul {
+  jodi cl_w(jarg, 13) >= 0 { ferot sotto; }
+  jodi cl_w(jarg, 2) == 0 { jodi cl_w(jarg, 4) == 0 { ferot sotto; } }
   ferot mittha;
 }
 // Full unicode-width 0.2.3 per-char table (Step 6 C): every

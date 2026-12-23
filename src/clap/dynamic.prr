@@ -94,6 +94,136 @@ bastobayon ArgMatches {
   }
   kaj ghotona_sorao(&bodlano ami, id: &lekha) -> songkhya { ferot ami.remove_occurrences(id); }
   কাজ ঘটনা_সরাও(&বদলানো আমি, id: &লেখা) -> সংখ্যা { ফেরত আমি.remove_occurrences(id); }
+  // ---- Step 25: remaining ArgMatches try_* (upstream
+  // Result<_, MatchesError> shapes). Pirbaba spelling is the
+  // tri-state code of try_get_one/try_contains_id: -1 unknown
+  // id (upstream debug-build UnknownArgument; release builds
+  // return Ok(None/false) instead -- documented divergence,
+  // same as the existing try_* family), 0 known-but-absent,
+  // otherwise the count / 1. String forms copy values like
+  // get_many (raw bytes preserved); typed downcast forms are
+  // try_remove_one_i64/u64/f64/bool/os in macros.prr.
+  // try_clear_id: 1 values were present and cleared, 0 known
+  // absent, -1 unknown (upstream try_clear_id; clearing a
+  // group id drops only the group entries, members stay)
+  kaj try_clear_id(&bodlano ami, id: &lekha) -> songkhya {
+    jodi ami.contains_id(id) {
+      dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+      ferot 1;
+    }
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+    ferot 0 - 1;
+  }
+  kaj id_muchho_chesta(&bodlano ami, id: &lekha) -> songkhya { ferot ami.try_clear_id(id); }
+  কাজ আইডি_মুছো_চেষ্টা(&বদলানো আমি, id: &লেখা) -> সংখ্যা { ফেরত আমি.try_clear_id(id); }
+  // try_get_occurrences: flattened values copied to out,
+  // return value count, -1 unknown; occurrence structure is
+  // try_get_occurrences_count + get_occurrence_count/at
+  kaj try_get_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    ferot ami.get_many(id, out);
+  }
+  kaj ghotona_nao_chesta(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.try_get_occurrences(id, out);
+  }
+  // occurrence count, -1 unknown, 0 absent (a present
+  // valueless occurrence counts 1, upstream Some([[]]))
+  kaj try_get_occurrences_count(&ami, id: &lekha) -> songkhya {
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    ferot ami.get_occurrences_count(id);
+  }
+  kaj ghotona_sonkha_chesta(&ami, id: &lekha) -> songkhya { ferot ami.try_get_occurrences_count(id); }
+  কাজ ঘটনা_সংখ্যা_চেষ্টা(&আমি, id: &লেখা) -> সংখ্যা { ফেরত আমি.try_get_occurrences_count(id); }
+  // try_get_raw: raw (OsString) values copied to out as
+  // bytes, return count, -1 unknown (typed values read back
+  // as their raw spelling, upstream try_get_raw)
+  kaj try_get_raw(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) == mittha {
+      jodi ami.contains_id(id) == mittha { ferot 0 - 1; }
+    }
+    ferot ami.get_many(id, out);
+  }
+  kaj kacha_nao_chesta(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.try_get_raw(id, out);
+  }
+  // try_get_raw_occurrences: flattened raw values to out,
+  // return value count, -1 unknown; structure via
+  // try_get_raw_occurrences_count + get_occurrence_count/at
+  kaj try_get_raw_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.try_get_raw(id, out);
+  }
+  kaj kacha_ghotona_nao_chesta(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.try_get_raw_occurrences(id, out);
+  }
+  kaj try_get_raw_occurrences_count(&ami, id: &lekha) -> songkhya {
+    ferot ami.try_get_occurrences_count(id);
+  }
+  kaj kacha_ghotona_sonkha_chesta(&ami, id: &lekha) -> songkhya {
+    ferot ami.try_get_raw_occurrences_count(id);
+  }
+  কাজ কাঁচা_ঘটনা_সংখ্যা_চেষ্টা(&আমি, id: &লেখা) -> সংখ্যা {
+    ফেরত আমি.try_get_raw_occurrences_count(id);
+  }
+  // try_remove_one: 1 removed (last value copied to out,
+  // the remove_one spelling), 0 absent, -1 unknown
+  kaj try_remove_one(&bodlano ami, id: &lekha, out: &bodlano nijlekha) -> songkhya {
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    jodi ami.remove_one(id, out) { ferot 1; }
+    // present-only placeholder: entries exist, no value;
+    // upstream removes and returns the stored value, a
+    // valueless occurrence has none to copy here
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot 1;
+  }
+  kaj ekta_sorao_chesta(&bodlano ami, id: &lekha, out: &bodlano nijlekha) -> songkhya {
+    ferot ami.try_remove_one(id, out);
+  }
+  কাজ একটা_সরাও_চেষ্টা(&বদলানো আমি, id: &লেখা, out: &বদলানো নিজলেখা) -> সংখ্যা {
+    ধরো বদলানো tmp: nijlekha = nijlekha_notun();
+    ধরো t0: সংখ্যা = nijlekha_shuru(&বদলানো tmp);
+    ধরো r: সংখ্যা = আমি.try_remove_one(id, &বদলানো tmp);
+    ধরো n: সংখ্যা = cl_nij_to_bn(out, &tmp);
+    ধরো fr: সংখ্যা = nijlekha_mukto(&বদলানো tmp);
+    ফেরত r;
+  }
+  // try_remove_many: values copied to out and removed,
+  // return count, -1 unknown, 0 absent (a present valueless
+  // occurrence also returns 0; try_contains_id tells apart)
+  kaj try_remove_many(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro n: songkhya = ami.get_many(id, out);
+    dhoro r: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot n;
+  }
+  kaj onek_sorao_chesta(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.try_remove_many(id, out);
+  }
+  // try_remove_occurrences: flattened values copied to out,
+  // entries removed, return occurrence count, -1 unknown,
+  // 0 absent
+  kaj try_remove_occurrences(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro occ: songkhya = ami.get_occurrences_count(id);
+    dhoro n: songkhya = ami.get_many(id, out);
+    dhoro r: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot occ;
+  }
+  kaj ghotona_sorao_chesta(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya {
+    ferot ami.try_remove_occurrences(id, out);
+  }
 }
 
 // ---- dynamic completions (Step 5 A, clap_complete dynamic) ----
@@ -2364,6 +2494,18 @@ kaj cl_poss_ensure_value(jarg: songkhya, v: &lekha) -> songkhya {
   dhoro z: songkhya = cl_poss_meta_ensure(jarg);
   ferot cl_poss_count(jarg) - 1;
 }
+// Step 25 ptr/len form of cl_poss_ensure_value (handle attach)
+kaj cl_poss_ensure_value_ptr(jarg: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cl_poss_count(jarg) {
+    jodi cl_ptr_eq(cl_w(cl_w(jarg, 14), i * 2), cl_w(cl_w(jarg, 14), i * 2 + 1), p, len) { ferot i; }
+    i = i + 1;
+  }
+  dhoro a: songkhya = cl_push3(jarg, 14, cl_dup(p, len));
+  dhoro b: songkhya = cl_push3(jarg, 14, len);
+  dhoro z: songkhya = cl_poss_meta_ensure(jarg);
+  ferot cl_poss_count(jarg) - 1;
+}
 kaj cl_poss_alias_push(jarg: songkhya, idx: songkhya, alias: &lekha, visible: songkhya) -> songkhya {
   dhoro a: songkhya = cl_push3(jarg, 77, idx);
   dhoro b: songkhya = cl_push3(jarg, 77, cl_dup_lekha(alias));
@@ -2443,6 +2585,154 @@ bastobayon ValueEnum {
   kaj variant_count(&ami) -> songkhya { ferot cl_w(ami.st, 3) / 2; }
 }
 kaj value_enum_notun(name: &lekha) -> ValueEnum { ferot ValueEnum::notun(name); }
+// ---- Step 25: PossibleValue handle (clap
+// builder::PossibleValue). Buffer layout in core.prr.
+// help("") is a real help (ptr set, len 0); help_reset is
+// upstream help(None). alias_reset is upstream alias(None)
+// (clears every alias). Aliases are hidden-only upstream.
+kaj cl_possible_value_buf(name: &lekha) -> songkhya {
+  ferot cl_handle_buf(8, name);
+}
+bastobayon PossibleValue {
+  kaj notun(name: &lekha) -> PossibleValue { ferot PossibleValue { st: cl_possible_value_buf(name) }; }
+  kaj new(name: &lekha) -> PossibleValue { ferot PossibleValue { st: cl_possible_value_buf(name) }; }
+  কাজ নতুন(name: &লেখা) -> PossibleValue { ফেরত PossibleValue::notun(name); }
+  kaj help(&bodlano ami, help: &lekha) -> PossibleValue {
+    dhoro a: songkhya = cl_wset(ami.st, 2, cl_dup_lekha(help));
+    dhoro b: songkhya = cl_wset(ami.st, 3, help.doirgho());
+    ferot PossibleValue { st: ami.st };
+  }
+  kaj sahajjo(&bodlano ami, help: &lekha) -> PossibleValue { ferot ami.help(help); }
+  কাজ সাহায্য(&বদলানো আমি, help: &লেখা) -> PossibleValue { ফেরত আমি.help(help); }
+  // upstream help(None): clear the help text
+  kaj help_reset(&bodlano ami) -> PossibleValue {
+    dhoro a: songkhya = cl_wset(ami.st, 2, 0);
+    dhoro b: songkhya = cl_wset(ami.st, 3, 0);
+    ferot PossibleValue { st: ami.st };
+  }
+  kaj sahajjo_muchho(&bodlano ami) -> PossibleValue { ferot ami.help_reset(); }
+  কাজ সাহায্য_মুছো(&বদলানো আমি) -> PossibleValue { ফেরত আমি.help_reset(); }
+  kaj hide(&bodlano ami, v: bul) -> PossibleValue {
+    dhoro bodlano x: songkhya = 0; jodi v { x = 1; }
+    dhoro z: songkhya = cl_wset(ami.st, 4, x);
+    ferot PossibleValue { st: ami.st };
+  }
+  kaj lukao(&bodlano ami, v: bul) -> PossibleValue { ferot ami.hide(v); }
+  কাজ লুকাও(&বদলানো আমি, v: বুল) -> PossibleValue { ফেরত আমি.hide(v); }
+  kaj alias(&bodlano ami, alias: &lekha) -> PossibleValue {
+    dhoro a: songkhya = cl_push3(ami.st, 5, cl_dup_lekha(alias));
+    dhoro b: songkhya = cl_push3(ami.st, 5, alias.doirgho());
+    ferot PossibleValue { st: ami.st };
+  }
+  kaj uponam(&bodlano ami, alias: &lekha) -> PossibleValue { ferot ami.alias(alias); }
+  কাজ উপনাম(&বদলানো আমি, alias: &লেখা) -> PossibleValue { ফেরত আমি.alias(alias); }
+  // upstream alias(None): clear every alias
+  kaj alias_reset(&bodlano ami) -> PossibleValue {
+    dhoro z: songkhya = cl_wset(ami.st, 6, 0);
+    ferot PossibleValue { st: ami.st };
+  }
+  kaj uponam_muchho(&bodlano ami) -> PossibleValue { ferot ami.alias_reset(); }
+  কাজ উপনাম_মুছো(&বদলানো আমি) -> PossibleValue { ফেরত আমি.alias_reset(); }
+  // upstream aliases([...]): append every name as a hidden alias
+  kaj aliases(&bodlano ami, names: &vektor<nijlekha>) -> PossibleValue {
+    dhoro bodlano i: songkhya = 0;
+    dhoro bodlano sv: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano sv);
+    jotokkhon cl_vec_str_copy(names, i, &bodlano sv) {
+      dhoro a: songkhya = cl_push3(ami.st, 5, cl_dup(cl_nij_ptr(&sv), nijlekha_doirgho(&sv)));
+      dhoro b: songkhya = cl_push3(ami.st, 5, nijlekha_doirgho(&sv));
+      dhoro r: songkhya = nijlekha_shuru(&bodlano sv);
+      i = i + 1;
+    }
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano sv);
+    ferot PossibleValue { st: ami.st };
+  }
+  kaj uponam_gulo(&bodlano ami, names: &vektor<nijlekha>) -> PossibleValue { ferot ami.aliases(names); }
+  kaj get_name(&ami, out: &bodlano nijlekha) -> bul {
+    dhoro z: songkhya = nijlekha_khali(out);
+    dhoro n: songkhya = cl_jog_ptr(out, cl_w(ami.st, 0), cl_w(ami.st, 1));
+    ferot sotto;
+  }
+  kaj nam_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_name(out); }
+  কাজ নাম_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল {
+    ধরো বদলানো tmp: nijlekha = nijlekha_notun();
+    ধরো t0: সংখ্যা = nijlekha_shuru(&বদলানো tmp);
+    ধরো got: বুল = আমি.get_name(&বদলানো tmp);
+    ধরো n: সংখ্যা = cl_nij_to_bn(out, &tmp);
+    ধরো fr: সংখ্যা = nijlekha_mukto(&বদলানো tmp);
+    ফেরত got;
+  }
+  // upstream get_help -> Option<&StyledStr>: bul + out
+  kaj get_help(&ami, out: &bodlano nijlekha) -> bul {
+    jodi cl_w(ami.st, 2) == 0 { ferot mittha; }
+    dhoro z: songkhya = nijlekha_khali(out);
+    dhoro n: songkhya = cl_jog_ptr(out, cl_w(ami.st, 2), cl_w(ami.st, 3));
+    ferot sotto;
+  }
+  kaj sahajjo_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_help(out); }
+  কাজ সাহায্য_নাও(&আমি, out: &বদলানো নিজলেখা) -> বুল {
+    ধরো বদলানো tmp: nijlekha = nijlekha_notun();
+    ধরো t0: সংখ্যা = nijlekha_shuru(&বদলানো tmp);
+    যদি আমি.get_help(&বদলানো tmp) == মিথ্যা { ফেরত মিথ্যা; }
+    ধরো n: সংখ্যা = cl_nij_to_bn(out, &tmp);
+    ধরো fr: সংখ্যা = nijlekha_mukto(&বদলানো tmp);
+    ফেরত সত্য;
+  }
+  kaj is_hide_set(&ami) -> bul {
+    jodi cl_w(ami.st, 4) == 1 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj lukano_ache(&ami) -> bul { ferot ami.is_hide_set(); }
+  কাজ লুকানো_আছে(&আমি) -> বুল { ফেরত আমি.is_hide_set(); }
+  // upstream get_name_and_aliases iterator: count + at
+  // (index 0 is the name, then aliases in insertion order)
+  kaj get_name_and_aliases_count(&ami) -> songkhya { ferot 1 + cl_w(ami.st, 6) / 2; }
+  kaj nam_uponam_sonkha(&ami) -> songkhya { ferot ami.get_name_and_aliases_count(); }
+  কাজ নাম_উপনাম_সংখ্যা(&আমি) -> সংখ্যা { ফেরত আমি.get_name_and_aliases_count(); }
+  kaj get_name_and_aliases_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul {
+    jodi idx < 0 { ferot mittha; }
+    jodi idx == 0 { ferot ami.get_name(out); }
+    dhoro ai: songkhya = idx - 1;
+    jodi ai >= cl_w(ami.st, 6) / 2 { ferot mittha; }
+    dhoro z: songkhya = nijlekha_khali(out);
+    dhoro n: songkhya = cl_jog_ptr(out, cl_w(cl_w(ami.st, 5), ai * 2), cl_w(cl_w(ami.st, 5), ai * 2 + 1));
+    ferot sotto;
+  }
+  kaj nam_uponam_e(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul {
+    ferot ami.get_name_and_aliases_at(idx, out);
+  }
+  কাজ নাম_উপনাম_এ(&আমি, idx: সংখ্যা, out: &বদলানো নিজলেখা) -> বুল {
+    ধরো বদলানো tmp: nijlekha = nijlekha_notun();
+    ধরো t0: সংখ্যা = nijlekha_shuru(&বদলানো tmp);
+    যদি আমি.get_name_and_aliases_at(idx, &বদলানো tmp) == মিথ্যা { ফেরত মিথ্যা; }
+    ধরো n: সংখ্যা = cl_nij_to_bn(out, &tmp);
+    ধরো fr: সংখ্যা = nijlekha_mukto(&বদলানো tmp);
+    ফেরত সত্য;
+  }
+  // upstream matches(value, ignore_case): name or any alias
+  kaj matches(&ami, value: &lekha, ignore_case: bul) -> bul {
+    jodi cl_ptr_eq_lekha(cl_w(ami.st, 0), cl_w(ami.st, 1), value) { ferot sotto; }
+    jodi ignore_case {
+      jodi cl_ptr_eq_fold(cl_w(ami.st, 0), cl_w(ami.st, 1), cl_lekha_ptr(value), value.doirgho()) {
+        ferot sotto;
+      }
+    }
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < cl_w(ami.st, 6) / 2 {
+      dhoro ap: songkhya = cl_w(cl_w(ami.st, 5), i * 2);
+      dhoro al: songkhya = cl_w(cl_w(ami.st, 5), i * 2 + 1);
+      jodi cl_ptr_eq_lekha(ap, al, value) { ferot sotto; }
+      jodi ignore_case {
+        jodi cl_ptr_eq_fold(ap, al, cl_lekha_ptr(value), value.doirgho()) { ferot sotto; }
+      }
+      i = i + 1;
+    }
+    ferot mittha;
+  }
+  kaj mile_ki(&ami, value: &lekha, ignore_case: bul) -> bul { ferot ami.matches(value, ignore_case); }
+  কাজ মেলে_কি(&আমি, value: &লেখা, ignore_case: বুল) -> বুল { ফেরত আমি.matches(value, ignore_case); }
+}
+kaj possible_value_notun(name: &lekha) -> PossibleValue { ferot PossibleValue::notun(name); }
 bastobayon OsString {
   kaj notun() -> OsString { ferot OsString { st: cl_os_string_buf(cl_lekha_ptr(""), 0) }; }
   kaj new() -> OsString { ferot OsString::notun(); }
@@ -2499,6 +2789,77 @@ bastobayon Arg {
     dhoro i: songkhya = cl_poss_ensure_value(ami.st, v);
     dhoro a: songkhya = cl_poss_alias_push(ami.st, i, alias, 1);
     ferot Arg { st: ami.st };
+  }
+  // Step 25: attach a PossibleValue handle (upstream
+  // value_parser([PossibleValue::new(..).help(..)])): name,
+  // help, hide and hidden aliases copy into the arg
+  // possible-value storage, so help/completions/validation
+  // behave as the possible_value_* spellings do
+  kaj possible_value_handle(&bodlano ami, pv: &PossibleValue) -> Arg {
+    dhoro bodlano nm: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano nm);
+    dhoro gn: bul = pv.get_name(&bodlano nm);
+    dhoro i: songkhya = cl_poss_ensure_value_ptr(ami.st, cl_nij_ptr(&nm), nijlekha_doirgho(&nm));
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano nm);
+    dhoro z: songkhya = cl_poss_meta_ensure(ami.st);
+    jodi cl_w(pv.st, 2) != 0 {
+      dhoro a: songkhya = cl_wset(cl_w(ami.st, 74), i * 4, cl_dup(cl_w(pv.st, 2), cl_w(pv.st, 3)));
+      dhoro b: songkhya = cl_wset(cl_w(ami.st, 74), i * 4 + 1, cl_w(pv.st, 3));
+    }
+    dhoro c: songkhya = cl_wset(cl_w(ami.st, 74), i * 4 + 2, cl_w(pv.st, 4));
+    dhoro bodlano ai: songkhya = 0;
+    jotokkhon ai < cl_w(pv.st, 6) / 2 {
+      dhoro ap: songkhya = cl_w(cl_w(pv.st, 5), ai * 2);
+      dhoro al: songkhya = cl_w(cl_w(pv.st, 5), ai * 2 + 1);
+      dhoro p1: songkhya = cl_push3(ami.st, 77, i);
+      dhoro p2: songkhya = cl_push3(ami.st, 77, cl_dup(ap, al));
+      dhoro p3: songkhya = cl_push3(ami.st, 77, al);
+      dhoro p4: songkhya = cl_push3(ami.st, 77, 0);
+      ai = ai + 1;
+    }
+    ferot Arg { st: ami.st };
+  }
+  kaj sombhobbo_man_handle(&bodlano ami, pv: &PossibleValue) -> Arg {
+    ferot ami.possible_value_handle(pv);
+  }
+  কাজ সম্ভাব্য_মান_হ্যান্ডেল(&বদলানো আমি, pv: &PossibleValue) -> Arg {
+    ফেরত আমি.possible_value_handle(pv);
+  }
+  // Step 25: possible value idx as a PossibleValue handle
+  // (upstream get_possible_values()[idx]; st 0 when out of
+  // range, the remove_subcommand spelling). Visible aliases
+  // are included; the handle itself is hidden-alias shaped.
+  kaj get_possible_value_handle(&ami, idx: songkhya) -> PossibleValue {
+    jodi idx < 0 { ferot PossibleValue { st: 0 }; }
+    jodi idx >= cl_poss_count(ami.st) { ferot PossibleValue { st: 0 }; }
+    dhoro vp: songkhya = cl_w(cl_w(ami.st, 14), idx * 2);
+    dhoro vl: songkhya = cl_w(cl_w(ami.st, 14), idx * 2 + 1);
+    dhoro buf: songkhya = cl_buf_notun(8);
+    dhoro a: songkhya = cl_wset(buf, 0, cl_dup(vp, vl));
+    dhoro b: songkhya = cl_wset(buf, 1, vl);
+    dhoro z: songkhya = cl_poss_meta_ensure(ami.st);
+    dhoro hp: songkhya = cl_w(cl_w(ami.st, 74), idx * 4);
+    dhoro hl: songkhya = cl_w(cl_w(ami.st, 74), idx * 4 + 1);
+    jodi hp != 0 {
+      dhoro c: songkhya = cl_wset(buf, 2, cl_dup(hp, hl));
+      dhoro d: songkhya = cl_wset(buf, 3, hl);
+    }
+    dhoro e: songkhya = cl_wset(buf, 4, cl_w(cl_w(ami.st, 74), idx * 4 + 2));
+    dhoro bodlano ai: songkhya = 0;
+    jotokkhon ai < cl_w(ami.st, 78) {
+      jodi cl_w(cl_w(ami.st, 77), ai) == idx {
+        dhoro p1: songkhya = cl_push3(buf, 5, cl_dup(cl_w(cl_w(ami.st, 77), ai + 1), cl_w(cl_w(ami.st, 77), ai + 2)));
+        dhoro p2: songkhya = cl_push3(buf, 5, cl_w(cl_w(ami.st, 77), ai + 2));
+      }
+      ai = ai + 4;
+    }
+    ferot PossibleValue { st: buf };
+  }
+  kaj sombhobbo_man_handle_nao(&ami, idx: songkhya) -> PossibleValue {
+    ferot ami.get_possible_value_handle(idx);
+  }
+  কাজ সম্ভাব্য_মান_হ্যান্ডেল_নাও(&আমি, idx: সংখ্যা) -> PossibleValue {
+    ফেরত আমি.get_possible_value_handle(idx);
   }
   kaj ignore_case(&bodlano ami, v: bul) -> Arg {
     dhoro bodlano x: songkhya = 0; jodi v { x = 1; }

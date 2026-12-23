@@ -1836,6 +1836,14 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya, pctx: songkhya) -> 
                 ferot bhul(ClapError { st: cl_invalid_sub_error_mode(cur, np, nl, 0, pctx) });
               }
               dhoro z: songkhya = cl_set_usage_prefix(cur, sub);
+              // Step 25 fuzz r14: walking the help path builds
+              // the subcommand upstream (_build_subcommand ->
+              // _build_self), so a deferred subcommand expands
+              // before its usage is spelled in a later
+              // unrecognized-token error ("help cfg --format"
+              // usage carries the deferred <FILE>).
+              dhoro zdef: songkhya = cl_apply_defer(sub);
+              dhoro zmat: songkhya = cl_materialize_arg_groups(sub);
               dhoro zi: songkhya = cl_inject_globals(cur, sub);
               cur = sub;
               hi = hi + 1;
@@ -2383,6 +2391,14 @@ kaj cl_parse(cmd: songkhya, toks: songkhya, start: songkhya, pctx: songkhya) -> 
                   dhoro zrhi: songkhya = cl_awset(dummy, 101, cl_cw(cmd, 138));
                   dhoro zrhas: songkhya = cl_awset(dummy, 102, cl_cw(cmd, 139));
                   dhoro zmark: songkhya = cl_awset(dummy, 139, 1);
+                  // Step 25 fuzz r14: possible-values list of
+                  // the external parser (ext 143 header triple)
+                  jodi cl_cw(cmd, 143) != 0 {
+                    dhoro hdr25: songkhya = cl_cw(cmd, 143);
+                    dhoro zp14: songkhya = cl_wset(dummy, 14, cl_w(hdr25, 0));
+                    dhoro zp15: songkhya = cl_wset(dummy, 15, cl_w(hdr25, 1));
+                    dhoro zp16: songkhya = cl_wset(dummy, 16, cl_w(hdr25, 2));
+                  }
                   dhoro verr24: songkhya = cl_validate_value(cmd, dummy, cl_token_p(toks, k), cl_token_l(toks, k));
                   jodi verr24 != 0 { ferot bhul(ClapError { st: verr24 }); }
                 }

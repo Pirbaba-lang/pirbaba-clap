@@ -282,6 +282,261 @@ printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nvalue_delimiter = "éé"\n' >
 check "derive unicode delimiter two chars errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s24bad.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\nshort = "\303\050"\n' > "$TMP/s24bad.toml"
 check "derive unicode short invalid utf8 errors" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s24bad.toml"
+# Step 25 derive keys (worker B): Step 24 builder
+# additions as schema keys -- command override_help /
+# display_name / subcommand_negates_reqs / help_expected
+# / next_line_help / hide_possible_values, arg
+# value_names / default_values_if(s) / short aliases /
+# group(s) / raw / number_of_values, group arg /
+# conflicts_with_all / requires_all, ValueParser
+# spellings, external_subcommand_value_parser
+cat > "$TMP/s25.toml" <<'EOF2'
+name = "s25demo"
+version = "1.0"
+about = "Step 25 derive demo"
+display_name = "s25disp"
+next_line_help = true
+hide_possible_values = true
+[[arg]]
+id = "mode"
+long = "mode"
+help = "Mode"
+possible = ["fast", "slow"]
+default = "fast"
+[[arg]]
+id = "pair"
+long = "pair"
+help = "Pair"
+num_args = 2
+value_names = ["KEY", "VAL"]
+default_values_if = ["mode=fast:a,b"]
+[[arg]]
+id = "extra"
+long = "extra"
+help = "Extra"
+num_args = 2
+default_values_ifs = ["mode:one,two"]
+[[arg]]
+id = "verbose"
+short = "v"
+long = "verbose"
+type = "count"
+help = "Verbosity"
+short_alias = "w"
+visible_short_alias = "q"
+short_aliases = ["x"]
+visible_short_aliases = ["y"]
+[[arg]]
+id = "color"
+long = "color"
+help = "Color"
+possible = ["red", "blue"]
+value_parser = "possible_values"
+[[arg]]
+id = "flag"
+long = "flag"
+type = "bool"
+help = "Flag"
+group = "opts"
+[[arg]]
+id = "other"
+long = "other"
+type = "bool"
+help = "Other"
+groups = ["opts"]
+[[group]]
+id = "opts"
+args = ["flag"]
+multiple = true
+conflicts_with_all = ["pair"]
+requires_all = ["mode"]
+[[subcommand]]
+name = "run"
+about = "Run it"
+subcommand_negates_reqs = true
+help_expected = true
+override_help = "CUSTOM RUN HELP"
+[[subcommand.arg]]
+id = "target"
+help = "Target"
+EOF2
+mkdir -p "$TMP/s25pkg"
+if "$DERIVE_TOOL" "$TMP/s25.toml" -o "$TMP/s25pkg/generated.prr" >/dev/null 2>&1 \
+   && grep -q 'display_name("s25disp")' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'value_names(&ids_' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'default_values_if("mode=fast", &ids_' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'default_values_ifs("mode", &ids_' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'short_aliases(&ids_' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'ValueParser::possible_values(&ids_' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'override_help("CUSTOM RUN HELP")' "$TMP/s25pkg/generated.prr" \
+   && grep -q 'conflicts_with_all(&ids_' "$TMP/s25pkg/generated.prr"; then
+  pass=$((pass+1)); echo "ok derive step25 keys generate"
+else fail=$((fail+1)); echo "FAIL derive step25 keys generate"; fi
+cat > "$TMP/s25pkg/pirbaba.toml" <<EOF2
+[package]
+name = "s25pkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s25pkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s25pkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: S25demoArgs = s25demo_parse();
+  dhoro bodlano pair: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro ps: songkhya = vektor_shuru(&bodlano pair);
+  dhoro pn: songkhya = s25demo_args_pair(&args, &bodlano pair);
+  dhoro a: songkhya = chhapao("pair:");
+  dhoro b: songkhya = songkhya_chhapao_line(pn);
+  dhoro bodlano extra: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro es: songkhya = vektor_shuru(&bodlano extra);
+  dhoro en: songkhya = s25demo_args_extra(&args, &bodlano extra);
+  dhoro c: songkhya = chhapao("extra:");
+  dhoro d: songkhya = songkhya_chhapao_line(en);
+  dhoro e: songkhya = chhapao("verbose:");
+  dhoro f: songkhya = songkhya_chhapao_line(s25demo_args_verbose(&args));
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s25pkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive step25 pkg builds"
+  check "derive step25 dvif hit" 0 "pair:2" - "$TMP/s25pkg/s25pkg"
+  check "derive step25 dvif miss" 0 "pair:0" - "$TMP/s25pkg/s25pkg" --mode slow
+  check "derive step25 short aliases" 0 "verbose:4" - "$TMP/s25pkg/s25pkg" -w -q -x -y
+  check "derive step25 value_names help" 0 "--pair <KEY> <VAL>" - "$TMP/s25pkg/s25pkg" --help
+  check "derive step25 override_help" 0 "CUSTOM RUN HELP" - "$TMP/s25pkg/s25pkg" run --help
+  check "derive step25 display_name version" 0 "s25disp 1.0" - "$TMP/s25pkg/s25pkg" --version
+  check "derive step25 possible_values parser" 2 - "possible values: red, blue" "$TMP/s25pkg/s25pkg" --color green
+  check "derive step25 group conflicts_with_all" 2 - "cannot be used with" "$TMP/s25pkg/s25pkg" --flag --pair a b
+else fail=$((fail+1)); echo "FAIL derive step25 pkg builds"; fi
+cat > "$TMP/s25ext.toml" <<'EOF2'
+name = "exttool"
+version = "1.0"
+about = "External demo"
+external_subcommand = true
+external_subcommand_value_parser = "i64"
+dont_collapse_args_in_usage = true
+EOF2
+mkdir -p "$TMP/s25extpkg"
+"$DERIVE_TOOL" "$TMP/s25ext.toml" -o "$TMP/s25extpkg/generated.prr" >/dev/null 2>&1 || true
+cat > "$TMP/s25extpkg/pirbaba.toml" <<EOF2
+[package]
+name = "s25extpkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s25extpkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s25extpkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: ExttoolArgs = exttool_parse();
+  dhoro bodlano ext: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro es: songkhya = vektor_shuru(&bodlano ext);
+  dhoro en: songkhya = exttool_args_external_args(&args, &bodlano ext);
+  dhoro a: songkhya = chhapao("ext:");
+  dhoro b: songkhya = songkhya_chhapao_line(en);
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s25extpkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive step25 external parser pkg builds"
+  check "derive step25 external parser ok" 0 "ext:2" - "$TMP/s25extpkg/s25extpkg" git 1 2
+  check "derive step25 external parser rejects" 2 - "invalid value 'x' for '...'" "$TMP/s25extpkg/s25extpkg" git x
+else fail=$((fail+1)); echo "FAIL derive step25 external parser pkg builds"; fi
+cat > "$TMP/s25raw.toml" <<'EOF2'
+name = "rawtool"
+version = "1.0"
+about = "Raw demo"
+allow_hyphen_values = true
+[[arg]]
+id = "cmd"
+raw = true
+help = "Raw command"
+[[arg]]
+id = "nums"
+long = "nums"
+type = "i64"
+number_of_values = 2
+help = "Two numbers"
+EOF2
+mkdir -p "$TMP/s25rawpkg"
+"$DERIVE_TOOL" "$TMP/s25raw.toml" -o "$TMP/s25rawpkg/generated.prr" >/dev/null 2>&1 || true
+cat > "$TMP/s25rawpkg/pirbaba.toml" <<EOF2
+[package]
+name = "s25rawpkg"
+version = "0.1.0"
+entry = "main.prr"
+output = "s25rawpkg"
+[dependencies]
+clap = { path = "$PWD" }
+EOF2
+cat > "$TMP/s25rawpkg/main.prr" <<'EOF2'
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+kaj mul() -> songkhya {
+  dhoro bodlano args: RawtoolArgs = rawtool_parse();
+  dhoro bodlano cmd: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro cs: songkhya = vektor_shuru(&bodlano cmd);
+  dhoro cn: songkhya = rawtool_args_cmd(&args, &bodlano cmd);
+  dhoro a: songkhya = chhapao("cmd:");
+  dhoro b: songkhya = songkhya_chhapao_line(cn);
+  dhoro bodlano nums: vektor<songkhya> = vektor_notun::<songkhya>();
+  dhoro ns: songkhya = vektor_shuru(&bodlano nums);
+  dhoro nn: songkhya = rawtool_args_nums(&args, &bodlano nums);
+  dhoro c: songkhya = chhapao("nums:");
+  dhoro d: songkhya = songkhya_chhapao_line(nn);
+  ferot 0;
+}
+EOF2
+if (cd "$TMP/s25rawpkg" && "$PIRBABA" fetch >/dev/null 2>&1 && "$PIRBABA" build >/dev/null 2>&1); then
+  pass=$((pass+1)); echo "ok derive step25 raw pkg builds"
+  check "derive step25 raw+number_of_values" 0 "nums:2" - "$TMP/s25rawpkg/s25rawpkg" --nums 1 2 -- echo -n hi
+else fail=$((fail+1)); echo "FAIL derive step25 raw pkg builds"; fi
+printf 'name = "x"\nhelp_expected = "yes"\n' > "$TMP/s25bad.toml"
+check "derive step25 help_expected type" 1 - "must be a boolean" "$DERIVE_TOOL" "$TMP/s25bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nvalue_names = "K"\n' > "$TMP/s25bad.toml"
+check "derive step25 value_names list type" 1 - "must be a string list" "$DERIVE_TOOL" "$TMP/s25bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nnum_args = 2\ndefault_values_if = ["ghost:a,b"]\n' > "$TMP/s25bad.toml"
+check "derive step25 dvif unknown cond" 1 - "unknown arg id 'ghost'" "$DERIVE_TOOL" "$TMP/s25bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nshort = "a"\nshort_alias = "xy"\n' > "$TMP/s25bad.toml"
+check "derive step25 short_alias one char" 1 - "exactly one character" "$DERIVE_TOOL" "$TMP/s25bad.toml"
+printf 'name = "x"\nexternal_subcommand_value_parser = "nope"\n' > "$TMP/s25bad.toml"
+check "derive step25 external parser name" 1 - "unknown external_subcommand_value_parser" "$DERIVE_TOOL" "$TMP/s25bad.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nvalue_parser = "possible_values"\n' > "$TMP/s25bad.toml"
+check "derive step25 possible_values needs possible" 1 - "requires possible" "$DERIVE_TOOL" "$TMP/s25bad.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "string"\nignore_case = true\n' > "$TMP/bad8.toml"
 check "derive ignore_case orphan" 1 - "ignore_case requires" "$DERIVE_TOOL" "$TMP/bad8.toml"
 # wider schema: count/possible/bool_value/f64/set_false/env/alias

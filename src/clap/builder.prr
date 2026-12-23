@@ -14,6 +14,27 @@ kaj cl_arg_buf(id: &lekha) -> songkhya {
   dhoro z5: songkhya = cl_wset(buf, 31, 0 - 1);
   ferot buf;
 }
+// Step 25 perf: value_name's one-element value_names list
+// (ext 126..128) written directly. The Step 24 form paid
+// two cl_arr_push_slot calls (three cl_fld + cl_fldset
+// each) plus a second dup of the same string; the list
+// entry now shares the singular dup in words 7/8 (both
+// read-only, neither freed individually, as with
+// long == id). Capacity 8 matches the push growth floor;
+// an existing list array with room is reused in place.
+kaj cl_vn_set_one(buf: songkhya) -> songkhya {
+  dhoro bodlano arr: songkhya = cl_aw(buf, 126);
+  jodi cl_aw(buf, 128) < 2 {
+    arr = cl_alloc_fast(64);
+    jodi arr == 0 { ferot 0; }
+    dhoro za: songkhya = cl_awset(buf, 126, arr);
+    dhoro zc: songkhya = cl_awset(buf, 128, 8);
+  }
+  dhoro zp: songkhya = cl_wset(arr, 0, cl_w(buf, 7));
+  dhoro zl: songkhya = cl_wset(arr, 1, cl_w(buf, 8));
+  dhoro zn: songkhya = cl_awset(buf, 127, 2);
+  ferot 0;
+}
 bastobayon Arg {
   kaj notun(id: &lekha) -> Arg { ferot Arg { st: cl_arg_buf(id) }; }
   kaj new(id: &lekha) -> Arg { ferot Arg { st: cl_arg_buf(id) }; }
@@ -49,9 +70,7 @@ bastobayon Arg {
   kaj value_name(&bodlano ami, v: &lekha) -> Arg {
     dhoro z: songkhya = cl_set_str(ami.st, 7, v);
     // Step 24: upstream value_name == value_names([name])
-    dhoro zc: songkhya = cl_awset(ami.st, 127, 0);
-    dhoro zp: songkhya = cl_arr_push_slot(ami.st, 126, 127, 128, cl_dup_lekha(v), 63);
-    dhoro zl: songkhya = cl_arr_push_slot(ami.st, 126, 127, 128, v.doirgho(), 63);
+    dhoro zp: songkhya = cl_vn_set_one(ami.st);
     ferot Arg { st: ami.st };
   }
   kaj maner_nam(&bodlano ami, v: &lekha) -> Arg { ferot ami.value_name(v); }
@@ -2234,8 +2253,12 @@ kaj cl_ptr_cmp2(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> song
     i = i + 8;
   }
   jotokkhon i < n {
-    jodi cl_b(p, i) < cl_b(q, i) { ferot 0 - 1; }
-    jodi cl_b(p, i) > cl_b(q, i) { ferot 1; }
+    // Step 25 perf: one direct read per side (was four
+    // cl_b calls per byte).
+    dhoro bodlano d: songkhya = 0;
+    onirapod { d = poro8(p, i) - poro8(q, i); }
+    jodi d < 0 { ferot 0 - 1; }
+    jodi d > 0 { ferot 1; }
     i = i + 1;
   }
   jodi len < qlen { ferot 0 - 1; }

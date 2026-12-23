@@ -331,6 +331,17 @@ kaj s24_defer_cfg(w: songkhya) -> songkhya {
   dhoro bodlano f: Arg = c.arg_new("file").required(sotto).help("Config file");
   ferot w;
 }
+kaj s25_defer_jobs(w: songkhya) -> songkhya {
+  dhoro bodlano c: Command = clap_command_handle(w);
+  dhoro bodlano c2: Command = c.about("Run deferred");
+  dhoro bodlano j: Arg = c.arg_new("jobs").long("jobs").help("Jobs");
+  ferot w;
+}
+kaj s25_defer_rootflag(w: songkhya) -> songkhya {
+  dhoro bodlano c: Command = clap_command_handle(w);
+  dhoro bodlano f: Arg = c.arg_new("rootflag").long("rootflag").action_set_true().help("Root flag");
+  ferot w;
+}
 kaj s24_multi() -> Command {
   dhoro bodlano multi: Command = Command::notun("demo").version("1.0").about("Flatten multicall app")
     .multicall(sotto).propagate_version(sotto).flatten_help(sotto);
@@ -7846,6 +7857,453 @@ kaj mul() -> songkhya {
     dhoro q5: songkhya = push(&bodlano v9, "--items");
     dhoro q6: songkhya = push(&bodlano v9, "aéb");
     dhoro z10: songkhya = check(s17_ok_val(&bodlano cmd9, &v9, "name", "x") && s17_ok_val(&bodlano cmd9, &v9, "tag", "y") && s17_ok_count(&bodlano cmd9, &v9, "items", 2), "s24 unicode short+delimiter parse", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 25 A: ArgMatches try_* family (oracle clap
+    // 4.6.10 debug semantics: unknown id is an error)
+    dhoro bodlano cmd: Command = Command::notun("prog");
+    dhoro bodlano a1: Arg = cmd.arg_new("opt").long("opt").action_append();
+    dhoro bodlano a2: Arg = cmd.arg_new("num").long("num").value_parser_i64();
+    dhoro bodlano a3: Arg = cmd.arg_new("flag").long("flag").action_set_true();
+    dhoro bodlano a4: Arg = cmd.arg_new("absent").long("absent");
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "prog");
+    dhoro p1: songkhya = push(&bodlano argv, "--opt");
+    dhoro p2: songkhya = push(&bodlano argv, "a");
+    dhoro p3: songkhya = push(&bodlano argv, "--opt");
+    dhoro p4: songkhya = push(&bodlano argv, "b");
+    dhoro p5: songkhya = push(&bodlano argv, "--num");
+    dhoro p6: songkhya = push(&bodlano argv, "7");
+    dhoro p7: songkhya = push(&bodlano argv, "--flag");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro bodlano mm: ArgMatches = m;
+        dhoro bodlano out: vektor<nijlekha> = argv_notun();
+        dhoro z1: songkhya = check(mm.try_get_occurrences("opt", &bodlano out) == 2 && mm.try_get_occurrences_count("opt") == 2, "s25 try_get_occurrences", &bodlano pass, &bodlano total);
+        dhoro bodlano out2: vektor<nijlekha> = argv_notun();
+        dhoro z2: songkhya = check(mm.try_get_occurrences("absent", &bodlano out2) == 0 && mm.try_get_occurrences_count("absent") == 0, "s25 try_get_occurrences absent", &bodlano pass, &bodlano total);
+        dhoro bodlano out3: vektor<nijlekha> = argv_notun();
+        dhoro z3: songkhya = check(mm.try_get_occurrences("nope", &bodlano out3) == 0 - 1 && mm.try_get_occurrences_count("nope") == 0 - 1, "s25 try_get_occurrences unknown", &bodlano pass, &bodlano total);
+        dhoro bodlano raw: vektor<nijlekha> = argv_notun();
+        dhoro z4: songkhya = check(mm.try_get_raw("num", &bodlano raw) == 1, "s25 try_get_raw typed spelling", &bodlano pass, &bodlano total);
+        dhoro bodlano raw2: vektor<nijlekha> = argv_notun();
+        dhoro z5: songkhya = check(mm.try_get_raw("absent", &bodlano raw2) == 0 && mm.try_get_raw("nope", &bodlano raw2) == 0 - 1, "s25 try_get_raw absent unknown", &bodlano pass, &bodlano total);
+        dhoro bodlano rawo: vektor<nijlekha> = argv_notun();
+        dhoro z6: songkhya = check(mm.try_get_raw_occurrences("opt", &bodlano rawo) == 2 && mm.try_get_raw_occurrences_count("opt") == 2 && mm.try_get_raw_occurrences("nope", &bodlano rawo) == 0 - 1, "s25 try_get_raw_occurrences", &bodlano pass, &bodlano total);
+        dhoro bodlano one: nijlekha = nijlekha_notun();
+        dhoro o0: songkhya = nijlekha_shuru(&bodlano one);
+        dhoro z7: songkhya = check(mm.try_remove_one("absent", &bodlano one) == 0 && mm.try_remove_one("nope", &bodlano one) == 0 - 1, "s25 try_remove_one absent unknown", &bodlano pass, &bodlano total);
+        dhoro bodlano numv: songkhya = 0;
+        dhoro z8: songkhya = check(mm.try_remove_one_i64("opt", &bodlano numv) == 0 - 2 && mm.contains_id("opt"), "s25 try_remove_one downcast keeps values", &bodlano pass, &bodlano total);
+        dhoro bodlano many: vektor<nijlekha> = argv_notun();
+        dhoro z9: songkhya = check(mm.try_remove_many("opt", &bodlano many) == 2 && mm.contains_id("opt") == mittha, "s25 try_remove_many", &bodlano pass, &bodlano total);
+        dhoro bodlano many2: vektor<nijlekha> = argv_notun();
+        dhoro z10: songkhya = check(mm.try_remove_many("opt", &bodlano many2) == 0 && mm.try_remove_many("nope", &bodlano many2) == 0 - 1, "s25 try_remove_many again unknown", &bodlano pass, &bodlano total);
+        dhoro z11: songkhya = check(mm.try_remove_one_i64("num", &bodlano numv) == 1 && numv == 7 && mm.contains_id("num") == mittha, "s25 try_remove_one_i64", &bodlano pass, &bodlano total);
+        dhoro z12: songkhya = check(mm.try_clear_id("flag") == 1 && mm.try_clear_id("flag") == 0 && mm.try_clear_id("absent") == 0 && mm.try_clear_id("nope") == 0 - 1, "s25 try_clear_id", &bodlano pass, &bodlano total);
+        dhoro z13: songkhya = check(mm.id_muchho_chesta("nope") == 0 - 1, "s25 try_clear_id banglish", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z0: songkhya = check(mittha, "s25 try family parse", &bodlano pass, &bodlano total);
+      }
+    }
+    // try_remove_occurrences + group clear (member stays)
+    dhoro bodlano cmd2: Command = Command::notun("p");
+    dhoro bodlano b1: Arg = cmd2.arg_new("opt").long("opt").action_append();
+    dhoro bodlano b2: Arg = cmd2.arg_new("a").long("a");
+    dhoro bodlano grp: ArgGroup = ArgGroup::notun("g").add_arg("a");
+    dhoro bodlano cmd2g: Command = cmd2.add_group(&grp);
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "p");
+    dhoro q1: songkhya = push(&bodlano argv2, "--opt");
+    dhoro q2: songkhya = push(&bodlano argv2, "a");
+    dhoro q3: songkhya = push(&bodlano argv2, "--opt");
+    dhoro q4: songkhya = push(&bodlano argv2, "b");
+    dhoro q5: songkhya = push(&bodlano argv2, "--a");
+    dhoro q6: songkhya = push(&bodlano argv2, "1");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => {
+        dhoro bodlano mm: ArgMatches = m;
+        dhoro bodlano out: vektor<nijlekha> = argv_notun();
+        dhoro z1: songkhya = check(mm.try_remove_occurrences("opt", &bodlano out) == 2 && mm.contains_id("opt") == mittha, "s25 try_remove_occurrences", &bodlano pass, &bodlano total);
+        dhoro bodlano out2: vektor<nijlekha> = argv_notun();
+        dhoro z2: songkhya = check(mm.try_remove_occurrences("opt", &bodlano out2) == 0 && mm.try_remove_occurrences("nope", &bodlano out2) == 0 - 1, "s25 try_remove_occurrences again unknown", &bodlano pass, &bodlano total);
+        dhoro bodlano rawg: vektor<nijlekha> = argv_notun();
+        dhoro z3: songkhya = check(mm.try_contains_id("g") == 1 && mm.try_get_raw("g", &bodlano rawg) == 1, "s25 group try_get_raw member id", &bodlano pass, &bodlano total);
+        dhoro z4: songkhya = check(mm.try_clear_id("g") == 1 && mm.contains_id("a"), "s25 group clear keeps member", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z0: songkhya = check(mittha, "s25 try_remove_occurrences parse", &bodlano pass, &bodlano total);
+      }
+    }
+    // default value raw/occurrences
+    dhoro bodlano cmd3: Command = Command::notun("p");
+    dhoro bodlano c1: Arg = cmd3.arg_new("d").long("d").default_value("dv");
+    dhoro bodlano argv3: vektor<nijlekha> = s17_argv2("p", "x");
+    dhoro bodlano argv3b: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv3b, "p");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&argv3b);
+    milao r3 {
+      thik(m) => {
+        dhoro bodlano mm: ArgMatches = m;
+        dhoro bodlano out: vektor<nijlekha> = argv_notun();
+        dhoro z1: songkhya = check(mm.try_get_raw("d", &bodlano out) == 1 && mm.try_get_occurrences_count("d") == 1, "s25 default try_get_raw occurrences", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z0: songkhya = check(mittha, "s25 default parse", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 25 A: Error raw/format/with_cmd/apply/context
+    dhoro bodlano msg: nijlekha = nijlekha_notun();
+    dhoro m0: songkhya = nijlekha_shuru(&bodlano msg);
+    dhoro bodlano raw: ClapError = ClapError::raw(CLAP_ERR_VALUE_VALIDATION, "custom boom");
+    dhoro g1: bul = raw.render(&bodlano msg);
+    dhoro z1: songkhya = check(s23_exact(&msg, "error: custom boom") && raw.exit_code() == 2 && raw.use_stderr() && raw.context_count() == 0, "s25 error raw render", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd: Command = Command::notun("prog");
+    dhoro bodlano cx: Arg = cmd.arg_new("x").long("x");
+    dhoro bodlano raw2: ClapError = ClapError::raw(CLAP_ERR_VALUE_VALIDATION, "custom boom").format(&bodlano cmd);
+    dhoro g2: bul = raw2.render(&bodlano msg);
+    dhoro z2: songkhya = check(s23_exact(&msg, "error: custom boom\n\nUsage: prog [OPTIONS]\n\nFor more information, try '--help'.\n"), "s25 error raw format", &bodlano pass, &bodlano total);
+    dhoro bodlano cmdnh: Command = Command::notun("prog").disable_help_flag(sotto);
+    dhoro bodlano raw3: ClapError = ClapError::raw(CLAP_ERR_VALUE_VALIDATION, "boom").format(&bodlano cmdnh);
+    dhoro g3: bul = raw3.render(&bodlano msg);
+    dhoro z3: songkhya = check(s23_exact(&msg, "error: boom\n\nUsage: prog\n"), "s25 error format no help flag", &bodlano pass, &bodlano total);
+    dhoro bodlano cmdhs: Command = Command::notun("prog").disable_help_flag(sotto);
+    dhoro bodlano sub: Command = cmdhs.subcommand_new("add");
+    dhoro bodlano raw4: ClapError = ClapError::raw(CLAP_ERR_VALUE_VALIDATION, "boom").format(&bodlano cmdhs);
+    dhoro g4: bul = raw4.render(&bodlano msg);
+    dhoro z4: songkhya = check(s23_exact(&msg, "error: boom\n\nUsage: prog [COMMAND]\n\nFor more information, try 'help'.\n"), "s25 error format help subcommand", &bodlano pass, &bodlano total);
+    // new + with_cmd + insert (upstream doc example shape)
+    dhoro bodlano cmdp: Command = Command::notun("prog");
+    dhoro bodlano err: ClapError = ClapError::new(CLAP_ERR_VALUE_VALIDATION).with_cmd(&cmdp);
+    dhoro g5: bul = err.render(&bodlano msg);
+    dhoro z5: songkhya = check(s23_exact(&msg, "error: invalid value for one of the arguments\n\nFor more information, try '--help'.\n"), "s25 error new with_cmd render", &bodlano pass, &bodlano total);
+    dhoro bodlano old: nijlekha = nijlekha_notun();
+    dhoro o0: songkhya = nijlekha_shuru(&bodlano old);
+    dhoro z6: songkhya = check(err.insert_string(CLAP_CTX_INVALID_ARG, "--foo", &bodlano old) == 0 - 1, "s25 error insert old none", &bodlano pass, &bodlano total);
+    dhoro z7: songkhya = check(err.insert_string(CLAP_CTX_INVALID_ARG, "--bar", &bodlano old) == CLAP_CTXVAL_STRING && lekha_mil(&old, "--foo"), "s25 error insert replace old", &bodlano pass, &bodlano total);
+    dhoro ins: songkhya = err.insert_string(CLAP_CTX_INVALID_VALUE, "baz", &bodlano old);
+    dhoro g8: bul = err.render(&bodlano msg);
+    dhoro z8: songkhya = check(s23_exact(&msg, "error: invalid value 'baz' for '--bar'\n\nFor more information, try '--help'.\n"), "s25 error insert render", &bodlano pass, &bodlano total);
+    dhoro bodlano kword: songkhya = 0;
+    dhoro bodlano cval: nijlekha = nijlekha_notun();
+    dhoro cv0: songkhya = nijlekha_shuru(&bodlano cval);
+    dhoro z9: songkhya = check(err.context_count() == 2 && err.context_at(0, &bodlano kword, &bodlano cval) == CLAP_CTXVAL_STRING && kword == CLAP_CTX_INVALID_ARG && lekha_mil(&cval, "--bar"), "s25 error context order", &bodlano pass, &bodlano total);
+    dhoro z10: songkhya = check(err.get(CLAP_CTX_INVALID_VALUE, &bodlano cval) == CLAP_CTXVAL_STRING && lekha_mil(&cval, "baz") && err.get(CLAP_CTX_USAGE, &bodlano cval) == 0 - 1, "s25 error get", &bodlano pass, &bodlano total);
+    dhoro z11: songkhya = check(err.remove(CLAP_CTX_INVALID_VALUE, &bodlano old) == CLAP_CTXVAL_STRING && lekha_mil(&old, "baz") && err.remove(CLAP_CTX_INVALID_VALUE, &bodlano old) == 0 - 1, "s25 error remove", &bodlano pass, &bodlano total);
+    dhoro g12: bul = err.render(&bodlano msg);
+    dhoro z12: songkhya = check(s23_exact(&msg, "error: invalid value for one of the arguments\n\nFor more information, try '--help'.\n"), "s25 error after remove render", &bodlano pass, &bodlano total);
+    // new without cmd: no help tail
+    dhoro bodlano err2: ClapError = ClapError::new(CLAP_ERR_UNKNOWN_ARGUMENT);
+    dhoro ins2: songkhya = err2.insert_string(CLAP_CTX_INVALID_ARG, "--zz", &bodlano old);
+    dhoro g13: bul = err2.render(&bodlano msg);
+    dhoro z13: songkhya = check(s23_exact(&msg, "error: unexpected argument '--zz' found\n"), "s25 error new no cmd render", &bodlano pass, &bodlano total);
+    // suggested arg tip + usage styled insert
+    dhoro bodlano err3: ClapError = ClapError::new(CLAP_ERR_UNKNOWN_ARGUMENT).with_cmd(&cmdp);
+    dhoro i31: songkhya = err3.insert_string(CLAP_CTX_INVALID_ARG, "--reqq", &bodlano old);
+    dhoro i32: songkhya = err3.insert_string(CLAP_CTX_SUGGESTED_ARG, "--req", &bodlano old);
+    dhoro g14: bul = err3.render(&bodlano msg);
+    dhoro z14: songkhya = check(s23_exact(&msg, "error: unexpected argument '--reqq' found\n\n  tip: a similar argument exists: '--req'\n\nFor more information, try '--help'.\n"), "s25 error suggested render", &bodlano pass, &bodlano total);
+    dhoro i33: songkhya = err3.insert_styled(CLAP_CTX_USAGE, "Usage: prog --req", &bodlano old);
+    dhoro g15: bul = err3.render(&bodlano msg);
+    dhoro z15: songkhya = check(contains(&msg, "\n\nUsage: prog --req\n\nFor more information"), "s25 error insert usage render", &bodlano pass, &bodlano total);
+    // numbers / strings / bool / none context values
+    dhoro bodlano err4: ClapError = ClapError::new(CLAP_ERR_TOO_FEW_VALUES).with_cmd(&cmdp);
+    dhoro i41: songkhya = err4.insert_string(CLAP_CTX_INVALID_ARG, "--pair <pair> <pair>", &bodlano old);
+    dhoro i42: songkhya = err4.insert_number(CLAP_CTX_ACTUAL_NUM_VALUES, 1, &bodlano old);
+    dhoro i43: songkhya = err4.insert_number(CLAP_CTX_MIN_VALUES, 2, &bodlano old);
+    dhoro g16: bul = err4.render(&bodlano msg);
+    dhoro z16: songkhya = check(s23_exact(&msg, "error: 2 values required by '--pair <pair> <pair>'; only 1 was provided\n\nFor more information, try '--help'.\n"), "s25 error too few render", &bodlano pass, &bodlano total);
+    dhoro bodlano numout: songkhya = 0;
+    dhoro z17: songkhya = check(err4.get_number(CLAP_CTX_ACTUAL_NUM_VALUES, &bodlano numout) && numout == 1 && err4.get_number(CLAP_CTX_INVALID_ARG, &bodlano numout) == mittha, "s25 error get_number", &bodlano pass, &bodlano total);
+    dhoro bodlano err5: ClapError = ClapError::new(CLAP_ERR_MISSING_REQUIRED_ARGUMENT).with_cmd(&cmdp);
+    dhoro bodlano reqs: vektor<nijlekha> = argv_notun();
+    dhoro rp0: songkhya = push(&bodlano reqs, "--a <a>");
+    dhoro rp1: songkhya = push(&bodlano reqs, "--b <b>");
+    dhoro i51: songkhya = err5.insert_strings(CLAP_CTX_INVALID_ARG, &reqs, &bodlano old);
+    dhoro g18: bul = err5.render(&bodlano msg);
+    dhoro z18: songkhya = check(s23_exact(&msg, "error: the following required arguments were not provided:\n  --a <a>\n  --b <b>\n\nFor more information, try '--help'.\n"), "s25 error missing required render", &bodlano pass, &bodlano total);
+    dhoro bodlano gotstrs: vektor<nijlekha> = argv_notun();
+    dhoro z19: songkhya = check(err5.get_strings(CLAP_CTX_INVALID_ARG, &bodlano gotstrs) == 2 && err5.get_strings(CLAP_CTX_USAGE, &bodlano gotstrs) == 0 - 1, "s25 error get_strings", &bodlano pass, &bodlano total);
+    dhoro bodlano err6: ClapError = ClapError::new(CLAP_ERR_ARGUMENT_CONFLICT).with_cmd(&cmdp);
+    dhoro i61: songkhya = err6.insert_string(CLAP_CTX_INVALID_ARG, "--a", &bodlano old);
+    dhoro i62: songkhya = err6.insert_none(CLAP_CTX_PRIOR_ARG, &bodlano old);
+    dhoro g20: bul = err6.render(&bodlano msg);
+    dhoro z20: songkhya = check(s23_exact(&msg, "error: the argument '--a' cannot be used with one or more of the other specified arguments\n\nFor more information, try '--help'.\n"), "s25 error conflict none render", &bodlano pass, &bodlano total);
+    dhoro bodlano err7: ClapError = ClapError::new(CLAP_ERR_FORMAT);
+    dhoro i71: songkhya = err7.insert_bool(CLAP_CTX_CUSTOM, sotto, &bodlano old);
+    dhoro g21: bul = err7.render(&bodlano msg);
+    dhoro z21: songkhya = check(s23_exact(&msg, "error: unknown cause\n") && err7.get(CLAP_CTX_CUSTOM, &bodlano cval) == CLAP_CTXVAL_BOOL && lekha_mil(&cval, "true"), "s25 error custom bool", &bodlano pass, &bodlano total);
+    // kind/context name tables
+    dhoro z22: songkhya = check(clap_context_kind_name(CLAP_CTX_INVALID_ARG, &bodlano cval) && lekha_mil(&cval, "Invalid Argument") && clap_context_kind_name(CLAP_CTX_USAGE, &bodlano cval) == mittha, "s25 context kind name", &bodlano pass, &bodlano total);
+    dhoro z23: songkhya = check(clap_error_kind_name(CLAP_ERR_UNKNOWN_ARGUMENT, &bodlano cval) && lekha_mil(&cval, "unexpected argument found") && clap_error_kind_name(CLAP_ERR_DISPLAY_HELP, &bodlano cval) == mittha, "s25 error kind name", &bodlano pass, &bodlano total);
+    // apply kind on parse error, then back to rich
+    dhoro bodlano cmd9: Command = Command::notun("prog");
+    dhoro bodlano argv9: vektor<nijlekha> = s17_argv2("prog", "--bogus");
+    dhoro r9: folafol<ArgMatches, ClapError> = cmd9.try_get_matches_from(&argv9);
+    milao r9 {
+      thik(m) => {
+        dhoro z24: songkhya = check(mittha, "s25 apply parse", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro bodlano ee: ClapError = e;
+        dhoro g24: bul = ee.render(&bodlano msg);
+        dhoro z24: songkhya = check(s23_exact(&msg, "error: unexpected argument '--bogus' found\n\nUsage: prog\n\nFor more information, try '--help'.\n"), "s25 parse error render unchanged", &bodlano pass, &bodlano total);
+        dhoro bodlano ek: ClapError = ee.apply_kind();
+        dhoro g25: bul = ek.render(&bodlano msg);
+        dhoro z25: songkhya = check(s23_exact(&msg, "error: unexpected argument found\n"), "s25 apply kind render", &bodlano pass, &bodlano total);
+        dhoro bodlano er: ClapError = ek.apply_rich();
+        dhoro g26: bul = er.render(&bodlano msg);
+        dhoro z26: songkhya = check(s23_exact(&msg, "error: unexpected argument '--bogus' found\n\nUsage: prog\n\nFor more information, try '--help'.\n"), "s25 apply rich restores", &bodlano pass, &bodlano total);
+        dhoro z27: songkhya = check(er.context_count() == 0, "s25 parse error context empty residue", &bodlano pass, &bodlano total);
+      }
+    }
+    // apply kind on raw: message wins
+    dhoro bodlano rawk: ClapError = ClapError::raw(CLAP_ERR_VALUE_VALIDATION, "custom boom").apply_kind();
+    dhoro g28: bul = rawk.render(&bodlano msg);
+    dhoro z28: songkhya = check(s23_exact(&msg, "error: custom boom"), "s25 apply kind raw message wins", &bodlano pass, &bodlano total);
+    // trilingual spot checks
+    dhoro bodlano errb: ClapError = ClapError::notun(CLAP_ERR_UNKNOWN_ARGUMENT).adesh_diye(&cmdp);
+    dhoro ib: songkhya = errb.prosongo_boshao_lekha(CLAP_CTX_INVALID_ARG, "--zz", &bodlano old);
+    dhoro gb: bul = errb.sajiye_nao(&bodlano msg);
+    dhoro z29: songkhya = check(contains(&msg, "unexpected argument '--zz' found") && errb.prosongo_sonkha() == 1, "s25 error banglish", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 25 A: PossibleValue handle
+    dhoro bodlano out: nijlekha = nijlekha_notun();
+    dhoro o0: songkhya = nijlekha_shuru(&bodlano out);
+    dhoro bodlano pv: PossibleValue = PossibleValue::new("slow").help("not fast").alias("not-fast");
+    dhoro bodlano names: vektor<nijlekha> = argv_notun();
+    dhoro np0: songkhya = push(&bodlano names, "snake");
+    dhoro np1: songkhya = push(&bodlano names, "turtle");
+    dhoro bodlano pv2: PossibleValue = pv.aliases(&names);
+    dhoro z1: songkhya = check(pv.get_name(&bodlano out) && lekha_mil(&out, "slow") && pv.get_help(&bodlano out) && lekha_mil(&out, "not fast") && pv.is_hide_set() == mittha, "s25 pv name help hide", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(pv.get_name_and_aliases_count() == 4 && pv.get_name_and_aliases_at(0, &bodlano out) && lekha_mil(&out, "slow") && pv.get_name_and_aliases_at(3, &bodlano out) && lekha_mil(&out, "turtle") && pv.get_name_and_aliases_at(4, &bodlano out) == mittha, "s25 pv name and aliases", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(pv.matches("slow", mittha) && pv.matches("not-fast", mittha) && pv.matches("SLOW", sotto) && pv.matches("SLOW", mittha) == mittha && pv.matches("fast", sotto) == mittha, "s25 pv matches", &bodlano pass, &bodlano total);
+    dhoro bodlano secret: PossibleValue = PossibleValue::new("secret").hide(sotto);
+    dhoro z4: songkhya = check(secret.is_hide_set() && secret.get_help(&bodlano out) == mittha, "s25 pv hide no help", &bodlano pass, &bodlano total);
+    dhoro bodlano pv3: PossibleValue = PossibleValue::new("x").help("h").help_reset();
+    dhoro z5: songkhya = check(pv3.get_help(&bodlano out) == mittha, "s25 pv help reset", &bodlano pass, &bodlano total);
+    dhoro bodlano pv4: PossibleValue = PossibleValue::new("x").alias("a").alias_reset();
+    dhoro z6: songkhya = check(pv4.get_name_and_aliases_count() == 1, "s25 pv alias reset", &bodlano pass, &bodlano total);
+    dhoro bodlano pv5: PossibleValue = possible_value_notun("fast").sahajjo("quick").uponam("swift");
+    dhoro z7: songkhya = check(pv5.nam_nao(&bodlano out) && lekha_mil(&out, "fast") && pv5.mile_ki("swift", mittha), "s25 pv banglish", &bodlano pass, &bodlano total);
+    // attach to Arg: alias accepted + stored as alias,
+    // hidden value out of help, help text in long help
+    dhoro bodlano cmd: Command = Command::notun("p");
+    dhoro bodlano mode: Arg = cmd.arg_new("mode").long("mode");
+    dhoro bodlano slow: PossibleValue = PossibleValue::new("slow").alias("not-fast").help("slower");
+    dhoro bodlano sec: PossibleValue = PossibleValue::new("secret").hide(sotto);
+    dhoro bodlano m1: Arg = mode.possible_value_handle(&slow);
+    dhoro bodlano m2: Arg = mode.possible_value_handle(&sec);
+    dhoro bodlano argv: vektor<nijlekha> = s17_argv2("p", "--mode");
+    dhoro ap: songkhya = push(&bodlano argv, "not-fast");
+    dhoro z8: songkhya = check(s17_ok_val(&bodlano cmd, &argv, "mode", "not-fast"), "s25 pv handle alias stored", &bodlano pass, &bodlano total);
+    dhoro bodlano help: nijlekha = nijlekha_notun();
+    dhoro h0: songkhya = nijlekha_shuru(&bodlano help);
+    dhoro hn: songkhya = cmd.render_help(&bodlano help);
+    dhoro z9: songkhya = check(contains(&help, "[possible values: slow]") && contains(&help, "secret") == mittha, "s25 pv handle help hides secret", &bodlano pass, &bodlano total);
+    // read back as handle
+    dhoro bodlano back: PossibleValue = mode.get_possible_value_handle(0);
+    dhoro z10: songkhya = check(back.st != 0 && back.get_name(&bodlano out) && lekha_mil(&out, "slow") && back.get_help(&bodlano out) && lekha_mil(&out, "slower") && back.matches("not-fast", mittha), "s25 pv handle read back", &bodlano pass, &bodlano total);
+    dhoro bodlano back2: PossibleValue = mode.get_possible_value_handle(1);
+    dhoro z11: songkhya = check(back2.is_hide_set() && mode.get_possible_value_handle(2).st == 0, "s25 pv handle read back hidden oob", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 25 worker B residue: fish -d presence,
+    // elvish empty desc, man display_order 999
+    // interleave, styled flatten+multicall lead space
+    // (oracle clap 4.6.10 probe, /tmp s25b trees:
+    // static 54/54 + helpsub 9/9, dynamic 120/120)
+    dhoro bodlano cmd: Command = Command::notun("tool").version("1.0").about("Bare tool");
+    dhoro ba1: Arg = cmd.arg_new("opt").long("opt").value_name("VALUE").help("an option");
+    dhoro ba2: Arg = cmd.arg_new("flag").long("flag").action_set_true();
+    dhoro ba3: Arg = cmd.arg_new("emptyhelp").long("emptyhelp").action_set_true().help("");
+    dhoro bodlano alpha: Command = cmd.subcommand_new("alpha");
+    dhoro bodlano beta: Command = cmd.subcommand_new("beta").about("Beta sub");
+    dhoro bodlano delta: Command = cmd.subcommand_new("delta").about("");
+    dhoro bodlano fish: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano fish);
+    dhoro fn: songkhya = clap_generate(CLAP_SHELL_FISH, &cmd, "tool", &bodlano fish);
+    dhoro z1: songkhya = check(contains(&fish, "-f -a \"alpha\"\n") && contains(&fish, "-f -a \"alpha\" -d") == mittha, "s25 fish bare sub no -d", &bodlano pass, &bodlano total);
+    dhoro z2: songkhya = check(contains(&fish, "-f -a \"delta\" -d ''\n"), "s25 fish empty about keeps -d", &bodlano pass, &bodlano total);
+    dhoro z3: songkhya = check(contains(&fish, "-l emptyhelp -d ''") && contains(&fish, "-l flag\n"), "s25 fish empty help -d, unset none", &bodlano pass, &bodlano total);
+    dhoro bodlano elv: nijlekha = nijlekha_notun();
+    dhoro es: songkhya = nijlekha_shuru(&bodlano elv);
+    dhoro en: songkhya = clap_generate(CLAP_SHELL_ELVISH, &cmd, "tool", &bodlano elv);
+    dhoro z4: songkhya = check(contains(&elv, "cand --emptyhelp ''") && contains(&elv, "cand delta ''") && contains(&elv, "cand alpha 'alpha'"), "s25 elvish empty desc presence", &bodlano pass, &bodlano total);
+    dhoro bodlano ps: nijlekha = nijlekha_notun();
+    dhoro pss: songkhya = nijlekha_shuru(&bodlano ps);
+    dhoro psn: songkhya = clap_generate(CLAP_SHELL_POWERSHELL, &cmd, "tool", &bodlano ps);
+    dhoro z5: songkhya = check(contains(&ps, "'emptyhelp'") && contains(&ps, "'delta'"), "s25 powershell empty desc fallback kept", &bodlano pass, &bodlano total);
+    // man: auto help/version/help-subcommand carry
+    // display_order 999 and interleave (large-tree
+    // residue in miniature: explicit orders 999/1000)
+    dhoro bodlano mcmd: Command = Command::notun("tool").version("1.0").about("Bench tool");
+    dhoro ma1: Arg = mcmd.arg_new("early").long("early").value_name("VALUE").help("an option").display_order(1);
+    dhoro ma2: Arg = mcmd.arg_new("opt999").long("opt999").value_name("VALUE").help("an option").display_order(999);
+    dhoro bodlano msub1: Command = mcmd.subcommand_new("alpha").display_order(2);
+    dhoro bodlano msub2: Command = mcmd.subcommand_new("zeta").display_order(1000);
+    dhoro bodlano man: Man = Man::notun(&mcmd);
+    dhoro bodlano mp: nijlekha = nijlekha_notun();
+    dhoro mps: songkhya = nijlekha_shuru(&bodlano mp);
+    dhoro mpn: songkhya = man.render(&bodlano mp);
+    dhoro z6: songkhya = check(contains(&mp, "[\\fB\\-h\\fR|\\fB\\-\\-help\\fR] [\\fB\\-\\-opt999\\fR"), "s25 man synopsis help before opt999", &bodlano pass, &bodlano total);
+    dhoro z7: songkhya = check(contains(&mp, "Print help\n.TP\n\\fB\\-\\-opt999\\fR"), "s25 man options help before opt999", &bodlano pass, &bodlano total);
+    dhoro z8: songkhya = check(contains(&mp, "an option\n.TP\n\\fB\\-V\\fR"), "s25 man options version after opt999", &bodlano pass, &bodlano total);
+    dhoro z9: songkhya = check(contains(&mp, "tool\\-alpha(1)\n.TP\ntool\\-help(1)") && contains(&mp, "subcommand(s)\n.TP\ntool\\-zeta(1)"), "s25 man help sub interleaves", &bodlano pass, &bodlano total);
+    // styled flatten+multicall: joining space inside
+    // the literal span; dropped own line takes no lead
+    dhoro bodlano styles: Styles = Styles::styled();
+    dhoro bodlano fcmd: Command = Command::notun("demo").version("1.0").about("Flatten multicall app").multicall(sotto).propagate_version(sotto).flatten_help(sotto).color(CLAP_COLOR_ALWAYS).styles(&styles);
+    dhoro bodlano git: Command = fcmd.subcommand_new("git").about("Git applet").flatten_help(sotto);
+    dhoro ga1: Arg = git.arg_new("verbose").short("v").long("verbose").action_count().help("Verbosity");
+    dhoro bodlano status: Command = git.subcommand_new("status").about("Status");
+    dhoro ga2: Arg = status.arg_new("path").help("Path");
+    dhoro bodlano ls: Command = fcmd.subcommand_new("ls").about("Ls applet").flatten_help(sotto);
+    dhoro ga3: Arg = ls.arg_new("dir").help("Directory");
+    dhoro bodlano fh: nijlekha = nijlekha_notun();
+    dhoro fhs: songkhya = nijlekha_shuru(&bodlano fh);
+    dhoro fhn: songkhya = fcmd.render_help(&bodlano fh);
+    dhoro z10: songkhya = check(contains(&fh, "\x1b[1m git\x1b[0m") && contains(&fh, "\x1b[1m ls\x1b[0m") && contains(&fh, "\x1b[1mgit status\x1b[0m"), "s25 styled flat multicall lead in literal", &bodlano pass, &bodlano total);
+    dhoro bodlano styles2: Styles = Styles::styled();
+    dhoro bodlano rcmd: Command = Command::notun("demo").version("1.0").about("Req app").multicall(sotto).propagate_version(sotto).flatten_help(sotto).color(CLAP_COLOR_ALWAYS).styles(&styles2);
+    dhoro bodlano rgit: Command = rcmd.subcommand_new("git").about("Git applet").flatten_help(sotto).subcommand_required(sotto);
+    dhoro bodlano rstatus: Command = rgit.subcommand_new("status").about("Status");
+    dhoro ra1: Arg = rstatus.arg_new("path").help("Path");
+    dhoro bodlano rls: Command = rcmd.subcommand_new("ls").about("Ls applet");
+    dhoro ra2: Arg = rls.arg_new("dir").help("Directory");
+    dhoro bodlano rh: nijlekha = nijlekha_notun();
+    dhoro rhs: songkhya = nijlekha_shuru(&bodlano rh);
+    dhoro rhn: songkhya = rcmd.render_help(&bodlano rh);
+    dhoro z11: songkhya = check(contains(&rh, "Usage:\x1b[0m \x1b[1mgit status\x1b[0m") && contains(&rh, "\x1b[1m ls\x1b[0m"), "s25 styled flat required applet no lead", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 25 fuzz r14 fixes (byte-exact vs clap 4.6.10
+    // on the r14 trees/seeds; see tools/fuzz-r14/README.md)
+    // subcommand_negates_reqs usage: required spelling on
+    // the first line only, second line forces positionals
+    // optional and drops the required group
+    dhoro bodlano nc: Command = Command::notun("demo").version("1.0").subcommand_negates_reqs(sotto);
+    dhoro bodlano nreq: Arg = nc.arg_new("req").long("req").value_name("REQ").required(sotto).help("Required");
+    dhoro bodlano nmode: Arg = nc.arg_new("mode").long("mode").value_name("MODE").help("Mode");
+    dhoro bodlano nlevel: Arg = nc.arg_new("level").long("level").value_name("LEVEL").help("Level");
+    dhoro bodlano ncfg: Arg = nc.arg_new("cfg").long("cfg").value_name("CFG").default_value("cfg").global(sotto).help("Config");
+    dhoro bodlano npos: Arg = nc.arg_new("pos").value_name("POS").help("Pos");
+    dhoro bodlano ng: ArgGroup = ArgGroup::notun("g1").multiple(mittha).required(sotto);
+    dhoro bodlano nga: ArgGroup = ng.add_arg("mode");
+    dhoro bodlano ngb: ArgGroup = ng.add_arg("level");
+    dhoro bodlano ncg: Command = nc.add_group(&ng);
+    dhoro bodlano nrun: Command = nc.subcommand_new("run").about("Run it");
+    dhoro bodlano nh: nijlekha = nijlekha_notun();
+    dhoro nhs: songkhya = nijlekha_shuru(&bodlano nh);
+    dhoro nhn: songkhya = nc.render_help(&bodlano nh);
+    dhoro z1: songkhya = check(contains(&nh, "Usage: demo [OPTIONS] --req <REQ> <--mode <MODE>|--level <LEVEL>> [POS]\n       demo [OPTIONS] [POS] <COMMAND>"), "s25 negates two-line usage", &bodlano pass, &bodlano total);
+    dhoro v1: vektor<nijlekha> = s17_argv3("demo", "run", "--bogus");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano nc, &v1, "Usage: demo run [OPTIONS]") && s17_err_has(&bodlano nc, &v1, "--req") == mittha, "s25 negates prefix suppresses required", &bodlano pass, &bodlano total);
+    dhoro v2: vektor<nijlekha> = s17_argv3("demo", "help", "run");
+    dhoro z3: songkhya = check(s17_err_has(&bodlano nc, &v2, "Usage: demo run") && s17_err_has(&bodlano nc, &v2, "--req <REQ>") == mittha, "s25 negates help usage line", &bodlano pass, &bodlano total);
+    // defer expands in the help-subcommand walk
+    dhoro bodlano fc: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano fcfg: Command = Command::notun("cfg").about("Cfg placeholder").defer(s24_defer_cfg);
+    dhoro bodlano fc2: Command = fc.subcommand(&bodlano fcfg);
+    dhoro v3: vektor<nijlekha> = s17_argv4("demo", "help", "cfg", "--format");
+    dhoro z4: songkhya = check(s17_err_has(&bodlano fc, &v3, "Usage: demo cfg <file>"), "s25 defer help-walk usage", &bodlano pass, &bodlano total);
+    // command next_line_help reaches help help
+    dhoro bodlano lc: Command = Command::notun("demo").version("1.0").next_line_help(sotto);
+    dhoro bodlano lsub: Command = lc.subcommand_new("sub").about("Sub");
+    dhoro v4: vektor<nijlekha> = s17_argv3("demo", "help", "help");
+    dhoro z5: songkhya = check(s17_err_has(&bodlano lc, &v4, "[COMMAND]...\n          Print help for the subcommand(s)"), "s25 next_line_help help-help", &bodlano pass, &bodlano total);
+    // external possible-values parser validates, empty
+    // spells "...", and beats a global conflict
+    dhoro bodlano ec: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano everb: Arg = ec.arg_new("verbose").short("v").long("verbose").action_count().global(sotto).help("Verbose");
+    dhoro bodlano ecfg: Arg = ec.arg_new("config").long("config").value_name("FILE").global(sotto).conflicts_with("verbose").help("Config");
+    dhoro bodlano ehost: Command = ec.subcommand_new("host").about("Host level");
+    dhoro bodlano erb: vektor<nijlekha> = argv_notun();
+    dhoro ep0: songkhya = push(&bodlano erb, "red");
+    dhoro ep1: songkhya = push(&bodlano erb, "blue");
+    dhoro bodlano evp: ValueParser = ValueParser::possible_values(&erb);
+    dhoro bodlano ehc: Command = ehost.external_subcommand_value_parser(&evp);
+    dhoro v5: vektor<nijlekha> = s17_argv4("demo", "host", "ext", "green");
+    dhoro z6: songkhya = check(s17_err_has(&bodlano ec, &v5, "invalid value 'green' for '...'") && s17_err_has(&bodlano ec, &v5, "[possible values: red, blue]"), "s25 ext possible-values invalid", &bodlano pass, &bodlano total);
+    dhoro v6: vektor<nijlekha> = s17_argv4("demo", "host", "ext", "");
+    dhoro z7: songkhya = check(s17_err_has(&bodlano ec, &v6, "a value is required for '...' but none was supplied"), "s25 ext possible-values empty name", &bodlano pass, &bodlano total);
+    dhoro bodlano v7: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano v7, "demo");
+    dhoro q1: songkhya = push(&bodlano v7, "--config");
+    dhoro q2: songkhya = push(&bodlano v7, "x");
+    dhoro q3: songkhya = push(&bodlano v7, "-v");
+    dhoro q4: songkhya = push(&bodlano v7, "host");
+    dhoro q5: songkhya = push(&bodlano v7, "ext");
+    dhoro q6: songkhya = push(&bodlano v7, "green");
+    dhoro z8: songkhya = check(s17_err_has(&bodlano ec, &v7, "invalid value 'green' for '...'") && s17_err_has(&bodlano ec, &v7, "cannot be used with") == mittha, "s25 ext invalid beats conflict", &bodlano pass, &bodlano total);
+    dhoro v8: vektor<nijlekha> = s17_argv4("demo", "host", "ext", "red");
+    dhoro z9: songkhya = check(s17_err_has(&bodlano ec, &v8, "error") == mittha, "s25 ext possible-values ok", &bodlano pass, &bodlano total);
+    // unknown-long tip search expands deferred subs
+    dhoro bodlano tc: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano trun: Command = Command::notun("run").about("Run placeholder").defer(s25_defer_jobs);
+    dhoro bodlano tc2: Command = tc.subcommand(&bodlano trun);
+    dhoro v9: vektor<nijlekha> = s17_argv3("demo", "--jobs", "run");
+    dhoro z10: songkhya = check(s17_err_has(&bodlano tc, &v9, "tip: 'run --jobs' exists"), "s25 defer tip search expands", &bodlano pass, &bodlano total);
+    // completion expands defer (root flag + deferred sub arg)
+    dhoro bodlano cc: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano crun: Command = Command::notun("run").about("Run placeholder").defer(s25_defer_jobs);
+    dhoro bodlano cc2: Command = cc.subcommand(&bodlano crun);
+    dhoro bodlano cc3: Command = cc.defer(s25_defer_rootflag);
+    dhoro bodlano words: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano words, "--ro");
+    dhoro bodlano out: vektor<nijlekha> = argv_notun();
+    dhoro cn: songkhya = clap_complete_candidates(&cc, &words, &bodlano out);
+    dhoro bodlano first: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano first);
+    dhoro bodlano cg: bul = mittha;
+    jodi cn > 0 { cg = vektor_nao_dhar(&bodlano out, 0, &bodlano first); }
+    dhoro z11: songkhya = check(cn == 1 && lekha_mil(&first, "--rootflag"), "s25 completion defer root flag", &bodlano pass, &bodlano total);
+    dhoro bodlano words2: vektor<nijlekha> = argv_notun();
+    dhoro w1: songkhya = push(&bodlano words2, "run");
+    dhoro w2: songkhya = push(&bodlano words2, "--jo");
+    dhoro bodlano out2: vektor<nijlekha> = argv_notun();
+    dhoro cn2: songkhya = clap_complete_candidates(&cc, &words2, &bodlano out2);
+    dhoro bodlano cg2: bul = mittha;
+    jodi cn2 > 0 { cg2 = vektor_nao_dhar(&bodlano out2, 0, &bodlano first); }
+    dhoro z12: songkhya = check(cn2 == 1 && lekha_mil(&first, "--jobs"), "s25 completion defer sub arg", &bodlano pass, &bodlano total);
+    // pending below num_args minimum leaves smart usage
+    // even when the stored value is invalid
+    dhoro bodlano pc: Command = Command::notun("demo").version("1.0");
+    dhoro bodlano pleaf: Command = pc.subcommand_new("leaf").about("Leaf level");
+    dhoro bodlano pnn: vektor<nijlekha> = argv_notun();
+    dhoro pp0: songkhya = push(&bodlano pnn, "N1");
+    dhoro pp1: songkhya = push(&bodlano pnn, "N2");
+    dhoro bodlano pnums: Arg = pleaf.arg_new("nums").long("nums").number_of_values(2).value_names(&pnn).value_parser_i64().help("Nums");
+    dhoro bodlano prest: Arg = pleaf.arg_new("rest").value_name("REST").raw(sotto).help("Rest");
+    dhoro bodlano v10: vektor<nijlekha> = argv_notun();
+    dhoro r0: songkhya = push(&bodlano v10, "demo");
+    dhoro r1: songkhya = push(&bodlano v10, "leaf");
+    dhoro r2: songkhya = push(&bodlano v10, "--nums");
+    dhoro r3: songkhya = push(&bodlano v10, "v1");
+    dhoro r4: songkhya = push(&bodlano v10, "--rest");
+    dhoro z13: songkhya = check(s17_err_has(&bodlano pc, &v10, "Usage: demo leaf [OPTIONS] [-- <REST>...]") && s17_err_has(&bodlano pc, &v10, "--nums <N1>") == mittha, "s25 pending incomplete smart usage", &bodlano pass, &bodlano total);
+    // template {name} wraps at term width
+    dhoro bodlano gc2: Command = Command::notun("gamma").version("1.0").about("Gamma level")
+      .display_name("Gamma Disp").term_width(2)
+      .help_template("{name} {bin} {version}\n{about}\n{usage-heading} {usage}\n{all-args}");
+    dhoro bodlano gx: Arg = gc2.arg_new("x").long("x").value_name("X").help("Ex");
+    dhoro bodlano gh: nijlekha = nijlekha_notun();
+    dhoro ghs: songkhya = nijlekha_shuru(&bodlano gh);
+    dhoro ghn: songkhya = gc2.render_help(&bodlano gh);
+    dhoro z14: songkhya = check(contains(&gh, "Gamma\nDisp gamma 1.0"), "s25 template name wraps", &bodlano pass, &bodlano total);
+    // narrow next-line boundary: no-suffix positional
+    dhoro bodlano wc: Command = Command::notun("demo").version("1.0").term_width(20);
+    dhoro bodlano wfile: Arg = wc.arg_new("file").value_name("FILE").required(sotto).help("Config file");
+    dhoro bodlano wh: nijlekha = nijlekha_notun();
+    dhoro whs: songkhya = nijlekha_shuru(&bodlano wh);
+    dhoro whn: songkhya = wc.render_help(&bodlano wh);
+    dhoro z15: songkhya = check(contains(&wh, "  <FILE>\n          Config\n          file"), "s25 narrow positional next-line", &bodlano pass, &bodlano total);
   }
   dhoro a: songkhya = chhapao("PASS ");
   dhoro b: songkhya = songkhya_chhapao(pass);

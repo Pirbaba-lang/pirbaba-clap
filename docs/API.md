@@ -1,12 +1,13 @@
-# pirbaba-clap API reference (Step 24)
+# pirbaba-clap API reference (Step 25)
 
 Complete public surface of `src/lib.prr` + `src/clap/*.prr`
-at package 0.28.0 (requires Pirbaba >= 0.13.1): **936
-names** per `scripts/check_api_docs.sh` (unique public
-method/free-function names, which enforces missing=0;
-752 at Step 23, +184 unique names in the Step 24 audit
-slice below). Historical per-step sections keep their
-own counts.
+at package 0.30.0 (Step 25) (requires
+Pirbaba >= 0.13.1): **1055 names** per
+`scripts/check_api_docs.sh` (unique public method/free-
+function names, which enforces missing=0; 936 at Step 24,
++119 unique names in the Step 25 MISSING-21 slice
+below). Historical per-step sections
+keep their own counts.
 Thread-safety (Step 13): concurrent use of *separate*
 Command trees is supported for parse, help/version/error
 rendering and completion generation; sharing handles is
@@ -1045,6 +1046,149 @@ replace; `clap_command_handle` / `adesh_handle_nao` /
 | ArgMatches `get_raw_count(id)` / `kacha_sonkha` / `কাঁচা_সংখ্যা`, `get_raw_at(id, idx, out)` / `kacha_at` / `কাঁচা_এ` | Raw values count+at (byte-exact storage). |
 | `ValueParser::bool_parser()` / `bul_dhoron` / `বুল_ধরন`, `ValueParser::string_parser()` / `lekha_dhoron` / `লেখা_ধরন` | Exact upstream `::bool`/`::string` are reserved words in Pirbaba 0.13.1 (probed compile error) — `_parser` suffix spelling. |
 | `ValueParser::os_string()` / `os_lekha_dhoron` / `ওএস_লেখা_ধরন`, `ValueParser::path_buf()` / `poth_dhoron` / `পথ_ধরন`, `ValueParser::possible_values(vals)` / `sombhobbo_man_gulo` / `সম্ভাব্য_মানগুলো`, `type_id()` / `dhoron_id` / `ধরন_আইডি` | Constructors; `type_id` returns the `CLAP_PARSER_*` kind. |
+
+## Step 25 additions (MISSING-21 API, worker A)
+
+The 21 shapes the Step 24 audit counted MISSING: ArgMatches
+`try_*` (7), Error context/format (8), PossibleValue handle
+(6, plus its 4 PARTIAL construction shapes). Semantics
+probed against real clap_builder 4.6.10 (debug + release)
+before implementing; see docs/PARITY.md Step 25 for the
+audit movement and deviations. Bangla vec-param forms are
+absent (the `ভেক্টর<নিজলেখা>` type is distinct from
+`vektor<nijlekha>`, the existing vec-out convention).
+
+### ArgMatches `try_*`
+
+Tri-state codes, the existing `try_get_one` spelling of
+upstream `Result<_, MatchesError>`: -1 unknown id (upstream
+debug-build `UnknownArgument`; release builds return
+`Ok(None/false)` — documented divergence), 0 known-but-
+absent, otherwise the count / 1.
+
+| Method | Semantics |
+|---|---|
+| `ArgMatches::try_clear_id(&bodlano ami, id: &lekha) -> songkhya` | 1 values present and cleared, 0 known absent, -1 unknown. Clearing a group id drops only group entries; members stay. |
+| `ArgMatches::id_muchho_chesta` / `আইডি_মুছো_চেষ্টা` | Banglish/Bangla aliases of `try_clear_id`. |
+| `ArgMatches::try_get_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Flattened values copied to `out`; value count, -1 unknown. |
+| `ArgMatches::ghotona_nao_chesta` | Banglish alias of `try_get_occurrences`. |
+| `ArgMatches::try_get_occurrences_count(&ami, id: &lekha) -> songkhya` | Occurrence count, -1 unknown, 0 absent (present valueless occurrence counts 1). Structure via `get_occurrence_count/at`. |
+| `ArgMatches::ghotona_sonkha_chesta` / `ঘটনা_সংখ্যা_চেষ্টা` | Banglish/Bangla aliases of `try_get_occurrences_count`. |
+| `ArgMatches::try_get_raw(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Raw (OsString) values as bytes into `out`; count, -1 unknown. Typed values read back as their raw spelling. |
+| `ArgMatches::kacha_nao_chesta` | Banglish alias of `try_get_raw`. |
+| `ArgMatches::try_get_raw_occurrences(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Flattened raw values; count, -1 unknown. |
+| `ArgMatches::kacha_ghotona_nao_chesta` | Banglish alias of `try_get_raw_occurrences`. |
+| `ArgMatches::try_get_raw_occurrences_count(&ami, id: &lekha) -> songkhya` | Raw occurrence count, -1 unknown, 0 absent. |
+| `ArgMatches::kacha_ghotona_sonkha_chesta` / `কাঁচা_ঘটনা_সংখ্যা_চেষ্টা` | Banglish/Bangla aliases of `try_get_raw_occurrences_count`. |
+| `ArgMatches::try_remove_one(&bodlano ami, id: &lekha, out: &bodlano nijlekha) -> songkhya` | 1 removed (last value to `out`), 0 absent, -1 unknown. |
+| `ArgMatches::ekta_sorao_chesta` / `একটা_সরাও_চেষ্টা` | Banglish/Bangla aliases of `try_remove_one`. |
+| `ArgMatches::try_remove_many(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Values to `out` and removed; count, -1 unknown, 0 absent (present valueless also 0). |
+| `ArgMatches::onek_sorao_chesta` | Banglish alias of `try_remove_many`. |
+| `ArgMatches::try_remove_occurrences(&bodlano ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Flattened values to `out`, entries removed; occurrence count, -1 unknown, 0 absent. |
+| `ArgMatches::ghotona_sorao_chesta` | Banglish alias of `try_remove_occurrences`. |
+| `ArgMatches::try_remove_one_i64(&bodlano ami, id: &lekha, out: &bodlano songkhya) -> songkhya` | Typed `try_remove_one`: 1 removed, 0 absent, -1 unknown, -2 downcast (values kept on downcast). |
+| `ArgMatches::try_remove_one_u64` | u64 form of `try_remove_one_i64`. |
+| `ArgMatches::try_remove_one_f64` | f64 form (`out: &bodlano doshomik64`). |
+| `ArgMatches::try_remove_one_bool` | bool form (`out: &bodlano bul`). |
+| `ArgMatches::try_remove_one_os` | OsString form (`out: &bodlano OsString`). |
+
+### ClapError context / format
+
+Context kinds are `CLAP_CTX_*` words (17, upstream
+`ContextKind` order), value types `CLAP_CTXVAL_*`
+(None/Bool/String/Strings/Styled/Styleds/Number),
+formatters `CLAP_FORMATTER_RICH`/`CLAP_FORMATTER_KIND`.
+User-built errors (`new`/`raw`) render from context/raw
+exactly as upstream Rich/Kind formatters (plain text).
+Parse errors keep their preformatted message until context
+or formatter is mutated, then re-render from context as
+upstream; their context starts empty here (upstream also
+populates it during parsing — PARTIAL residue).
+
+| Method | Semantics |
+|---|---|
+| `ClapError::new(kind: songkhya) -> ClapError` | Upstream `Error::new`: context-driven, no message/help flag until `with_cmd`. |
+| `ClapError::notun` / `নতুন` | Banglish/Bangla aliases of `new`. |
+| `ClapError::raw(kind: songkhya, message: &lekha) -> ClapError` | Upstream `Error::raw`: renders `error: <message>` (no trailing newline) until `format`. |
+| `ClapError::kacha_bhul` / `কাঁচা_ভুল` | Banglish/Bangla aliases of `raw`. |
+| `ClapError::with_cmd(&bodlano ami, cmd: &Command) -> ClapError` | Adopt the command's help flag (`--help`, user help arg, or `help` subcommand). |
+| `ClapError::adesh_diye` / `আদেশ_দিয়ে` | Banglish/Bangla aliases of `with_cmd`. |
+| `ClapError::format(&bodlano ami, cmd: &bodlano Command) -> ClapError` | Raw message gains usage + help tail; other errors only adopt cmd formatting. |
+| `ClapError::sajao` / `সাজাও` | Banglish/Bangla aliases of `format`. |
+| `ClapError::apply(&bodlano ami, formatter: songkhya) -> ClapError` | Upstream `apply::<EF>` as a formatter word (custom formatters have no Pirbaba spelling). |
+| `ClapError::lagao` / `লাগাও` | Banglish/Bangla aliases of `apply`. |
+| `ClapError::apply_kind(&bodlano ami) -> ClapError` | `apply(CLAP_FORMATTER_KIND)`: renders `error: <kind as_str>` (raw message still wins). |
+| `ClapError::dhoron_lagao` / `ধরন_লাগাও` | Banglish/Bangla aliases of `apply_kind`. |
+| `ClapError::apply_rich(&bodlano ami) -> ClapError` | `apply(CLAP_FORMATTER_RICH)` (the default). |
+| `ClapError::somriddho_lagao` / `সমৃদ্ধ_লাগাও` | Banglish/Bangla aliases of `apply_rich`. |
+| `ClapError::render(&ami, out: &bodlano nijlekha) -> bul` | Upstream `render()` as plain text into `out` (same as `message`). |
+| `ClapError::sajiye_nao` / `সাজিয়ে_নাও` | Banglish/Bangla aliases of `render`. |
+| `ClapError::context_count(&ami) -> songkhya` | Number of context entries (insertion order). |
+| `ClapError::prosongo_sonkha` / `প্রসঙ্গ_সংখ্যা` | Banglish/Bangla aliases of `context_count`. |
+| `ClapError::context_at(&ami, idx: songkhya, out_kind: &bodlano songkhya, out_val: &bodlano nijlekha) -> songkhya` | Value type or -1; kind word + Display form to out-params. |
+| `ClapError::prosongo_e` / `প্রসঙ্গ_এ` | Banglish/Bangla aliases of `context_at`. |
+| `ClapError::get(&ami, kind: songkhya, out: &bodlano nijlekha) -> songkhya` | Upstream `get(kind)`: value type or -1 absent; Display form into `out`. |
+| `ClapError::prosongo_nao` / `প্রসঙ্গ_নাও` | Banglish/Bangla aliases of `get`. |
+| `ClapError::get_strings(&ami, kind: songkhya, out: &bodlano vektor<nijlekha>) -> songkhya` | List-typed context into `out`: count, -1 absent, -2 not a list. |
+| `ClapError::prosongo_lekha_gulo` | Banglish alias of `get_strings`. |
+| `ClapError::get_number(&ami, kind: songkhya, out: &bodlano songkhya) -> bul` | Number-typed context into `out`. |
+| `ClapError::prosongo_sonkha_nao` / `প্রসঙ্গ_সংখ্যা_নাও` | Banglish/Bangla aliases of `get_number`. |
+| `ClapError::insert_string(&bodlano ami, kind: songkhya, value: &lekha, old_out: &bodlano nijlekha) -> songkhya` | Upstream `insert`: old value type or -1, old Display form into `old_out`; replacing keeps position. |
+| `ClapError::prosongo_boshao_lekha` / `প্রসঙ্গ_বসাও_লেখা` | Banglish/Bangla aliases of `insert_string`. |
+| `ClapError::insert_strings(&bodlano ami, kind: songkhya, values: &vektor<nijlekha>, old_out: &bodlano nijlekha) -> songkhya` | Strings-typed insert. |
+| `ClapError::prosongo_boshao_lekha_gulo` | Banglish alias of `insert_strings`. |
+| `ClapError::insert_number(&bodlano ami, kind: songkhya, value: songkhya, old_out: &bodlano nijlekha) -> songkhya` | Number-typed insert. |
+| `ClapError::prosongo_boshao_sonkha` / `প্রসঙ্গ_বসাও_সংখ্যা` | Banglish/Bangla aliases of `insert_number`. |
+| `ClapError::insert_bool(&bodlano ami, kind: songkhya, value: bul, old_out: &bodlano nijlekha) -> songkhya` | Bool-typed insert. |
+| `ClapError::prosongo_boshao_bul` / `প্রসঙ্গ_বসাও_বুল` | Banglish/Bangla aliases of `insert_bool`. |
+| `ClapError::insert_none(&bodlano ami, kind: songkhya, old_out: &bodlano nijlekha) -> songkhya` | None-typed insert. |
+| `ClapError::prosongo_boshao_kichu_na` / `প্রসঙ্গ_বসাও_কিছু_না` | Banglish/Bangla aliases of `insert_none`. |
+| `ClapError::insert_styled(&bodlano ami, kind: songkhya, value: &lekha, old_out: &bodlano nijlekha) -> songkhya` | StyledStr-typed insert (Usage renders only from this type; plain text carried). |
+| `ClapError::prosongo_boshao_sajano` / `প্রসঙ্গ_বসাও_সাজানো` | Banglish/Bangla aliases of `insert_styled`. |
+| `ClapError::insert_styleds(&bodlano ami, kind: songkhya, values: &vektor<nijlekha>, old_out: &bodlano nijlekha) -> songkhya` | StyledStrs-typed insert (Suggested tips). |
+| `ClapError::prosongo_boshao_sajano_gulo` | Banglish alias of `insert_styleds`. |
+| `ClapError::remove(&bodlano ami, kind: songkhya, old_out: &bodlano nijlekha) -> songkhya` | Upstream `remove(kind)`: old value type or -1. |
+| `ClapError::prosongo_sorao` / `প্রসঙ্গ_সরাও` | Banglish/Bangla aliases of `remove`. |
+| `clap_context_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul` | `ContextKind::as_str`; false for Usage/Custom. |
+| `prosongo_dhoron_nam` / `প্রসঙ্গ_ধরন_নাম` | Banglish/Bangla aliases of `clap_context_kind_name`. |
+| `clap_error_kind_name(kind: songkhya, out: &bodlano nijlekha) -> bul` | `ErrorKind::as_str`; false for help/version/io/format kinds. |
+| `bhul_dhoron_nam` / `ভুল_ধরন_নাম` | Banglish/Bangla aliases of `clap_error_kind_name`. |
+
+### PossibleValue
+
+| Method | Semantics |
+|---|---|
+| `PossibleValue::new(name: &lekha) -> PossibleValue` | Upstream `PossibleValue::new`. |
+| `PossibleValue::notun` / `নতুন` | Banglish/Bangla aliases of `new`. |
+| `possible_value_notun(name: &lekha) -> PossibleValue` | Free-function constructor. |
+| `PossibleValue::help(&bodlano ami, help: &lekha) -> PossibleValue` | Set help text (`help("")` is a real help). |
+| `PossibleValue::sahajjo` / `সাহায্য` | Banglish/Bangla aliases of `help`. |
+| `PossibleValue::help_reset(&bodlano ami) -> PossibleValue` | Upstream `help(None)`: clear help. |
+| `PossibleValue::sahajjo_muchho` / `সাহায্য_মুছো` | Banglish/Bangla aliases of `help_reset`. |
+| `PossibleValue::hide(&bodlano ami, v: bul) -> PossibleValue` | Hide from help/completions. |
+| `PossibleValue::lukao` / `লুকাও` | Banglish/Bangla aliases of `hide`. |
+| `PossibleValue::alias(&bodlano ami, alias: &lekha) -> PossibleValue` | Add a hidden alias. |
+| `PossibleValue::uponam` / `উপনাম` | Banglish/Bangla aliases of `alias`. |
+| `PossibleValue::alias_reset(&bodlano ami) -> PossibleValue` | Upstream `alias(None)`: clear every alias. |
+| `PossibleValue::uponam_muchho` / `উপনাম_মুছো` | Banglish/Bangla aliases of `alias_reset`. |
+| `PossibleValue::aliases(&bodlano ami, names: &vektor<nijlekha>) -> PossibleValue` | Append every name as a hidden alias. |
+| `PossibleValue::uponam_gulo` | Banglish alias of `aliases`. |
+| `PossibleValue::get_name(&ami, out: &bodlano nijlekha) -> bul` | Name into `out`. |
+| `PossibleValue::nam_nao` / `নাম_নাও` | Banglish/Bangla aliases of `get_name`. |
+| `PossibleValue::get_help(&ami, out: &bodlano nijlekha) -> bul` | Help into `out`; false when unset. |
+| `PossibleValue::sahajjo_nao` / `সাহায্য_নাও` | Banglish/Bangla aliases of `get_help`. |
+| `PossibleValue::is_hide_set(&ami) -> bul` | Whether `hide` is set. |
+| `PossibleValue::lukano_ache` / `লুকানো_আছে` | Banglish/Bangla aliases of `is_hide_set`. |
+| `PossibleValue::get_name_and_aliases_count(&ami) -> songkhya` | 1 + alias count (index 0 is the name). |
+| `PossibleValue::nam_uponam_sonkha` / `নাম_উপনাম_সংখ্যা` | Banglish/Bangla aliases of `get_name_and_aliases_count`. |
+| `PossibleValue::get_name_and_aliases_at(&ami, idx: songkhya, out: &bodlano nijlekha) -> bul` | Name/alias at `idx` into `out`. |
+| `PossibleValue::nam_uponam_e` / `নাম_উপনাম_এ` | Banglish/Bangla aliases of `get_name_and_aliases_at`. |
+| `PossibleValue::matches(&ami, value: &lekha, ignore_case: bul) -> bul` | Name or any alias equals `value` (ASCII fold when `ignore_case`). |
+| `PossibleValue::mile_ki` / `মেলে_কি` | Banglish/Bangla aliases of `matches`. |
+| `Arg::possible_value_handle(&bodlano ami, pv: &PossibleValue) -> Arg` | Attach a handle (upstream `value_parser([PossibleValue…])`): name/help/hide/aliases copy into arg storage. |
+| `Arg::sombhobbo_man_handle` / `সম্ভাব্য_মান_হ্যান্ডেল` | Banglish/Bangla aliases of `possible_value_handle`. |
+| `Arg::get_possible_value_handle(&ami, idx: songkhya) -> PossibleValue` | Possible value `idx` as a handle; `st` 0 when out of range. |
+| `Arg::sombhobbo_man_handle_nao` / `সম্ভাব্য_মান_হ্যান্ডেল_নাও` | Banglish/Bangla aliases of `get_possible_value_handle`. |
 
 ## Localization (Step 7 G, opt-in)
 

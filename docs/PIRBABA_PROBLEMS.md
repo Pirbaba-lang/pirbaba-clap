@@ -1032,3 +1032,25 @@ prebuilt publish still fails — see CL51.
   reserved words as method names after `.`/`::`
   (Rust does), or a raw-identifier escape.
   Severity: low (naming only). Agents: 1.
+
+## CL55 — Bangla/English std type split blocks trilingual vec forms (Step 25, candidate)
+
+`নিজলেখা`/`ভেক্টর<নিজলেখা>` and `nijlekha`/
+`vektor<nijlekha>` are distinct types with no implicit
+conversion, so a Bangla method cannot forward a
+`&বদলানো ভেক্টর<নিজলেখা>` out-param to the English
+`&bodlano vektor<nijlekha>` implementation (type
+mismatch at the call). Scalar string out-params work
+around it with a tmp + `cl_nij_to_bn` copy (the library's
+standing pattern), but vec out/in params have no cheap
+bridge, so vec-shaped API (Step 25 try_get_occurrences/
+try_get_raw/try_remove_many/try_remove_occurrences,
+Error get_strings/insert_strings/insert_styleds,
+PossibleValue aliases) ships English+Banglish only.
+Minimal repro: a `কাজ` method taking
+`out: &বদলানো ভেক্টর<নিজলেখা>` whose body calls an
+English method taking `&bodlano vektor<nijlekha>` with
+that argument fails `type mismatch` on Pirbaba 0.13.1.
+Ask: type alias / unification of the Bangla and English
+spellings of std types (or a documented conversion), so
+1:1:1 surface does not need per-shape bridges.

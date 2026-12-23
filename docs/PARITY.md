@@ -10,11 +10,11 @@ derive depth + sequence-width opt-in + custom completers /
 short aliases / external candidates + differential-fuzz
 hardening + lean-import headroom + opt-in Bangla/Banglish
 localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
-Package 0.29.0 (requires Pirbaba >= 0.13.1; compiler
+Package 0.30.0 (requires Pirbaba >= 0.13.1; compiler
 0.13.1 adopted Step 17, CL49 fixed inline restored
-shipped), signed in the hosted registry (see Step 23
-movement). Steps 11-23 movements are recorded below;
-the Step 24 API/docs audit is the last section. 1.0 verdict
+shipped), signed in the hosted registry. Steps 11-24
+movements are recorded below; the Step 25 integrated
+movement is the last section. 1.0 verdict
 NOT_READY: docs/RELEASE_1_0_GATES.md.
 This is still not full clap parity.
 DONE = implemented and covered by a passing test in
@@ -22,13 +22,14 @@ DONE = implemented and covered by a passing test in
 different API spelling, or implemented without a dedicated test.
 MISSING = not implemented.
 
-Scale check (Step 24 audit, method below): upstream
+Scale check (Step 25 audit, method below): upstream
 clap_builder default-feature surface counted here is
 378 pub fns across Command/Arg/ArgMatches/ArgGroup/
-Styles/Error/PossibleValue/ValueParser. This library is
+Styles/Error/PossibleValue/ValueParser, now
+289 DONE / 89 PARTIAL / 0 MISSING. This library is
 `src/lib.prr` (64 lines, splice entry) + `src/clap/*.prr`
-(~25,900 lines), plus `tools/derive/main.prr`
-(~9,000 lines).
+(~28,400 lines), plus `tools/derive/main.prr`
+(~9,900 lines).
 
 | Area | Upstream API | Status | Step 1+2 scope / gap |
 |---|---|---|---|
@@ -1895,3 +1896,137 @@ be used as a name`. Workaround `_parser` suffix.
   zero tracked Python, package 0.29.0.
   CL54 new; CL50/CL51/CL52/CL53 unchanged.
   1.0 NOT_READY (user's ruling).
+
+## Step 25 movement (MISSING-21 + derive keys + fuzz r14 + perf, integrated)
+
+- A MISSING-21: all 21 shapes the Step 24 audit
+  counted MISSING implemented in Pirbaba-shaped
+  form; semantics probed against real clap_builder
+  4.6.10 first (unknown-id `MatchesError` is
+  debug-only upstream, downcast errors are not;
+  group `try_get_raw` returns member ids; failed
+  typed remove keeps values; `Error::raw` renders
+  without trailing newline until `format`; context
+  insert replaces in place keeping order;
+  PossibleValue aliases hidden-only, stored
+  verbatim).
+
+  | Type | Denominator | DONE | PARTIAL | MISSING |
+  |---|---|---|---|---|
+  | Command | 161 | 125 | 36 | 0 |
+  | Arg | 120 | 100 | 20 | 0 |
+  | ArgMatches | 31 | 9 | 22 | 0 |
+  | ArgGroup | 14 | 13 | 1 | 0 |
+  | Styles | 20 | 20 | 0 | 0 |
+  | Error | 15 | 10 | 5 | 0 |
+  | PossibleValue | 10 | 8 | 2 | 0 |
+  | ValueParser | 7 | 4 | 3 | 0 |
+  | **Total** | **378** | **289** | **89** | **0** |
+
+  ArgMatches try_* 7 shapes PARTIAL (tri-state
+  codes, string/vec forms, typed remove_one_* with
+  -2 downcast; unknown-id error kept where upstream
+  release returns Ok). Error raw/format/insert/
+  remove DONE (ordered context map, 17 CLAP_CTX_*
+  kinds, 7 CLAP_CTXVAL_* value types; user-built
+  errors byte-exact vs RichFormatter on probed
+  shapes, KindFormatter via apply); apply/context/
+  get/with_cmd PARTIAL (formatter word not generic;
+  count+at / out-param forms; parse errors start
+  with empty context — parse-time population is the
+  residue; plain-text context rendering, no
+  Styles/colour). PossibleValue aliases/matches/
+  is_hide_set/get_name DONE plus handle construction
+  (new/help/hide/alias, help_reset/alias_reset,
+  possible_value_handle attach, get_possible_value_
+  handle read-back); get_help/get_name_and_aliases
+  PARTIAL (bul+out, count+at spellings). Residue:
+  parse-time error context population, styled
+  (ANSI) context rendering, generic-T try forms
+  beyond remove_one, Bangla vec-param forms (CL55).
+- B derive + residue: 28 new schema keys (command
+  override_help/display_name/subcommand_negates_
+  reqs/help_expected/next_line_help/hide_possible_
+  values/dont_collapse_args_in_usage/allow_hyphen_
+  values/trailing_var_arg/external_subcommand_
+  value_parser + external_subcommand_possible_
+  values; arg value_names/default_values_if(s)/
+  short_alias/visible_short_alias + bulk/group(s)/
+  raw/number_of_values; group arg/conflicts_with_
+  all/requires_all; value_parser string_parser/
+  bool_parser/possible_values). defer,
+  mut_subcommand(s), is_*_set have no TOML form.
+  Old schemas byte-identical (examples/derive/
+  schema.toml old vs new derive binary cmp clean).
+  Residue fixed: large-man order (auto help/
+  version/help-subcommand interleave at
+  display_order 999, synopsis/OPTIONS/SUBCOMMANDS);
+  fish `-d` Option-presence (bare subs lose `-d ''`,
+  explicit about("")/help("") keep it; elvish
+  likewise, PowerShell fallback kept); styled
+  flatten+multicall lead space inside literal span,
+  subcommand_required applet first child no lead.
+  Oracle probe static 54/54 + helpsub 9/9, styled
+  dynamic 120/120 exact.
+- C fuzz round 14: tools/fuzz-r14, 7 families over
+  the Step 24 surface (overdisp/negreqs/mutsub14/
+  defer14/valnames/extvp/globshape; help_expected
+  excluded, documented deviation). Run 4200/4200
+  exact seeds 20270101 + 777011; dynamic 8400:
+  8400/8400 seed 20270101, 8399/8400 seed 777011
+  (one upstream clap_complete unreachable panic
+  complete.rs:701 completing `--x` after `--`
+  behind a pending multi-value option; pirbaba
+  returns no candidates rc 0, panic not replicated,
+  itemised residue); locale 600/600 both seeds.
+  Regression s12 4200/4200 + s13dyn 923/923 =
+  5123/5123; r13 run 4200/4200. Fixes:
+  subcommand_negates_reqs usage (prefix
+  suppression, two-line usage, help usage line,
+  flat prefix); defer expansion in help-subcommand
+  walk, unknown-long tip search, completion
+  prepare; command next_line_help reaching
+  `help help`; external possible-values validation
+  (ext slot 143; invalid/empty errors in capture
+  order, precedence over conflicts, `...` empty
+  name); pending below-minimum occurrence leaving
+  smart usage; template {name}/{bin}/{version}
+  term-width wrap; narrow next-line boundary.
+- D perf (callgrind Ir, Step 18 bench shape;
+  medium 60+10, large 1000+300, few 3+1; dumps
+  byte-identical 24/24 vs pre-change, 23/24 vs
+  real clap — large-man order, fixed by B above):
+  medium build -38.1%, parse -14.1%, error -26.8%,
+  help -13.8%, bash -18.6%, zsh -15.8%, fish
+  -19.6%, elvish -21.9%, powershell -20.7%, man
+  -44.0%; large build -34.9%, parse -13.3%, error
+  -25.8%, help -13.3%, bash -15.8%, fish -17.5%,
+  man -89.6% (2,515M -> 263M Ir/20 iters); few
+  build -32.5%, parse -14.0%, error -14.4%, help
+  -8.6%, man -20.3%. Bench binary size delta 0 B.
+  Fixes: extension zeroing loop removed (bump/mmap
+  kernel-zero proof); positional slot loops gated
+  on maybe-positional predicate; prefix building
+  computes parent global scan + required-spelling
+  once per parent; value_name direct one-element
+  list; man escape segment-wise, no temp strings;
+  cl_ptr_cmp2 direct byte reads. Rejected
+  (measured, reverted): shorashori on small
+  predicates (parse/help Ir up, +28 KB binary),
+  cl_jog_ptr small-len byte loop (help +9.0%),
+  cl_hash redesign (parse +0.6%), cl_bump_fast
+  trim (not inlined). Remaining residue is Pirbaba
+  codegen call overhead, no library-level cut
+  measured safe.
+- Integrated verification (Pirbaba 0.13.1):
+  in-binary 1282/1282 (1198 kept, 0 changed,
+  +58 A +11 B +15 C), run_tests pass=218 fail=0,
+  robustness 781/781, api-docs 1055/0, zero tracked
+  Python, package 0.30.0. Residue carried: dyn
+  upstream panic 1 (above), registry docs
+  extraction symbols=0 for split packages,
+  Error parse-context population + styled context
+  rendering. CL55 new (Bangla/English std type
+  split blocks trilingual vec forms);
+  CL50-CL54 unchanged. 1.0 NOT_READY (user's
+  ruling).

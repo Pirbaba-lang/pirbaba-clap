@@ -47,3 +47,5 @@ tools/fuzz-r11/target/
 tools/fuzz-r11/Cargo.lock
 tools/fuzz-r13/target/
 tools/fuzz-r13/Cargo.lock
+tools/fuzz-r14/target/
+tools/fuzz-r14/Cargo.lock

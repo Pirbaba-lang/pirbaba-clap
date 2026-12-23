@@ -1,5 +1,116 @@
 # Changelog
 
+## 0.30.0 — Step 25 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor). Signed
+source-only in the hosted registry; prebuilt still
+blocked (CL51). 1.0 verdict unchanged NOT_READY
+(user's ruling). Output-byte changes below are
+exactness fixes toward measured upstream clap 4.6.10
+(minor per docs/RELEASE_1_0_GATES.md), each named.
+
+- MISSING-21 API (A): the 21 shapes the Step 24 audit
+  counted MISSING are implemented. ArgMatches
+  `try_clear_id`/`try_get_occurrences`/`try_get_raw`/
+  `try_get_raw_occurrences`/`try_remove_one`/
+  `try_remove_many`/`try_remove_occurrences` in the
+  tri-state try_* spelling (typed
+  `try_remove_one_i64/u64/f64/bool/os` with -2
+  downcast code, values kept on mismatch); Error
+  `raw`/`format`/`with_cmd`/`apply` (formatter word,
+  not generic `apply::<EF>` — custom formatters
+  unspellable) + ordered context map (`context_count/
+  at`, `get`, `insert_*`, `remove`, `CLAP_CTX_*`/
+  `CLAP_CTXVAL_*` words) rendering byte-exact vs
+  upstream Rich/Kind formatters on probed shapes for
+  user-built errors; `PossibleValue` handle
+  (new/help/hide/alias/aliases/get_name/get_help/
+  is_hide_set/get_name_and_aliases/matches) with
+  `Arg::possible_value_handle` attach and
+  `Arg::get_possible_value_handle` read-back.
+  Deviations named: unknown-id error kept in
+  release-shaped builds where upstream returns
+  Ok(None/false) (debug-only upstream); parse errors
+  start with empty context (upstream populates it
+  during parsing — insert/remove/apply on a parse
+  error re-render lacks the parse-time entries);
+  context rendering is plain text (no Styles/colour
+  carried); Bangla vec-param forms absent (CL55).
+  Audit: 378 = 289 DONE / 89 PARTIAL / 0 MISSING.
+  api-docs names 936 -> 1055, missing=0. New
+  compiler candidate CL55 (Bangla/English std type
+  split blocks trilingual vec forms).
+- Derive keys + residue (B): 28 new schema keys for
+  the Step 24 builder additions (command
+  `override_help`, `display_name`,
+  `subcommand_negates_reqs`, `help_expected`,
+  `next_line_help`, `hide_possible_values`,
+  `dont_collapse_args_in_usage`,
+  `allow_hyphen_values`, `trailing_var_arg`,
+  `external_subcommand_value_parser` +
+  `external_subcommand_possible_values`; arg
+  `value_names`, `default_values_if(s)`,
+  `short_alias`/`visible_short_alias` + bulk forms,
+  `group`/`groups`, `raw`, `number_of_values`;
+  group `arg`, `conflicts_with_all`,
+  `requires_all`; `value_parser` spellings
+  `string_parser`/`bool_parser`/`possible_values`).
+  `defer`, `mut_subcommand(s)` (callbacks) and the
+  `is_*_set` getters have no TOML form. Old schemas
+  generate byte-identical output. Residue byte
+  fixes: large-man section order (auto
+  help/version/help-subcommand interleave at
+  display_order 999 in synopsis/OPTIONS/
+  SUBCOMMANDS); fish `-d` follows Option presence
+  (bare subcommands lose `-d ''`, explicit
+  `about("")`/`help("")` keep it; elvish empty
+  descriptions likewise, PowerShell fallback kept);
+  styled flatten+multicall applet lead space inside
+  the literal span, subcommand_required applet's
+  first child line takes no lead. Oracle probe:
+  static 54/54 sections exact + helpsub 9/9,
+  styled dynamic completion 120/120 exact.
+- Fuzz round 14 (C): `tools/fuzz-r14`, 7 new
+  families over the Step 24 API surface (overdisp/
+  negreqs/mutsub14/defer14/valnames/extvp/
+  globshape), run 4200/4200 exact on seeds
+  20270101 and 777011, dynamic widened to 8400
+  (8400/8400 seed 20270101; 8399/8400 seed 777011 —
+  one upstream clap_complete unreachable panic
+  itemised, not replicated), locale 600/600 both
+  seeds. Regression 5123/5123 (s12 4200 + s13dyn
+  923) and r13 4200/4200 hold. Library fixes:
+  `subcommand_negates_reqs` usage shapes (prefix
+  suppression, two-line usage, help usage line);
+  `defer` expansion in help-subcommand walk,
+  unknown-long tip search and completion prepare;
+  command `next_line_help` reaching `help help`;
+  external possible-values parser validation incl.
+  empty-value `...` name and precedence over
+  conflicts; pending below-minimum occurrence
+  leaving smart usage; template
+  `{name}`/`{bin}`/`{version}` term-width wrap;
+  narrow next-line boundary for no-suffix args.
+- Perf (D): large-man quadratic prefix/slot rescans
+  removed (parent global scan + required-spelling
+  once per parent; positional slot loops gated on a
+  direct-word predicate), Arg extension zeroing
+  loop removed (bump/mmap proof), `value_name`
+  writes its one-element list directly, man
+  bold/italic entries escape segment-wise without
+  temp strings, `cl_ptr_cmp2` direct byte reads.
+  Callgrind Ir: medium build -38.1%, parse -14.1%,
+  error -26.8%, help -13.8%, bash -18.6%, man
+  -44.0%; large man -89.6%, parse -13.3%, error
+  -25.8%; few parse -14.0%. Dumps byte-identical
+  24/24 vs pre-change; bench binary size delta 0 B.
+- Integrated verification: in-binary 1282/1282
+  (1198 kept, 0 changed, +58 A +11 B +15 C),
+  run_tests pass=218 fail=0, robustness 781/781,
+  api-docs 1055/0, zero tracked Python, package
+  0.30.0 on Pirbaba 0.13.1. CL55 new;
+  CL50-CL54 unchanged.
+
 ## 0.29.0 — Step 24 (2026-12-23)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1

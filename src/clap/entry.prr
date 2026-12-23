@@ -1781,11 +1781,20 @@ kaj clap_indices_of_at(m: &ArgMatches, id: &lekha, idx: songkhya) -> songkhya {
 }
 bastobayon ClapError {
   kaj message_string(&ami, out: &bodlano String) -> bul {
-    dhoro n: songkhya = cl_copy_string(out, cl_w(ami.st, 1), cl_w(ami.st, 2));
+    // Step 25: render through raw/context/formatter state
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro got: bul = ami.message(&bodlano tmp);
+    dhoro n: songkhya = cl_nij_to_string(out, &tmp);
+    dhoro fr: songkhya = nijlekha_mukto(&bodlano tmp);
     ferot sotto;
   }
   কাজ বার্তা(&আমি, out: &বদলানো নিজলেখা) -> বুল {
-    ধরো n: সংখ্যা = cl_copy_bn(out, cl_w(আমি.st, ১), cl_w(আমি.st, ২));
+    ধরো বদলানো tmp: nijlekha = nijlekha_notun();
+    ধরো t0: সংখ্যা = nijlekha_shuru(&বদলানো tmp);
+    ধরো got: বুল = আমি.message(&বদলানো tmp);
+    ধরো n: সংখ্যা = cl_nij_to_bn(out, &tmp);
+    ধরো fr: সংখ্যা = nijlekha_mukto(&বদলানো tmp);
     ফেরত সত্য;
   }
   kaj use_stderr(&ami) -> bul { jodi cl_w(ami.st, 4) == 1 { ferot sotto; } ferot mittha; }
@@ -2537,6 +2546,20 @@ bastobayon Command {
     dhoro b: songkhya = cl_cwset(ami.st, 137, cl_w(vp.st, 1));
     dhoro c: songkhya = cl_cwset(ami.st, 138, cl_w(vp.st, 2));
     dhoro d: songkhya = cl_cwset(ami.st, 139, cl_w(vp.st, 3));
+    // Step 25 fuzz r14: a PossibleValuesParser list must
+    // validate external raw args too; copy the pair words
+    // into a header triple (p/n/cap) at ext 143, mirroring
+    // Arg::value_parser's copy into the arg possible list.
+    dhoro zr: songkhya = cl_cwset(ami.st, 143, 0);
+    jodi cl_w(vp.st, 5) > 0 {
+      dhoro hdr: songkhya = cl_buf_notun(4);
+      dhoro bodlano pvi: songkhya = 0;
+      jotokkhon pvi < cl_w(vp.st, 5) {
+        dhoro pp: songkhya = cl_push3(hdr, 0, cl_w(cl_w(vp.st, 4), pvi));
+        pvi = pvi + 1;
+      }
+      dhoro zh: songkhya = cl_cwset(ami.st, 143, hdr);
+    }
     ferot Command { st: ami.st };
   }
   kaj bairer_upo_man_jachai(&bodlano ami, vp: &ValueParser) -> Command { ferot ami.external_subcommand_value_parser(vp); }

@@ -363,6 +363,76 @@ bastobayon ArgMatches {
     jodi ami.get_one_os(id, out) { ferot 1; }
     ferot 0;
   }
+  // Step 25 typed try_remove_one_*: 1 removed (value in
+  // out), 0 absent, -1 unknown id, -2 downcast mismatch
+  // (upstream try_remove_one::<T>; a downcast failure does
+  // NOT remove the values, probed against clap 4.6.10)
+  kaj try_remove_one_i64(&bodlano ami, id: &lekha, out: &bodlano songkhya) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 1, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro v: songkhya = ami.get_one_i64(id, 0);
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, v); }
+    ferot 1;
+  }
+  kaj try_remove_one_u64(&bodlano ami, id: &lekha, out: &bodlano songkhya) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 2, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro v: songkhya = ami.get_one_u64(id, 0);
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, v); }
+    ferot 1;
+  }
+  kaj try_remove_one_f64(&bodlano ami, id: &lekha, out: &bodlano doshomik64) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 3, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro v: doshomik64 = ami.get_one_f64(id, 0.0);
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, doshomik64_bit(v)); }
+    ferot 1;
+  }
+  kaj try_remove_one_bool(&bodlano ami, id: &lekha, out: &bodlano bul) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 4, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro v: bul = ami.get_one_bool(id, mittha);
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    dhoro bodlano x: songkhya = 0;
+    jodi v { x = 1; }
+    onirapod { dhoro t: songkhya = lekho64(dhar_thikana(out), 0, x); }
+    ferot 1;
+  }
+  kaj try_remove_one_os(&bodlano ami, id: &lekha, out: &bodlano OsString) -> songkhya {
+    dhoro bodlano actual: songkhya = 0;
+    dhoro dc: songkhya = cl_try_family_check(ami.st, id, 5, &bodlano actual);
+    jodi dc != 0 { ferot dc; }
+    jodi ami.contains_id(id) == mittha {
+      jodi cl_id_known_matches(ami.st, cl_lekha_ptr(id), id.doirgho()) { ferot 0; }
+      ferot 0 - 1;
+    }
+    dhoro got: bul = ami.get_one_os(id, out);
+    dhoro n: songkhya = cl_matches_remove_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    ferot 1;
+  }
   // actual stored family for an id (for downcast messages), -1 unknown
 
 }

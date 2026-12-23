@@ -5,6 +5,7 @@
 // splice unit, not a standalone import: names are global
 // after splicing and earlier modules must come first.
 ghoshona kaj cl_inject_globals_scan(parent: songkhya, sub: songkhya, scan: songkhya) -> songkhya;
+ghoshona kaj cl_cmd_has_global(cmd: songkhya) -> songkhya;
 
 // ---- parser ----
 // tokens buffer: 0 pairs_p 1 n 2 cap ; pair = ptr,len words
@@ -2386,16 +2387,34 @@ kaj cl_required_spelling(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
   // Step 22 fuzz r11: an arg a required group requires
   // spells in the ancestor prefix too (demo --out <OUT>
   // <--aa|--bb> mid ...), like cl_usage_mode at the root.
+  // Step 25 perf: group predicates are only called when a
+  // group exists (both answer mittha with none, but the
+  // call itself was ~46 Ir per arg per subcommand prefix);
+  // any_pos gates the positional slot loop below.
+  dhoro bodlano has_groups: songkhya = 0;
+  jodi cl_w(cmd, 23) > 0 { has_groups = 1; }
+  dhoro bodlano any_pos: songkhya = 0;
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
     jodi cl_arg_is_positional(jarg) == mittha {
-      jodi cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg) {
-        jodi cl_arg_in_required_group(cmd, jarg) == mittha {
+      dhoro bodlano req: songkhya = 0;
+      jodi cl_w(jarg, 9) == 1 { req = 1; }
+      nahole jodi has_groups == 1 {
+        jodi cl_arg_required_by_group(cmd, jarg) { req = 1; }
+      }
+      jodi req == 1 {
+        dhoro bodlano in_grp: songkhya = 0;
+        jodi has_groups == 1 {
+          jodi cl_arg_in_required_group(cmd, jarg) { in_grp = 1; }
+        }
+        jodi in_grp == 0 {
           dhoro c: songkhya = cl_jog(out, " ");
           dhoro d: songkhya = cl_arg_invocation(jarg, out);
         }
       }
+    } nahole {
+      any_pos = 1;
     }
     i = i + 1;
   }
@@ -2425,12 +2444,22 @@ kaj cl_required_spelling(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
   }
   dhoro bodlano slot: songkhya = 0 - 1;
   dhoro bodlano done: songkhya = 0;
+  jodi any_pos == 0 { done = 1; }
   jotokkhon done == 0 {
     dhoro parg: songkhya = cl_find_positional(cmd, slot);
     jodi parg == 0 { jodi slot >= 0 { done = 1; } }
     nahole {
-      jodi cl_w(parg, 9) == 1 || cl_arg_required_by_group(cmd, parg) {
-        jodi cl_arg_in_required_group(cmd, parg) == mittha {
+      dhoro bodlano req: songkhya = 0;
+      jodi cl_w(parg, 9) == 1 { req = 1; }
+      nahole jodi has_groups == 1 {
+        jodi cl_arg_required_by_group(cmd, parg) { req = 1; }
+      }
+      jodi req == 1 {
+        dhoro bodlano in_grp: songkhya = 0;
+        jodi has_groups == 1 {
+          jodi cl_arg_in_required_group(cmd, parg) { in_grp = 1; }
+        }
+        jodi in_grp == 0 {
           // Step 15 residue B: render_arg_val spelling here too
           dhoro c: songkhya = cl_jog(out, " ");
           jodi cl_w(parg, 9) == 1 {
@@ -2446,7 +2475,13 @@ kaj cl_required_spelling(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
   }
   ferot 0;
 }
-kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
+// Step 25 perf: rs_on = 1 supplies the parent's required
+// spelling precomputed by the caller (cl_build_prefixes
+// computes it once per parent instead of once per
+// subcommand: the spelling depends only on the parent,
+// which the prefix loop does not mutate). rs_on = 0
+// computes it here, as before.
+kaj cl_set_usage_prefix_rs(parent: songkhya, sub: songkhya, rs_p: songkhya, rs_l: songkhya, rs_on: songkhya) -> songkhya {
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
   // Step 12 multicall: inserted-applet root has an explicitly
@@ -2477,10 +2512,17 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
     // suppresses the parent required spelling in the
     // subcommand usage prefix upstream (_build_subcommand
     // mid_string): "demo pick leaf", not
-    // "demo pick <--aa|--bb> leaf".
+    // "demo pick <--aa|--bb> leaf". Step 25 fuzz r14:
+    // subcommand_negates_reqs suppresses it too.
     dhoro bodlano rs: songkhya = 0;
     jodi cl_w(parent, 56) == 0 {
-      rs = cl_required_spelling(parent, &bodlano out);
+      jodi cl_cw(parent, 130) == 0 {
+        jodi rs_on == 1 {
+          rs = cl_jog_ptr(&bodlano out, rs_p, rs_l);
+        } nahole {
+          rs = cl_required_spelling(parent, &bodlano out);
+        }
+      }
     }
     dhoro b: songkhya = cl_jog(&bodlano out, " ");
     // Step 18 remainder: a flag subcommand spells
@@ -2544,7 +2586,23 @@ kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
   dhoro pfr: songkhya = nijlekha_mukto(&bodlano pout);
   ferot 0;
 }
+kaj cl_set_usage_prefix(parent: songkhya, sub: songkhya) -> songkhya {
+  ferot cl_set_usage_prefix_rs(parent, sub, 0, 0, 0);
+}
 kaj cl_build_prefixes(cmd: songkhya) -> songkhya {
+  // Step 25 perf: parent-only facts computed once, not per
+  // subcommand -- the global-arg scan gate (inject loop is
+  // a no-op scan of every parent arg when none is global)
+  // and the required spelling spliced into every prefix.
+  // Both read only cmd, which this loop does not mutate
+  // (writes land on subs; recursion is into subs).
+  dhoro bodlano scan: songkhya = 0;
+  dhoro bodlano rs_buf: nijlekha = nijlekha_notun();
+  dhoro rs_s: songkhya = nijlekha_shuru(&bodlano rs_buf);
+  jodi cl_w(cmd, 12) > 0 {
+    scan = cl_cmd_has_global(cmd);
+    dhoro rs_n: songkhya = cl_required_spelling(cmd, &bodlano rs_buf);
+  }
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 12) {
     dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
@@ -2565,13 +2623,14 @@ kaj cl_build_prefixes(cmd: songkhya) -> songkhya {
     // the auto-help long text read them on undispatched
     // subcommands (a global long_help makes the flat
     // section's -h line the summary form)
-    dhoro zg: songkhya = cl_inject_globals_scan(cmd, sub, 1);
+    dhoro zg: songkhya = cl_inject_globals_scan(cmd, sub, scan);
     jodi cl_w(sub, 15) == 0 {
-      dhoro z: songkhya = cl_set_usage_prefix(cmd, sub);
+      dhoro z: songkhya = cl_set_usage_prefix_rs(cmd, sub, cl_nij_ptr(&rs_buf), nijlekha_doirgho(&rs_buf), 1);
     }
     dhoro r: songkhya = cl_build_prefixes(sub);
     i = i + 1;
   }
+  dhoro rs_fr: songkhya = nijlekha_mukto(&bodlano rs_buf);
   ferot 0;
 }
 kaj cl_invalid_sub_error_mode(cmd: songkhya, p: songkhya, len: songkhya, show_tip: songkhya, pctx: songkhya) -> songkhya {

@@ -306,7 +306,12 @@ kaj cl_empty_value_error(cmd: songkhya, jarg: songkhya) -> songkhya {
   dhoro bodlano msg: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
   dhoro a: songkhya = cl_jog(&bodlano msg, "error: a value is required for '");
-  dhoro b: songkhya = cl_arg_invocation(jarg, &bodlano msg);
+  // Step 25 fuzz r14: external dummy spells "..." here too
+  jodi cl_aw(jarg, 139) == 1 {
+    dhoro b: songkhya = cl_arg_error_name(jarg, &bodlano msg);
+  } nahole {
+    dhoro b: songkhya = cl_arg_invocation(jarg, &bodlano msg);
+  }
   dhoro f: songkhya = cl_jog(&bodlano msg, "' but none was supplied\n");
   dhoro g: songkhya = cl_possible_list_jog(jarg, &bodlano msg);
   // Step 20 fuzz r9: upstream empty_value is invalid_value
@@ -1151,7 +1156,14 @@ kaj cl_find_positional(cmd: songkhya, slot: songkhya) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_arg_slot(cmd, jarg) == slot { ferot jarg; }
+    // Step 25 perf: slot >= -1 only matches positionals;
+    // gate the cl_arg_slot call (slot -2 keeps the old
+    // first-non-positional answer).
+    jodi slot >= 0 - 1 {
+      jodi cl_maybe_positional(jarg) && cl_arg_slot(cmd, jarg) == slot { ferot jarg; }
+    } nahole {
+      jodi cl_arg_slot(cmd, jarg) == slot { ferot jarg; }
+    }
     i = i + 1;
   }
   ferot 0;
@@ -1851,9 +1863,13 @@ kaj cl_help_usage_line(cmd: songkhya, msg: &bodlano nijlekha) -> songkhya {
     dhoro b0: songkhya = cl_display_name(cmd, &bodlano bin);
   }
   dhoro bodlano i: songkhya = 0;
+  // Step 25 fuzz r14: negates-reqs / args_conflicts suppress
+  // the required spelling here too (_build_subcommand)
+  dhoro bodlano req_spell: songkhya = 1;
+  jodi cl_w(cmd, 56) == 1 || cl_cw(cmd, 130) == 1 { req_spell = 0; }
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg) {
+    jodi req_spell == 1 && (cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg)) {
       jodi cl_arg_is_positional(jarg) == mittha {
         jodi cl_arg_in_required_group(cmd, jarg) == mittha {
           dhoro c: songkhya = cl_jog(&bodlano bin, " ");
@@ -1866,7 +1882,7 @@ kaj cl_help_usage_line(cmd: songkhya, msg: &bodlano nijlekha) -> songkhya {
   i = 0;
   jotokkhon i < cl_w(cmd, 23) {
     dhoro grp: songkhya = cl_w(cl_w(cmd, 22), i);
-    jodi cl_w(grp, 5) == 1 {
+    jodi req_spell == 1 && cl_w(grp, 5) == 1 {
       dhoro c: songkhya = cl_jog(&bodlano bin, " <");
       dhoro bodlano j: songkhya = 0;
       dhoro bodlano first: songkhya = 1;
@@ -1897,7 +1913,7 @@ kaj cl_help_usage_line(cmd: songkhya, msg: &bodlano nijlekha) -> songkhya {
     jotokkhon i < cl_w(cmd, 9) {
       dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
       jodi cl_arg_slot(cmd, jarg) == slot {
-        jodi cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg) {
+        jodi req_spell == 1 && (cl_w(jarg, 9) == 1 || cl_arg_required_by_group(cmd, jarg)) {
           jodi cl_arg_in_required_group(cmd, jarg) == mittha {
             dhoro c: songkhya = cl_jog(&bodlano bin, " ");
             dhoro d: songkhya = cl_render_arg_val_mode(jarg, &bodlano bin, 1);
@@ -1932,7 +1948,9 @@ kaj cl_help_help_error(cmd: songkhya) -> songkhya {
   dhoro h1: songkhya = cl_heading_jog(cmd, &bodlano msg, cl_lekha_ptr("Arguments:"), 10);
   dhoro hpre: songkhya = cl_jog(&bodlano msg, "  ");
   dhoro hph: songkhya = cl_styled_lekha(cmd, CLAP_STYLE_PLACEHOLDER, &bodlano msg, "[COMMAND]...", cl_color_chalu(cmd));
-  jodi cl_narrow_next_line(cmd, 14, 32) == 1 {
+  // Step 25 fuzz r14: command next_line_help (global
+  // setting) reaches the help subcommand's positional too
+  jodi cl_narrow_next_line(cmd, 14, 32) == 1 || cl_cw(cmd, 135) == 1 {
     dhoro h: songkhya = cl_jog(&bodlano msg, "\n          ");
     dhoro hw: songkhya = cl_wrap_jog(cmd, &bodlano msg, cl_lekha_ptr("Print help for the subcommand(s)"), 32, 10, 10, tw);
     dhoro hn: songkhya = cl_jog(&bodlano msg, "\n");
@@ -2116,6 +2134,27 @@ kaj cl_used_filter_pending(cmd: songkhya, m: songkhya, used: songkhya, used_n: s
           jodi cl_w(m, 15) == 3 { exclude = parg; }
           jodi cl_w(m, 15) == 2 { jodi earlier == 0 { exclude = parg; } }
           jodi cl_w(m, 15) == 4 { jodi earlier == 0 { exclude = parg; } }
+          // Step 25 fuzz r14: a pending occurrence still
+          // below its num_args minimum is discarded by an
+          // unknown argument upstream, so it leaves smart
+          // usage even when its stored value was invalid
+          // (kind 1 masks the num_args kind 2 here)
+          jodi earlier == 0 {
+            dhoro bodlano pcnt: songkhya = 0;
+            dhoro bodlano ci: songkhya = cl_w(m, 16);
+            jotokkhon ci < cl_w(m, 17) {
+              jodi ci < cl_w(m, 2) {
+                dhoro ce: songkhya = cl_w(cl_w(m, 1), ci);
+                jodi cl_w(ce, 8) == 0 {
+                  jodi cl_w(ce, 11) == 0 {
+                    jodi cl_ptr_eq(cl_w(ce, 0), cl_w(ce, 1), cl_w(parg, 0), cl_w(parg, 1)) { pcnt = pcnt + 1; }
+                  }
+                }
+              }
+              ci = ci + 1;
+            }
+            jodi pcnt < cl_num_min(parg) { exclude = parg; }
+          }
         }
       }
     }
@@ -2273,6 +2312,11 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
         dhoro bodlano si: songkhya = 0;
         jotokkhon si < cl_w(cmd, 12) {
           dhoro sub: songkhya = cl_w(cl_w(cmd, 11), si);
+          // Step 25 fuzz r14: the tip search builds each
+          // subcommand upstream, expanding a deferred one
+          // ("--jobs" at root tips 'run --jobs' exists)
+          dhoro zdef25: songkhya = cl_apply_defer(sub);
+          dhoro zmat25: songkhya = cl_materialize_arg_groups(sub);
           dhoro bodlano cand_p: songkhya = 0;
           dhoro bodlano cand_l: songkhya = 0;
           dhoro bodlano cand_j: songkhya = 0;
