@@ -77,8 +77,8 @@ bastobayon Arg {
     jotokkhon cl_vec_word_copy(vals, i, hbuf) {
       h = cl_w(hbuf, 0);
       dhoro p: songkhya = cl_dup(cl_w(h, 0), cl_w(h, 1));
-      dhoro a: songkhya = cl_arr_push(ami.st, 37, 38, 39, p);
-      dhoro b: songkhya = cl_arr_push(ami.st, 37, 38, 39, cl_w(h, 1));
+      dhoro a: songkhya = cl_push3(ami.st, 37, p);
+      dhoro b: songkhya = cl_push3(ami.st, 37, cl_w(h, 1));
       i = i + 1;
     }
     dhoro z: songkhya = cl_awset(ami.st, 85, 1);
@@ -300,8 +300,8 @@ kaj clap_arg_is_default_os(a: &Arg) -> bul {
 }
 kaj clap_arg_default_value_os_add(a: &bodlano Arg, v: &OsString) -> Arg {
   dhoro p: songkhya = cl_dup(cl_w(v.st, 0), cl_w(v.st, 1));
-  dhoro x: songkhya = cl_arr_push(a.st, 37, 38, 39, p);
-  dhoro y: songkhya = cl_arr_push(a.st, 37, 38, 39, cl_w(v.st, 1));
+  dhoro x: songkhya = cl_push3(a.st, 37, p);
+  dhoro y: songkhya = cl_push3(a.st, 37, cl_w(v.st, 1));
   dhoro z: songkhya = cl_awset(a.st, 85, 1);
   ferot Arg { st: a.st };
 }
@@ -385,7 +385,7 @@ kaj clap_man_generate_to(man: &Man, dir: &lekha) -> songkhya {
 // CL36): heading text for the subcommands section in help/man
 // and the synopsis subcommand word when no value_name is set.
 kaj clap_subcommand_help_heading(cmd: &bodlano Command, v: &lekha) -> Command {
-  dhoro z: songkhya = cl_set_lekha(cmd.st, 67, 68, v);
+  dhoro z: songkhya = cl_set_str(cmd.st, 67, v);
   ferot Command { st: cmd.st };
 }
 // ---- value_parser! macro (Step 5 D) ----
@@ -520,17 +520,17 @@ kaj clap_command_display_order(cmd: &Command) -> songkhya {
 //   }
 kaj clap_candidate_new(v: &lekha) -> CompletionCandidate {
   dhoro buf: songkhya = cl_buf_notun(12);
-  dhoro z: songkhya = cl_set_lekha(buf, 0, 1, v);
+  dhoro z: songkhya = cl_set_str(buf, 0, v);
   ferot CompletionCandidate { st: buf };
 }
 kaj clap_candidate_help(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya {
-  ferot cl_set_lekha(cand.st, 2, 3, v);
+  ferot cl_set_str(cand.st, 2, v);
 }
 kaj clap_candidate_id(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya {
-  ferot cl_set_lekha(cand.st, 4, 5, v);
+  ferot cl_set_str(cand.st, 4, v);
 }
 kaj clap_candidate_tag(cand: &bodlano CompletionCandidate, v: &lekha) -> songkhya {
-  ferot cl_set_lekha(cand.st, 6, 7, v);
+  ferot cl_set_str(cand.st, 6, v);
 }
 kaj clap_candidate_display_order(cand: &bodlano CompletionCandidate, n: songkhya) -> songkhya {
   jodi n < 0 {

@@ -13,6 +13,7 @@ ghoshona kaj cl_token_l(toks: songkhya, i: songkhya) -> songkhya;
 ghoshona kaj cl_prefix_match(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul;
 ghoshona kaj cl_infer_sub(cmd: songkhya, p: songkhya, len: songkhya) -> songkhya;
 ghoshona kaj cl_num_args_error(cmd: songkhya, jarg: songkhya, got: songkhya, last_p: songkhya, last_l: songkhya) -> songkhya;
+ghoshona kaj cl_drop_entries(m: songkhya, id_p: songkhya, id_l: songkhya, keep_occ: songkhya) -> songkhya;
 
 // ---- matches storage ----
 // Step 12 W5 perf: presence index on ArgMatches (word 19),
@@ -115,7 +116,7 @@ kaj cl_entry_add(m: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkhya, 
   dhoro z6: songkhya = cl_wset(entry, 5, cl_w(m, 18));
   dhoro z7: songkhya = cl_wset(entry, 6, jarg);
   dhoro z8: songkhya = cl_wset(entry, 7, cl_w(m, 9));
-  dhoro r: songkhya = cl_arr_push(m, 1, 2, 3, entry);
+  dhoro r: songkhya = cl_push3(m, 1, entry);
   dhoro zp: songkhya = cl_pres_add(m, entry, cl_w(m, 2) - 1);
   ferot r;
 }
@@ -163,7 +164,7 @@ kaj cl_group_entry_add(cmd: songkhya, m: songkhya, jarg: songkhya, source: songk
         dhoro z10: songkhya = cl_wset(entry, 10, 1);
         dhoro z7: songkhya = cl_wset(entry, 6, 0);
         dhoro z8: songkhya = cl_wset(entry, 7, cl_w(m, 9));
-        dhoro z9: songkhya = cl_arr_push(m, 1, 2, 3, entry);
+        dhoro z9: songkhya = cl_push3(m, 1, entry);
         dhoro zp: songkhya = cl_pres_add(m, entry, cl_w(m, 2) - 1);
       }
     }
@@ -568,6 +569,10 @@ kaj cl_pending_beats_unknown(m: songkhya) -> songkhya {
 // verify-before-split: num_args(2) interrupted after "a,b"
 // is one value provided, not two.
 kaj cl_pending_run_verify(cmd: songkhya, m: songkhya) -> songkhya {
+  // Step 21 residue: verify_num_args is skipped entirely
+  // under ignore_errors upstream, so no num_args error is
+  // created here; an existing pending error still wins
+  jodi cl_w(cmd, 60) == 1 { ferot cl_w(m, 10); }
   dhoro parg: songkhya = cl_w(m, 14);
   jodi parg == 0 { ferot cl_w(m, 10); }
   jodi cl_arg_is_positional(parg) == mittha { ferot cl_w(m, 10); }
@@ -667,9 +672,75 @@ kaj cl_maybe_group(cmd: songkhya, m: songkhya, jarg: songkhya, source: songkhya)
   jodi source == CLAP_SOURCE_DEFAULT { ferot 0; }
   ferot cl_group_entry_add(cmd, m, jarg, source);
 }
+// Step 21 residue (ignerr partial parsing): upstream react
+// removes a Set/SetTrue/SetFalse arg's whole entry on a
+// repeat occurrence (conflict, before pushing the new
+// values) and likewise for args_override_self (no
+// conflict, latest wins). Under ignore_errors the matcher
+// is handed back, so that removal must happen at store
+// time here, not only as a pending error. Non-ignore mode
+// keeps the deferred model byte-identical.
+kaj cl_prior_cli_other_occ(m: songkhya, jarg: songkhya) -> songkhya {
+  dhoro ps: songkhya = cl_pres_lookup(m, cl_w(jarg, 0), cl_w(jarg, 1));
+  jodi ps < 0 { ferot 0; }
+  dhoro t: songkhya = cl_w(m, 19);
+  jodi cl_w(t, ps + 9) == 0 { ferot 0; }
+  jodi cl_w(t, ps + 5) > 1 { ferot 1; }
+  jodi cl_w(t, ps + 6) != cl_w(m, 9) { ferot 1; }
+  ferot 0;
+}
+kaj cl_drop_group_occ(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
+  // upstream conflict precedes start_custom_arg, so the
+  // repeat occurrence creates no group entry; earlier
+  // occurrences' group entries stay (matcher.remove(arg)
+  // does not touch the group id)
+  dhoro bodlano gi: songkhya = 0;
+  jotokkhon gi < cl_w(cmd, 23) {
+    dhoro grp: songkhya = cl_w(cl_w(cmd, 22), gi);
+    jodi cl_arg_in_group(cmd, grp, jarg) {
+      dhoro bodlano w: songkhya = 0;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < cl_w(m, 2) {
+        dhoro e: songkhya = cl_w(cl_w(m, 1), i);
+        dhoro bodlano drop: songkhya = 0;
+        jodi cl_ptr_eq(cl_w(e, 0), cl_w(e, 1), cl_w(grp, 0), cl_w(grp, 1)) {
+          jodi cl_ptr_eq(cl_w(e, 2), cl_w(e, 3), cl_w(jarg, 0), cl_w(jarg, 1)) {
+            jodi cl_w(e, 7) == cl_w(m, 9) {
+              jodi cl_w(e, 4) == CLAP_SOURCE_COMMAND_LINE { drop = 1; }
+            }
+          }
+        }
+        jodi drop == 0 {
+          dhoro z: songkhya = cl_wset(cl_w(m, 1), w, e);
+          w = w + 1;
+        }
+        i = i + 1;
+      }
+      dhoro z2: songkhya = cl_wset(m, 2, w);
+      dhoro zd: songkhya = cl_pres_dirty(m);
+    }
+    gi = gi + 1;
+  }
+  ferot 0;
+}
+kaj cl_pending_multiple_error(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
+  dhoro bodlano msg: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
+  dhoro a: songkhya = cl_jog(&bodlano msg, "error: the argument '");
+  dhoro b: songkhya = cl_arg_invocation(jarg, &bodlano msg);
+  dhoro c: songkhya = cl_jog(&bodlano msg, "' cannot be used multiple times\n");
+  dhoro t2: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
+  dhoro zp: songkhya = cl_wset(m, 10, cl_error_buf(cmd, CLAP_ERR_TOO_MANY_OCCURRENCES, &bodlano msg, 2, 1));
+  dhoro zp2: songkhya = cl_pending_track(m, jarg, 3, cl_w(m, 2));
+  ferot 0;
+}
 // Step 9 fuzz: second CLI occurrence of a non-repeatable arg is
 // a pending error (upstream validation order: it beats env
 // errors and later unexpected arguments, like invalid values).
+// Step 21 residue: returns 1 when ignore_errors repeat
+// conflict removed the entry (caller suppresses the current
+// occurrence), 2 when overrides_self removed the prior
+// occurrence (caller stores the current one), else 0.
 kaj cl_maybe_pending_multiple(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
   jodi cl_w(m, 10) != 0 {
     // Step 16: a second run growing past num_max verifies
@@ -706,7 +777,15 @@ kaj cl_maybe_pending_multiple(cmd: songkhya, m: songkhya, jarg: songkhya) -> son
   // arg resumed after an interruption is a second react
   // occurrence upstream and conflicts, like a plain Set
   // repeat; only overrides_self exempts it.
-  jodi cl_overrides_self(cmd, jarg) { ferot 0; }
+  jodi cl_overrides_self(cmd, jarg) {
+    jodi cl_w(cmd, 60) == 1 {
+      jodi cl_prior_cli_other_occ(m, jarg) == 1 {
+        dhoro d: songkhya = cl_drop_entries(m, cl_w(jarg, 0), cl_w(jarg, 1), cl_w(m, 9));
+        ferot 2;
+      }
+    }
+    ferot 0;
+  }
   // Step 12 W5 perf: a prior cli entry in another occurrence
   // exists iff the presence record shows cli entries whose
   // occurrence is not uniformly the current one
@@ -738,23 +817,69 @@ kaj cl_maybe_pending_multiple(cmd: songkhya, m: songkhya, jarg: songkhya) -> son
           jodi cur + 1 < cl_num_min(jarg) { ferot 0; }
           jodi cur + 1 > cl_num_max(jarg) { ferot 0; }
         }
-        dhoro bodlano msg: nijlekha = nijlekha_notun();
-        dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
-        dhoro a: songkhya = cl_jog(&bodlano msg, "error: the argument '");
-        dhoro b: songkhya = cl_arg_invocation(jarg, &bodlano msg);
-        dhoro c: songkhya = cl_jog(&bodlano msg, "' cannot be used multiple times\n");
-        dhoro t2: songkhya = cl_err_tail(cmd, &bodlano msg, sotto);
-        dhoro zp: songkhya = cl_wset(m, 10, cl_error_buf(cmd, CLAP_ERR_TOO_MANY_OCCURRENCES, &bodlano msg, 2, 1));
-        dhoro zp2: songkhya = cl_pending_track(m, jarg, 3, cl_w(m, 2));
+        dhoro zp: songkhya = cl_pending_multiple_error(cmd, m, jarg);
+        jodi cl_w(cmd, 60) == 1 {
+          dhoro d: songkhya = cl_drop_entries(m, cl_w(jarg, 0), cl_w(jarg, 1), 0 - 1);
+          dhoro dg: songkhya = cl_drop_group_occ(cmd, m, jarg);
+          ferot 1;
+        }
         ferot 0;
       }
     }
   }
   ferot 0;
 }
+// Step 21 residue: empty entry left by a failed value push
+// under ignore_errors (upstream start_custom_arg creates
+// the entry, push_arg_values stops at the invalid value
+// without storing it; the push attempt still advances
+// cur_idx, so no decrement like the missing-value
+// placeholder). Only when this occurrence has no entry
+// yet: an earlier valid value in the same occurrence
+// already carries it (no empty group upstream), while a
+// fresh Append occurrence does earn its empty group
+// (oracle-measured occ=[[80],[]]).
+kaj cl_entry_empty_push(cmd: songkhya, m: songkhya, jarg: songkhya, source: songkhya) -> songkhya {
+  dhoro bodlano has_occ: songkhya = 0;
+  dhoro bodlano ei: songkhya = 0;
+  jotokkhon ei < cl_w(m, 2) {
+    dhoro e0: songkhya = cl_w(cl_w(m, 1), ei);
+    jodi cl_w(e0, 7) == cl_w(m, 9) {
+      jodi cl_ptr_eq(cl_w(e0, 0), cl_w(e0, 1), cl_w(jarg, 0), cl_w(jarg, 1)) { has_occ = 1; }
+    }
+    ei = ei + 1;
+  }
+  jodi has_occ == 0 {
+    dhoro z: songkhya = cl_entry_add(m, jarg, cl_lekha_ptr(""), 0, source);
+    dhoro e: songkhya = cl_w(cl_w(m, 1), cl_w(m, 2) - 1);
+    dhoro z2: songkhya = cl_wset(e, 8, 1);
+    dhoro z3: songkhya = cl_wset(e, 10, 1);
+    dhoro z4: songkhya = cl_wset(e, 5, 0 - 1);
+  } nahole {
+    // push attempt advances cur_idx even with no new entry
+    dhoro zcur: songkhya = cl_wset(m, 18, cl_w(m, 18) + 1);
+  }
+  dhoro zg: songkhya = cl_maybe_group(cmd, m, jarg, source);
+  ferot 0;
+}
 kaj cl_store_one(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, val_l: songkhya, source: songkhya) -> songkhya {
+  dhoro bodlano ign: songkhya = 0;
+  jodi cl_w(cmd, 60) == 1 { ign = 1; }
   jodi source == CLAP_SOURCE_COMMAND_LINE {
+    jodi ign == 1 {
+      // Step 21 residue: upstream push stops at the first
+      // invalid value of an occurrence, and a repeat
+      // conflict precedes any push; later values of the
+      // same occurrence are never stored
+      jodi cl_w(m, 10) != 0 {
+        jodi cl_w(m, 14) == jarg {
+          jodi cl_w(m, 15) == 1 { ferot 0; }
+          jodi cl_w(m, 15) == 3 { ferot 0; }
+        }
+      }
+    }
     dhoro zpm: songkhya = cl_maybe_pending_multiple(cmd, m, jarg);
+    jodi zpm == 1 { ferot 0; }
   }
   // OsString/PathBuf args keep raw bytes; every other parser is
   // UTF-8 (upstream InvalidUtf8 for String-typed values)
@@ -767,10 +892,15 @@ kaj cl_store_one(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, va
       dhoro uerr: songkhya = cl_error_buf(cmd, CLAP_ERR_INVALID_UTF8, &bodlano msg, 2, 1);
       jodi source == CLAP_SOURCE_COMMAND_LINE {
         jodi cl_w(m, 10) == 0 { dhoro zp: songkhya = cl_wset(m, 10, uerr); dhoro zp2: songkhya = cl_pending_track(m, jarg, 1, cl_w(m, 2)); }
+        jodi ign == 1 {
+          dhoro z: songkhya = cl_entry_empty_push(cmd, m, jarg, source);
+          ferot 0;
+        }
         dhoro z: songkhya = cl_entry_add(m, jarg, val_p, val_l, source);
         dhoro zg: songkhya = cl_maybe_group(cmd, m, jarg, source);
         ferot 0;
       }
+      jodi ign == 1 { dhoro z: songkhya = cl_entry_empty_push(cmd, m, jarg, source); }
       ferot uerr;
     }
   }
@@ -778,7 +908,14 @@ kaj cl_store_one(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, va
   jodi err != 0 {
     jodi source == CLAP_SOURCE_COMMAND_LINE {
       jodi cl_w(m, 10) == 0 { dhoro zp: songkhya = cl_wset(m, 10, err); dhoro zp2: songkhya = cl_pending_track(m, jarg, 1, cl_w(m, 2)); }
-    } nahole { ferot err; }
+      jodi ign == 1 {
+        dhoro z: songkhya = cl_entry_empty_push(cmd, m, jarg, source);
+        ferot 0;
+      }
+    } nahole {
+      jodi ign == 1 { dhoro z: songkhya = cl_entry_empty_push(cmd, m, jarg, source); }
+      ferot err;
+    }
   }
   // Step 7 fuzz: upstream stores the raw given value for
   // possible-value aliases / ignore_case input (occ=[ansi],

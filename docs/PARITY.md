@@ -1610,3 +1610,39 @@ floor >= 0.13.1):
   field privacy). CL50/CL51/CL52 unchanged
   compiler-side; CL52 worked around by split.
   1.0 verdict unchanged NOT_READY.
+
+## Step 21 movement (2026-12-23, package 0.26.0)
+
+Workers A-C integrated on Pirbaba 0.13.1 (latest
+rechecked start + before push; floor >= 0.13.1):
+
+- **A residue DONE**: ignerr partial-parsing
+  upstream-exact (invalid/repeat entry removal,
+  empty entries, defaults timing; fuzz r9 now
+  4200/4200 both seeds, dyn 4900/4900); empty-help
+  trailing padding/presence exact (28 shapes);
+  Debug quoting full Rust escape table (917
+  ranges, probed over all scalar values).
+- **B fuzz r10 DONE**: 7 new families
+  (misspos/multienv/derive10/tmplloccol/
+  extglobconf/rangdelim/flagdyn) 4200/4200 both
+  seeds, dynamic 5600/5600, locale 600/600;
+  regression 5123/5123 re-run post-fix. Fixes:
+  allow_missing `--` last-positional jump, excess
+  post-`--` cannot-be-used-multiple-times.
+- **C perf DONE**: inline push/set, handle-buf
+  single alloc, ptr-eq/hash/jaro; Ir medium build
+  -27.2% / parse -14.2% / error -12.3%; vs real
+  clap medium build 1.77x parse 2.00x error 1.50x
+  help 0.65x fish 0.64x, large error 0.96x;
+  dumps byte-identical 10/10.
+- Verification (integrated tree): in-binary
+  915/915 (855 kept + 60 new, 0 changed),
+  run_tests pass=186 fail=0, robustness 435/435,
+  api-docs 592/0, zero tracked Python. Largest
+  module parse.prr 125,827 B.
+- Registry docs extraction symbols=0 for split
+  packages (scans only src/lib.prr): registry
+  tooling residue, not package. No new compiler
+  problems; CL50/CL51/CL52/CL53 unchanged.
+  1.0 verdict unchanged NOT_READY.

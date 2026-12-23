@@ -7,16 +7,15 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 20 (package 0.25.0, signed
+**Status: Step 21 (package 0.26.0, signed
 in the hosted registry; requires Pirbaba >= 0.13.1)
-— CL52 structural split: the library body now lives
-in `src/clap/*.prr` modules (largest 122,453 B,
-~926 KB headroom each) spliced by `src/lib.prr`,
-consumer-transparent; hidden-subcommand usage/
-section residue closed; parse/error perf
-(callgrind Ir -15%/-10%); fuzz round 9
-4197/4200 + dynamic 4900/4900 + locale 600/600;
-in-binary 855/855, run_tests pass=186 fail=0,
+— residue closed (ignerr partial-parsing,
+empty-help padding, Debug Unicode table); fuzz
+round 10 4200/4200 both seeds + dynamic 5600/5600
++ locale 600/600, regression 5123/5123 re-run;
+perf Ir build -27%/parse -14%/error -12% (medium
+build 1.77x real clap, help/fish faster);
+in-binary 915/915, run_tests pass=186 fail=0,
 robustness 435/435, api-docs 592/0 on Pirbaba
 0.13.1. Prebuilt still blocked (CL51). 1.0 verdict
 still NOT_READY (docs/RELEASE_1_0_GATES.md).**
@@ -147,7 +146,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.25.0
+pirbaba add clap@0.26.0
 pirbaba fetch && pirbaba build
 ```
 

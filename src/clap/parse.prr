@@ -15,8 +15,8 @@ kaj cl_tokens_notun() -> songkhya {
 }
 kaj cl_token_push(toks: songkhya, p: songkhya, len: songkhya) -> songkhya {
   // Step 9 perf: borrow token bytes (argv / caller strings outlive parse)
-  dhoro a: songkhya = cl_arr_push(toks, 0, 1, 2, p);
-  dhoro b: songkhya = cl_arr_push(toks, 0, 1, 2, len);
+  dhoro a: songkhya = cl_push3(toks, 0, p);
+  dhoro b: songkhya = cl_push3(toks, 0, len);
   ferot 0;
 }
 kaj cl_token_p(toks: songkhya, i: songkhya) -> songkhya {
@@ -1141,7 +1141,21 @@ kaj cl_req_sequence(cmd: songkhya, graph: songkhya, graph_n: songkhya, buf: song
   ferot n;
 }
 kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
-  jodi cl_w(m, 10) != 0 { ferot cl_w(m, 10); }
+  // Step 21 residue: matches word 21 = ignore_errors return
+  // must not add env/defaults. Upstream add_env/add_defaults
+  // run on a parse() error (inspect_err) but NOT when the
+  // final resolve_pending fails, and not again after an
+  // env/default store itself failed mid-add.
+  jodi cl_w(m, 10) != 0 {
+    jodi cl_w(cmd, 60) == 1 {
+      // overrides removal is react-time upstream, so it
+      // has already happened when the final resolve fails
+      // (--slow --fast --port nv keeps only fast + port)
+      dhoro ov: songkhya = cl_apply_overrides(cmd, m);
+      dhoro z21: songkhya = cl_wset(m, 21, 1);
+    }
+    ferot cl_w(m, 10);
+  }
   // Step 18 fuzz r7: upstream removes overridden args at
   // react time, before add_defaults, so an overridden
   // SetTrue/SetFalse/Count (or defaulted) arg re-gains its
@@ -1217,7 +1231,10 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
         jodi cl_env_nao(cl_w(jarg, 51), cl_w(jarg, 52), &bodlano val) {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro err: songkhya = cl_store_value(cmd, m, jarg, cl_nij_ptr(&val), nijlekha_doirgho(&val), CLAP_SOURCE_ENV);
-          jodi err != 0 { ferot err; }
+          jodi err != 0 {
+            jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+            ferot err;
+          }
           from_env = 1;
         }
         dhoro fr: songkhya = nijlekha_mukto(&bodlano val);
@@ -1228,7 +1245,10 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
           jodi cl_w(jarg, 72) > 0 {
             dhoro dif_out: songkhya = cl_buf_notun(2);
             dhoro dif_err: songkhya = cl_default_if_try(cmd, m, jarg, dif_out);
-            jodi dif_err != 0 { ferot dif_err; }
+            jodi dif_err != 0 {
+              jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+              ferot dif_err;
+            }
             dif_applied = cl_w(dif_out, 0);
           }
         }
@@ -1243,31 +1263,46 @@ kaj cl_finish(cmd: songkhya, m: songkhya, saw_any: songkhya) -> songkhya {
           dhoro bodlano j: songkhya = 0;
           jotokkhon j < cl_w(jarg, 38) {
             dhoro err: songkhya = cl_store_value(cmd, m, jarg, cl_w(cl_w(jarg, 37), j), cl_w(cl_w(jarg, 37), j + 1), CLAP_SOURCE_DEFAULT);
-            jodi err != 0 { ferot err; }
+            jodi err != 0 {
+            jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+            ferot err;
+          }
             j = j + 2;
           }
         } nahole jodi cl_w(jarg, 11) > 0 {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro err: songkhya = cl_store_value(cmd, m, jarg, cl_w(jarg, 10), cl_w(jarg, 11), CLAP_SOURCE_DEFAULT);
-          jodi err != 0 { ferot err; }
+          jodi err != 0 {
+            jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+            ferot err;
+          }
         } nahole jodi cl_w(jarg, 12) == CLAP_ACTION_SET_FALSE {
           jodi cl_w(jarg, 9) == 0 {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro err: songkhya = cl_store_one(cmd, m, jarg, cl_lekha_ptr("true"), 4, CLAP_SOURCE_DEFAULT);
-          jodi err != 0 { ferot err; }
+          jodi err != 0 {
+            jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+            ferot err;
+          }
           }
         } nahole jodi cl_w(jarg, 12) == CLAP_ACTION_SET_TRUE {
           jodi cl_w(jarg, 9) == 0 {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro err: songkhya = cl_store_one(cmd, m, jarg, cl_lekha_ptr("false"), 5, CLAP_SOURCE_DEFAULT);
-          jodi err != 0 { ferot err; }
+          jodi err != 0 {
+            jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+            ferot err;
+          }
           }
         } nahole jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
           // Step 8 fuzz: Count implicit default 0 present upstream
           jodi cl_w(jarg, 9) == 0 {
           dhoro occ: songkhya = cl_begin_occ(m);
           dhoro err: songkhya = cl_store_one(cmd, m, jarg, cl_lekha_ptr("0"), 1, CLAP_SOURCE_DEFAULT);
-          jodi err != 0 { ferot err; }
+          jodi err != 0 {
+            jodi cl_w(cmd, 60) == 1 { dhoro z21: songkhya = cl_wset(m, 21, 1); }
+            ferot err;
+          }
           }
         }
       }
@@ -2418,6 +2453,30 @@ kaj cl_infer_sub(cmd: songkhya, p: songkhya, len: songkhya) -> songkhya {
   ferot found;
 }
 kaj cl_entry_present_only(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
+  // Step 21 residue: a repeat no-value occurrence of a
+  // Set/SetTrue/SetFalse arg conflicts upstream even
+  // though no value is pushed (verify skipped under
+  // ignore_errors, removal still runs); overrides_self
+  // drops the prior occurrence instead
+  jodi cl_w(cmd, 60) == 1 {
+    dhoro bodlano check: songkhya = 0;
+    jodi cl_w(jarg, 12) == CLAP_ACTION_SET { check = 1; }
+    jodi cl_w(jarg, 12) == CLAP_ACTION_SET_TRUE { check = 1; }
+    jodi cl_w(jarg, 12) == CLAP_ACTION_SET_FALSE { check = 1; }
+    jodi check == 1 {
+      jodi cl_prior_cli_other_occ(m, jarg) == 1 {
+        jodi cl_overrides_self(cmd, jarg) {
+          dhoro d: songkhya = cl_drop_entries(m, cl_w(jarg, 0), cl_w(jarg, 1), cl_w(m, 9));
+        } nahole {
+          dhoro d: songkhya = cl_drop_entries(m, cl_w(jarg, 0), cl_w(jarg, 1), 0 - 1);
+          jodi cl_w(m, 10) == 0 {
+            dhoro zp: songkhya = cl_pending_multiple_error(cmd, m, jarg);
+          }
+          ferot 0;
+        }
+      }
+    }
+  }
   // Step 12 fuzz: an occurrence with no values (num_args 0..1
   // with nothing supplied) is an empty occurrence group
   // upstream: present in ids(), occ=[[]], but no value and
@@ -2622,7 +2681,15 @@ kaj cl_consume_values(cmd: songkhya, m: songkhya, jarg: songkhya, toks: songkhya
       dhoro z: songkhya = cl_entry_present_only(cmd, m, jarg);
     } nahole {
       missing = 1;
-      dhoro z: songkhya = cl_entry_present_only(cmd, m, jarg);
+      // Step 21 residue: require_equals with num_min > 0
+      // is EqualsNotProvided upstream before any entry is
+      // created; under ignore_errors the id stays absent
+      // (num_min == 0 above keeps its empty entry)
+      dhoro bodlano skip_ph: songkhya = 0;
+      jodi cl_w(cmd, 60) == 1 { jodi cl_w(jarg, 34) == 1 { skip_ph = 1; } }
+      jodi skip_ph == 0 {
+        dhoro z: songkhya = cl_entry_present_only(cmd, m, jarg);
+      }
     }
   }
   // num_args for this occurrence (attached: immediate;
@@ -2634,16 +2701,32 @@ kaj cl_consume_values(cmd: songkhya, m: songkhya, jarg: songkhya, toks: songkhya
       jodi count > cl_num_max(jarg) { num_bad = 1; }
     }
     jodi num_bad == 1 {
-      jodi cl_w(m, 10) == 0 {
-        dhoro zp: songkhya = cl_wset(m, 10, cl_num_args_error(cmd, jarg, count, last_p, last_l));
-        dhoro zt: songkhya = cl_pending_track(m, jarg, 2, start_entries);
+      // Step 21 residue: verify_num_args skipped under
+      // ignore_errors; values/placeholder stay, parse goes on
+      jodi cl_w(cmd, 60) == 0 {
+        jodi cl_w(m, 10) == 0 {
+          dhoro zp: songkhya = cl_wset(m, 10, cl_num_args_error(cmd, jarg, count, last_p, last_l));
+          dhoro zt: songkhya = cl_pending_track(m, jarg, 2, start_entries);
+        }
       }
     }
   }
   jodi missing == 1 {
-    jodi cl_w(m, 10) == 0 {
-      dhoro zp: songkhya = cl_wset(m, 10, cl_missing_value_error(cmd, jarg));
-      dhoro zt: songkhya = cl_pending_track(m, jarg, 4, start_entries);
+    // Step 21 residue: missing value is verify_num_args
+    // upstream (Ok under ignore_errors, empty entry stays,
+    // parse continues -- incl. require_equals num_min==0);
+    // require_equals num_min>0 EqualsNotProvided is a
+    // parse error there, so it keeps its pending error
+    dhoro bodlano keep_missing: songkhya = 1;
+    jodi cl_w(cmd, 60) == 1 {
+      jodi cl_w(jarg, 34) == 0 { keep_missing = 0; }
+      jodi cl_num_min(jarg) == 0 { keep_missing = 0; }
+    }
+    jodi keep_missing == 1 {
+      jodi cl_w(m, 10) == 0 {
+        dhoro zp: songkhya = cl_wset(m, 10, cl_missing_value_error(cmd, jarg));
+        dhoro zt: songkhya = cl_pending_track(m, jarg, 4, start_entries);
+      }
     }
   }
   jodi has_first == 1 {

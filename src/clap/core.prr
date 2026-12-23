@@ -831,25 +831,53 @@ kaj cl_set_lekha_slot(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha, 
 shorashori kaj cl_set_lekha(buf: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha) -> songkhya {
   ferot cl_set_lekha_slot(buf, pidx, lidx, s, 0);
 }
-shorashori kaj cl_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
+// Step 21 perf: direct poro8 byte loop (cl_b's null check
+// per byte cost ~half the compare; nulls normalised once).
+// cl_ptr_eq_lekha carries its own copy of the loop so the
+// 3-parameter shorashori form actually inlines at callers
+// (cl_ptr_eq's 4 parameters exceed inline eligibility, so
+// builder long() paid a full call per Arg before).
+kaj cl_ptr_eq_null(a: songkhya, len: songkhya) -> bul {
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < len {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(a, j); }
+    jodi c != 0 { ferot mittha; }
+    j = j + 1;
+  }
+  ferot sotto;
+}
+kaj cl_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
   jodi len != qlen { ferot mittha; }
   jodi p == q { ferot sotto; }
   jodi len == 0 { ferot sotto; }
-  // Step 20 perf: first+last byte first
-  jodi cl_b(p, 0) != cl_b(q, 0) { ferot mittha; }
-  jodi cl_b(p, len - 1) != cl_b(q, len - 1) { ferot mittha; }
+  jodi p == 0 { ferot cl_ptr_eq_null(q, len); }
+  jodi q == 0 { ferot cl_ptr_eq_null(p, len); }
+  dhoro bodlano d: songkhya = 0;
+  onirapod { d = poro8(p, 0) - poro8(q, 0); }
+  jodi d != 0 { ferot mittha; }
+  onirapod { d = poro8(p, len - 1) - poro8(q, len - 1); }
+  jodi d != 0 { ferot mittha; }
   dhoro bodlano i: songkhya = 1;
   jotokkhon i < len - 1 {
-    jodi cl_b(p, i) != cl_b(q, i) { ferot mittha; }
+    onirapod { d = poro8(p, i) - poro8(q, i); }
+    jodi d != 0 { ferot mittha; }
     i = i + 1;
   }
   ferot sotto;
 }
 shorashori kaj cl_ptr_eq_lekha(p: songkhya, len: songkhya, s: &lekha) -> bul {
   jodi len != s.doirgho() { ferot mittha; }
-  dhoro bodlano sp: songkhya = 0;
-  onirapod { sp = lekha_thikana(s); }
-  ferot cl_ptr_eq(p, len, sp, len);
+  jodi len == 0 { ferot sotto; }
+  jodi p == 0 { ferot cl_ptr_eq_null(cl_lekha_ptr(s), len); }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro bodlano d: songkhya = 0;
+    onirapod { d = poro8(p, i) - poro8(lekha_thikana(s), i); }
+    jodi d != 0 { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
 }
 // ---- Step 12 W5 perf: open-addressing string hash table ----
 // Large trees made every lookup a linear scan: parse-all at
@@ -863,10 +891,17 @@ shorashori kaj cl_ptr_eq_lekha(p: songkhya, len: songkhya, s: &lekha) -> bul {
 // to the "" literal pointer. No deletions; a stale table is
 // dropped whole. Hash stays under 2^57 (Pirbaba traps on
 // signed overflow, so h*33 must not reach 2^63).
-kaj cl_hash(p: songkhya, len: songkhya) -> songkhya {
+// Step 18 perf finalizer: raw djb low bits cluster badly
+// for suffix-numbered keys (opt0..opt999 in a 2048-cap
+// table: 20072 insert probes, max 252) and every table
+// here indexes by low bits; fold, golden-ratio multiply
+// of the low 31 bits (no overflow trap), fold again:
+// same keys take 1540 probes, max 11. Step 20: first
+// four bytes as one LE word. Step 21: shorashori (body
+// trimmed under the 1024B inline cap).
+shorashori kaj cl_hash(p: songkhya, len: songkhya) -> songkhya {
   dhoro bodlano h: songkhya = 5381 + len;
   dhoro bodlano i: songkhya = 0;
-  // Step 20 perf: first four bytes as one LE word
   jodi len >= 4 {
     dhoro bodlano w: songkhya = 0;
     onirapod {
@@ -880,13 +915,6 @@ kaj cl_hash(p: songkhya, len: songkhya) -> songkhya {
     h = ((h * 33) ^ cl_b(p, i)) & 144115188075855871;
     i = i + 1;
   }
-  // Step 18 perf: finalizer mix. The raw djb low bits cluster
-  // badly for suffix-numbered keys (opt0..opt999 in a 2048-cap
-  // table: 20072 insert probes, max 252), and every table here
-  // indexes by low bits. Fold high bits down, multiply the
-  // low 31 bits by the golden-ratio constant (product stays
-  // under 2^63, no overflow trap), fold again: same keys take
-  // 1540 probes, max 11. Table layout is internal only.
   onirapod { h = h ^ (h >> 29); }
   h = ((h & 2147483647) * 2654435761) & 144115188075855871;
   onirapod { h = h ^ (h >> 29); }
@@ -1643,6 +1671,52 @@ kaj cl_arr_push(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v
 }
 kaj cl_arr_push_persistent(buf: songkhya, pidx: songkhya, nidx: songkhya, cidx: songkhya, v: songkhya) -> songkhya {
   ferot cl_arr_push_mode(buf, pidx, nidx, cidx, v, 1);
+}
+// Step 21 perf: every cl_arr_push call site uses a consecutive
+// (ptr, count, cap) word triple and every cl_set_lekha site a
+// consecutive (ptr, len) pair, but the 5-/4-parameter forms
+// exceed the compiler's shorashori eligibility (<=3 params,
+// body <=1024B), so each push paid three nested calls
+// (cl_arr_push -> cl_arr_push_mode -> cl_arr_push_mode_slot,
+// ~180 Ir/push callgrind) and each string set two. The
+// 3-parameter forms below inline the fast path at the caller;
+// growth and the general slot form keep the existing code.
+shorashori kaj cl_push3(buf: songkhya, pidx: songkhya, v: songkhya) -> songkhya {
+  dhoro n: songkhya = cl_w(buf, pidx + 1);
+  jodi n < cl_w(buf, pidx + 2) {
+    dhoro z: songkhya = cl_wset(cl_w(buf, pidx), n, v);
+    dhoro z2: songkhya = cl_wset(buf, pidx + 1, n + 1);
+    ferot n;
+  }
+  ferot cl_arr_push_mode_slot(buf, pidx, pidx + 1, pidx + 2, v, 0, 0);
+}
+// Step 21 perf: handle buf with its id/name string in the
+// allocation tail (words 0/1 point at buf + words*8) instead
+// of a second dup allocation per Arg/Command/ArgGroup/
+// ValueEnum. Nothing frees handle strings individually and
+// a later setter simply replaces words 0/1, so the aliasing
+// is unobservable; arena epochs keep buf and string together.
+kaj cl_handle_buf(words: songkhya, s: &lekha) -> songkhya {
+  dhoro len: songkhya = s.doirgho();
+  dhoro buf: songkhya = cl_buf_notun(words + (len + 8) / 8);
+  jodi buf == 0 { ferot 0; }
+  dhoro tail: songkhya = buf + words * 8;
+  jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(tail, lekha_thikana(s), len); } }
+  dhoro z0: songkhya = cl_bset(tail, len, 0);
+  dhoro z: songkhya = cl_wset(buf, 0, tail);
+  dhoro z2: songkhya = cl_wset(buf, 1, len);
+  ferot buf;
+}
+shorashori kaj cl_set_str(buf: songkhya, pidx: songkhya, s: &lekha) -> songkhya {
+  dhoro len: songkhya = s.doirgho();
+  dhoro dup: songkhya = cl_alloc_fast(len + 1);
+  jodi dup != 0 {
+    jodi len > 0 { onirapod { dhoro c: songkhya = memkopi(dup, lekha_thikana(s), len); } }
+    dhoro z0: songkhya = cl_bset(dup, len, 0);
+  }
+  dhoro z: songkhya = cl_wset(buf, pidx, dup);
+  dhoro z2: songkhya = cl_wset(buf, pidx + 1, len);
+  ferot buf;
 }
 // 0.13 re-pin (CL42): process_exit (exit_group) so a live
 // worker thread cannot keep the process alive past the exit

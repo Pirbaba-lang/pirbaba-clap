@@ -170,6 +170,32 @@ kaj s17_argv4(a: &lekha, b: &lekha, c: &lekha, d: &lekha) -> vektor<nijlekha> {
   dhoro p3: songkhya = push(&bodlano v, d);
   ferot v;
 }
+
+kaj s21_argv5(a: &lekha, b: &lekha, c: &lekha, d: &lekha, e: &lekha) -> vektor<nijlekha> {
+  dhoro bodlano v: vektor<nijlekha> = s17_argv4(a, b, c, d);
+  dhoro p4: songkhya = push(&bodlano v, e);
+  ferot v;
+}
+kaj s21_argv6(a: &lekha, b: &lekha, c: &lekha, d: &lekha, e: &lekha, f: &lekha) -> vektor<nijlekha> {
+  dhoro bodlano v: vektor<nijlekha> = s21_argv5(a, b, c, d, e);
+  dhoro p5: songkhya = push(&bodlano v, f);
+  ferot v;
+}
+// Step 21 residue: fuzz-r9 ignerr tree shape
+kaj s21_ignerr() -> Command {
+  dhoro bodlano cmd: Command = Command::notun("demo").version("1.0").ignore_errors(sotto);
+  dhoro bodlano a1: Arg = cmd.arg_new("name").long("name");
+  dhoro bodlano a2: Arg = cmd.arg_new("port").long("port").value_parser_ranged_i64(1, 65535);
+  dhoro bodlano a3: Arg = cmd.arg_new("req").long("req").required(sotto);
+  dhoro bodlano a4: Arg = cmd.arg_new("force").long("force").action_set_true().conflicts_with("name");
+  dhoro bodlano a5: Arg = cmd.arg_new("first");
+  dhoro bodlano leaf: Command = cmd.subcommand_new("leaf");
+  dhoro bodlano l1: Arg = leaf.arg_new("need").long("need").required(sotto);
+  dhoro bodlano l2: Arg = leaf.arg_new("opt").long("opt");
+  dhoro bodlano strict: Command = cmd.subcommand_new("strict").ignore_errors(mittha);
+  dhoro bodlano s1: Arg = strict.arg_new("need").long("need").required(sotto);
+  ferot cmd;
+}
 kaj s20_help_has(cmd: &bodlano Command, needle: &lekha, want: bul) -> bul {
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
@@ -5824,6 +5850,411 @@ kaj mul() -> songkhya {
         dhoro ms0: songkhya = nijlekha_shuru(&bodlano msg);
         dhoro g: bul = e.message(&bodlano msg);
         dhoro z: songkhya = check(contains(&msg, "to pass '--opt' as a value, use '-- --opt'\n  tip: 'gap --opt' exists"), "s20 tip order", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+
+  {
+    // Step 21 residue A: ignerr partial parsing -- invalid
+    // values leave an empty entry (never the stored value),
+    // repeat Set occurrences remove the whole entry, missing
+    // values keep the empty entry and parsing continues, and
+    // a final resolve failure adds no env/defaults (oracle:
+    // clap 4.6.10 ignore_errors, fuzz-r9 ignerr tree)
+    dhoro bodlano cmd: Command = s21_ignerr();
+    dhoro bodlano v: vektor<nijlekha> = s17_argv3("demo", "--port", "nv");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&v);
+    milao r {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("port"), "s21 ignerr invalid port present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("port") == 0, "s21 ignerr invalid port empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.contains_id("force") == mittha, "s21 ignerr final resolve no defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr invalid port present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr invalid port empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr final resolve no defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd2: Command = s21_ignerr();
+    dhoro bodlano v2: vektor<nijlekha> = s17_argv4("demo", "--port", "nv", "--force");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&v2);
+    milao r2 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.get_many_count("port") == 0, "s21 ignerr invalid before flag empty", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr invalid before flag defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr invalid before flag empty", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr invalid before flag defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd3: Command = s21_ignerr();
+    dhoro bodlano v3: vektor<nijlekha> = s21_argv5("demo", "--name", "x", "--name", "y");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&v3);
+    milao r3 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("name") == mittha, "s21 ignerr repeat removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.contains_id("force") == mittha, "s21 ignerr repeat final no defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr repeat removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr repeat final no defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd4: Command = s21_ignerr();
+    dhoro bodlano v4: vektor<nijlekha> = s21_argv6("demo", "--req", "--req", "--force", "firstval", "x");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd4.try_get_matches_from(&v4);
+    milao r4 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("req") == mittha, "s21 ignerr repeat missing removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr repeat missing defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr repeat missing removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr repeat missing defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd5: Command = s21_ignerr();
+    dhoro bodlano v5: vektor<nijlekha> = s17_argv3("demo", "--req", "--force");
+    dhoro r5: folafol<ArgMatches, ClapError> = cmd5.try_get_matches_from(&v5);
+    milao r5 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("req"), "s21 ignerr missing empty present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("req") == 0, "s21 ignerr missing empty count", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.value_source("force") == CLAP_SOURCE_COMMAND_LINE, "s21 ignerr missing parse continues", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr missing empty present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr missing empty count", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr missing parse continues", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd6: Command = s21_ignerr();
+    dhoro bodlano v6: vektor<nijlekha> = s17_argv3("demo", "--force", "--force");
+    dhoro r6: folafol<ArgMatches, ClapError> = cmd6.try_get_matches_from(&v6);
+    milao r6 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr flag repeat default", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr flag repeat default", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd7: Command = s21_ignerr();
+    dhoro bodlano v7: vektor<nijlekha> = s21_argv5("demo", "--port", "nv", "leaf", "--bogus");
+    dhoro r7: folafol<ArgMatches, ClapError> = cmd7.try_get_matches_from(&v7);
+    milao r7 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.has_subcommand(), "s21 ignerr invalid sub linked", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("port") == 0, "s21 ignerr invalid sub port empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.contains_id("force") == mittha, "s21 ignerr invalid sub no defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr invalid sub linked", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr invalid sub port empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr invalid sub no defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd8: Command = s21_ignerr();
+    dhoro bodlano v8: vektor<nijlekha> = s17_argv4("demo", "strict", "--need", "--need");
+    dhoro r8: folafol<ArgMatches, ClapError> = cmd8.try_get_matches_from(&v8);
+    milao r8 {
+      thik(m) => {
+        dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+        dhoro z1: songkhya = check(sm.contains_id("need") == mittha, "s21 ignerr strict repeat removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr strict root defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr strict repeat removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr strict root defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd9: Command = s21_ignerr();
+    dhoro bodlano v9: vektor<nijlekha> = s17_argv3("demo", "leaf", "--need");
+    dhoro r9: folafol<ArgMatches, ClapError> = cmd9.try_get_matches_from(&v9);
+    milao r9 {
+      thik(m) => {
+        dhoro bodlano sm: ArgMatches = m.subcommand_matches();
+        dhoro z1: songkhya = check(m.has_subcommand(), "s21 ignerr leaf missing linked", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(sm.contains_id("need"), "s21 ignerr leaf missing empty present", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr leaf missing root defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr leaf missing linked", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr leaf missing empty present", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr leaf missing root defaults", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 21 residue A adjacent (oracle-measured):
+    // overrides_self/with, groups, require_equals, invalid
+    // env/default, multi/delimiter/append invalid push stop
+    dhoro bodlano cmd: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano a1: Arg = cmd.arg_new("opt").long("opt").overrides_with("opt");
+    dhoro bodlano a2: Arg = cmd.arg_new("force").long("force").action_set_true();
+    dhoro bodlano v: vektor<nijlekha> = s17_argv4("tool", "--opt", "x", "--opt");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&v);
+    milao r {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("opt"), "s21 ignerr ovself missing present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("opt") == 0, "s21 ignerr ovself missing empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr ovself defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr ovself missing present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr ovself missing empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr ovself defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd2: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano b1: Arg = cmd2.arg_new("slow").long("slow").action_set_true().overrides_with("fast");
+    dhoro bodlano b2: Arg = cmd2.arg_new("fast").long("fast").action_set_true().overrides_with("slow");
+    dhoro bodlano b3: Arg = cmd2.arg_new("port").long("port").value_parser_ranged_i64(1, 65535);
+    dhoro bodlano v2: vektor<nijlekha> = s21_argv5("tool", "--slow", "--fast", "--port", "nv");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&v2);
+    milao r2 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.value_source("fast") == CLAP_SOURCE_COMMAND_LINE, "s21 ignerr ovwith fast kept", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.contains_id("slow") == mittha, "s21 ignerr ovwith slow removed", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.get_many_count("port") == 0, "s21 ignerr ovwith port empty", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr ovwith fast kept", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr ovwith slow removed", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr ovwith port empty", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd3: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano c1: Arg = cmd3.arg_new("aaa").long("aaa");
+    dhoro bodlano c2: Arg = cmd3.arg_new("port").long("port").value_parser_ranged_i64(1, 65535);
+    dhoro bodlano grp: ArgGroup = cmd3.group_new("grp").add_arg("aaa").add_arg("port");
+    dhoro bodlano v3: vektor<nijlekha> = s21_argv5("tool", "--aaa", "x", "--aaa", "y");
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd3.try_get_matches_from(&v3);
+    milao r3 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("aaa") == mittha, "s21 ignerr group repeat member removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_occurrences_count("grp") == 1, "s21 ignerr group repeat one occ", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr group repeat member removed", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr group repeat one occ", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd4: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano d1: Arg = cmd4.arg_new("opt").long("opt").require_equals(sotto).num_args_range(0, 1);
+    dhoro bodlano d2: Arg = cmd4.arg_new("force").long("force").action_set_true();
+    dhoro bodlano v4: vektor<nijlekha> = s17_argv3("tool", "--opt", "--force");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd4.try_get_matches_from(&v4);
+    milao r4 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.get_many_count("opt") == 0, "s21 ignerr reqeq0 empty", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.value_source("force") == CLAP_SOURCE_COMMAND_LINE, "s21 ignerr reqeq0 continues", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr reqeq0 empty", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr reqeq0 continues", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd5: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano e1: Arg = cmd5.arg_new("opt").long("opt").require_equals(sotto).num_args_range(1, 1);
+    dhoro bodlano e2: Arg = cmd5.arg_new("force").long("force").action_set_true();
+    dhoro r5: folafol<ArgMatches, ClapError> = cmd5.try_get_matches_from(&v4);
+    milao r5 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("opt") == mittha, "s21 ignerr reqeq1 absent", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.value_source("force") == CLAP_SOURCE_DEFAULT, "s21 ignerr reqeq1 defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr reqeq1 absent", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr reqeq1 defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd6: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano f1: Arg = cmd6.arg_new("port").long("port").default_value("nv").value_parser_ranged_i64(1, 65535);
+    dhoro bodlano f2: Arg = cmd6.arg_new("force").long("force").action_set_true();
+    dhoro bodlano v6: vektor<nijlekha> = s17_argv2("tool", "--force");
+    dhoro r6: folafol<ArgMatches, ClapError> = cmd6.try_get_matches_from(&v6);
+    milao r6 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.contains_id("port"), "s21 ignerr definv present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("port") == 0, "s21 ignerr definv empty", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr definv present", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr definv empty", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro e0: bul = poribesh_bosao("PIRBABA_CLAP_S21_PORT", "nv");
+    dhoro bodlano cmd7: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano g1: Arg = cmd7.arg_new("port").long("port").env("PIRBABA_CLAP_S21_PORT").value_parser_ranged_i64(1, 65535);
+    dhoro bodlano g2: Arg = cmd7.arg_new("force").long("force").action_set_true();
+    dhoro r7: folafol<ArgMatches, ClapError> = cmd7.try_get_matches_from(&v6);
+    milao r7 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.value_source("port") == CLAP_SOURCE_ENV, "s21 ignerr envinv source", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("port") == 0, "s21 ignerr envinv empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(m.value_source("force") == CLAP_SOURCE_COMMAND_LINE, "s21 ignerr envinv force kept", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr envinv source", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr envinv empty", &bodlano pass, &bodlano total);
+        dhoro z3: songkhya = check(mittha, "s21 ignerr envinv force kept", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro e9: bul = poribesh_muchho("PIRBABA_CLAP_S21_PORT");
+    dhoro bodlano cmd8: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano h1: Arg = cmd8.arg_new("port").long("port").num_args_range(1, 3).value_parser_ranged_i64(1, 65535);
+    dhoro bodlano h2: Arg = cmd8.arg_new("force").long("force").action_set_true();
+    dhoro bodlano v8: vektor<nijlekha> = s21_argv5("tool", "--port", "80", "nv", "81");
+    dhoro r8: folafol<ArgMatches, ClapError> = cmd8.try_get_matches_from(&v8);
+    milao r8 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.get_many_count("port") == 1, "s21 ignerr multi push stops", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.contains_id("force") == mittha, "s21 ignerr multi no defaults", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr multi push stops", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr multi no defaults", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd9: Command = Command::notun("tool").ignore_errors(sotto);
+    dhoro bodlano i1: Arg = cmd9.arg_new("tag").long("tag").action_append().value_parser_ranged_i64(1, 65535);
+    dhoro bodlano i2: Arg = cmd9.arg_new("force").long("force").action_set_true();
+    dhoro bodlano v9: vektor<nijlekha> = s21_argv5("tool", "--tag", "80", "--tag", "nv");
+    dhoro r9: folafol<ArgMatches, ClapError> = cmd9.try_get_matches_from(&v9);
+    milao r9 {
+      thik(m) => {
+        dhoro z1: songkhya = check(m.get_occurrences_count("tag") == 2, "s21 ignerr append invalid occ", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_occurrence_count("tag", 1) == 0, "s21 ignerr append invalid empty occ", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 ignerr append invalid occ", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 ignerr append invalid empty occ", &bodlano pass, &bodlano total);
+      }
+    }
+  }
+  {
+    // Step 21 residue B: empty-help trailing column padding
+    // and presence-based help/about selection (oracle:
+    // render_help/render_long_help byte shapes)
+    dhoro bodlano cmd: Command = Command::notun("tool").about("T");
+    dhoro bodlano a1: Arg = cmd.arg_new("aaa").long("aaa").help("");
+    dhoro bodlano a2: Arg = cmd.arg_new("bbbbbbbb").long("bbbbbbbb").help("Bee");
+    dhoro z1: songkhya = check(s20_help_has(&bodlano cmd, "--aaa <aaa>            \n", sotto), "s21 empty help inline padding", &bodlano pass, &bodlano total);
+    dhoro bodlano v: vektor<nijlekha> = s17_argv2("tool", "--help");
+    dhoro bodlano lout: nijlekha = nijlekha_notun();
+    dhoro ls0: songkhya = nijlekha_shuru(&bodlano lout);
+    dhoro lh: songkhya = cmd.render_long_help(&bodlano lout);
+    dhoro z2: songkhya = check(contains(&lout, "--aaa <aaa>\n          \n"), "s21 empty help long indent line", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool").about("").long_about("Long");
+    dhoro bodlano b1: Arg = cmd2.arg_new("tag").long("tag").possible_value("a").possible_value_help("a", "").possible_value("bb");
+    dhoro z3: songkhya = check(s20_help_has(&bodlano cmd2, "Print help (see more with '--help')", sotto), "s21 pv empty help is long content", &bodlano pass, &bodlano total);
+    dhoro z4: songkhya = check(s17_err_has(&bodlano cmd2, &v, "          - a:\n          - bb\n"), "s21 pv empty help colon", &bodlano pass, &bodlano total);
+    dhoro z5: songkhya = check(s20_help_has(&bodlano cmd2, "\nUsage: tool [OPTIONS]", sotto), "s21 empty about blank line", &bodlano pass, &bodlano total);
+    dhoro z6: songkhya = check(s20_help_has(&bodlano cmd2, "Long", mittha), "s21 empty about wins short", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool").about("T");
+    dhoro bodlano c1: Arg = cmd3.arg_new("aaa").long("aaa").long_help("Long only");
+    dhoro bodlano c2: Arg = cmd3.arg_new("bbb").long("bbb").help("").long_help("Bee long");
+    dhoro z7: songkhya = check(s20_help_has(&bodlano cmd3, "Long only", sotto), "s21 long help only short fallback", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd4: Command = Command::notun("tool").about("T");
+    dhoro bodlano d1: Arg = cmd4.arg_new("aaa").long("aaa").help("Aye").long_help("");
+    dhoro bodlano d2: Arg = cmd4.arg_new("bbbbbbbb").long("bbbbbbbb").help("Bee");
+    dhoro z8: songkhya = check(s17_err_has(&bodlano cmd4, &v, "--aaa <aaa>\n          \n"), "s21 empty long help wins", &bodlano pass, &bodlano total);
+    dhoro z9: songkhya = check(s17_err_has(&bodlano cmd4, &v, "Aye") == mittha, "s21 empty long help hides help", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 21 residue C: Debug-quoting exotic Unicode
+    // non-printables (Rust str Debug escape table)
+    dhoro bodlano cmd: Command = Command::notun("tool");
+    dhoro bodlano a1: Arg = cmd.arg_new("a\xc2\x85\xc2\xa0\xcc\x81\xee\x80\x80b");
+    dhoro bodlano a2: Arg = cmd.arg_new("b").required(sotto);
+    dhoro bodlano v: vektor<nijlekha> = s17_argv2("tool", "x");
+    dhoro z1: songkhya = check(s17_err_has(&bodlano cmd, &v, "\"a\\u{85}\\u{a0}\\u{301}\\u{e000}b\" index Some(1)"), "s21 debug escape exotic id", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd2: Command = Command::notun("tool");
+    dhoro bodlano b1: Arg = cmd2.arg_new("x").long("-\xc2\x85x");
+    dhoro z2: songkhya = check(s17_err_has(&bodlano cmd2, &v, "Argument x: long \"-\\u{85}x\" must not start"), "s21 debug escape long dash", &bodlano pass, &bodlano total);
+    dhoro bodlano cmd3: Command = Command::notun("tool");
+    dhoro bodlano c1: Arg = cmd3.arg_new("a\xef\xb7\x90\xf4\x8f\xbf\xbfb");
+    dhoro bodlano c2: Arg = cmd3.arg_new("b").required(sotto);
+    dhoro z3: songkhya = check(s17_err_has(&bodlano cmd3, &v, "\"a\\u{fdd0}\\u{10ffff}b\" index Some(1)"), "s21 debug escape noncharacters", &bodlano pass, &bodlano total);
+  }
+  {
+    // Step 21 fuzz r10: `--` under allow_missing_positional
+    // jumps to the last positional upstream; an excess
+    // post-`--` token is cannot-be-used-multiple-times, not
+    // unexpected-argument. Multi+last reservation is kept.
+    dhoro bodlano cmd: Command = Command::notun("t");
+    dhoro m0: Command = clap_command_allow_missing_positional(&bodlano cmd, sotto);
+    dhoro bodlano a1: Arg = cmd.arg_new("mid").value_name("MID");
+    dhoro bodlano a2: Arg = cmd.arg_new("tail").value_name("TAIL").required(sotto);
+    dhoro bodlano argv: vektor<nijlekha> = argv_notun();
+    dhoro p0: songkhya = push(&bodlano argv, "t");
+    dhoro p1: songkhya = push(&bodlano argv, "--");
+    dhoro p2: songkhya = push(&bodlano argv, "y");
+    dhoro r: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv);
+    milao r {
+      thik(m) => {
+        dhoro bodlano out: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+        dhoro g: bul = m.get_one("tail", &bodlano out);
+        dhoro z1: songkhya = check(lekha_mil(&out, "y"), "s21 allow_missing dashdash tail", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(m.get_many_count("mid") == 0, "s21 allow_missing dashdash mid skipped", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 allow_missing dashdash tail", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 allow_missing dashdash mid skipped", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano argv2: vektor<nijlekha> = argv_notun();
+    dhoro q0: songkhya = push(&bodlano argv2, "t");
+    dhoro q1: songkhya = push(&bodlano argv2, "--");
+    dhoro q2: songkhya = push(&bodlano argv2, "y");
+    dhoro q3: songkhya = push(&bodlano argv2, "zzz");
+    dhoro r2: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+    milao r2 {
+      thik(m) => { dhoro z: songkhya = check(mittha, "s21 allow_missing dashdash excess", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "the argument '<TAIL>' cannot be used multiple times"), "s21 allow_missing dashdash excess", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro ls: songkhya = clap_set_locale(&bodlano cmd, CLAP_LOCALE_BANGLA);
+    dhoro r3: folafol<ArgMatches, ClapError> = cmd.try_get_matches_from(&argv2);
+    milao r3 {
+      thik(m) => { dhoro z: songkhya = check(mittha, "s21 allow_missing dashdash excess bn", &bodlano pass, &bodlano total); }
+      bhul(e) => {
+        dhoro bodlano msg: nijlekha = nijlekha_notun();
+        dhoro ms0: songkhya = nijlekha_shuru(&bodlano msg);
+        dhoro g: bul = e.message(&bodlano msg);
+        dhoro z: songkhya = check(contains(&msg, "ত্রুটি:"), "s21 allow_missing dashdash excess bn", &bodlano pass, &bodlano total);
+      }
+    }
+    dhoro bodlano cmd2: Command = Command::notun("t");
+    dhoro m2: Command = clap_command_allow_missing_positional(&bodlano cmd2, sotto);
+    dhoro bodlano b1: Arg = cmd2.arg_new("multi").value_name("MULTI").num_args_any().action_append();
+    dhoro bodlano b2: Arg = cmd2.arg_new("last").value_name("LAST").required(sotto);
+    dhoro bodlano argv3: vektor<nijlekha> = argv_notun();
+    dhoro w0: songkhya = push(&bodlano argv3, "t");
+    dhoro w1: songkhya = push(&bodlano argv3, "--");
+    dhoro w2: songkhya = push(&bodlano argv3, "a");
+    dhoro w3: songkhya = push(&bodlano argv3, "b");
+    dhoro w4: songkhya = push(&bodlano argv3, "c");
+    dhoro r4: folafol<ArgMatches, ClapError> = cmd2.try_get_matches_from(&argv3);
+    milao r4 {
+      thik(m) => {
+        dhoro bodlano out: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+        dhoro g: bul = m.get_one("last", &bodlano out);
+        dhoro z1: songkhya = check(m.get_many_count("multi") == 2, "s21 allow_missing dashdash multi reserve", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(lekha_mil(&out, "c"), "s21 allow_missing dashdash multi last", &bodlano pass, &bodlano total);
+      }
+      bhul(e) => {
+        dhoro z1: songkhya = check(mittha, "s21 allow_missing dashdash multi reserve", &bodlano pass, &bodlano total);
+        dhoro z2: songkhya = check(mittha, "s21 allow_missing dashdash multi last", &bodlano pass, &bodlano total);
       }
     }
   }

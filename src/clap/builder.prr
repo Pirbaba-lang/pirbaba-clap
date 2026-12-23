@@ -7,8 +7,7 @@
 
 // ---- Arg builder ----
 kaj cl_arg_buf(id: &lekha) -> songkhya {
-  dhoro buf: songkhya = cl_buf_notun(80);
-  dhoro z: songkhya = cl_set_lekha(buf, 0, 1, id);
+  dhoro buf: songkhya = cl_handle_buf(80, id);
   dhoro z2: songkhya = cl_wset(buf, 13, 0 - 1);
   dhoro z3: songkhya = cl_wset(buf, 17, 0 - 1);
   dhoro z4: songkhya = cl_wset(buf, 30, 0 - 1);
@@ -32,7 +31,7 @@ bastobayon Arg {
       dhoro zl: songkhya = cl_wset(ami.st, 3, cl_w(ami.st, 1));
       ferot Arg { st: ami.st };
     }
-    dhoro z: songkhya = cl_set_lekha(ami.st, 2, 3, v); ferot Arg { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 2, v); ferot Arg { st: ami.st };
   }
   kaj lomba(&bodlano ami, v: &lekha) -> Arg { ferot ami.long(v); }
   kaj short(&bodlano ami, v: &lekha) -> Arg {
@@ -44,11 +43,11 @@ bastobayon Arg {
     dhoro z: songkhya = cl_wset(ami.st, 4, akkhor_code(c)); ferot Arg { st: ami.st };
   }
   kaj help(&bodlano ami, v: &lekha) -> Arg {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 5, 6, v); ferot Arg { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 5, v); ferot Arg { st: ami.st };
   }
   kaj sahajjo(&bodlano ami, v: &lekha) -> Arg { ferot ami.help(v); }
   kaj value_name(&bodlano ami, v: &lekha) -> Arg {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 7, 8, v); ferot Arg { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 7, v); ferot Arg { st: ami.st };
   }
   kaj maner_nam(&bodlano ami, v: &lekha) -> Arg { ferot ami.value_name(v); }
   kaj required(&bodlano ami, v: bul) -> Arg {
@@ -57,7 +56,7 @@ bastobayon Arg {
   }
   kaj abosshok(&bodlano ami, v: bul) -> Arg { ferot ami.required(v); }
   kaj default_value(&bodlano ami, v: &lekha) -> Arg {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 10, 11, v); ferot Arg { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 10, v); ferot Arg { st: ami.st };
   }
   kaj purbo_man(&bodlano ami, v: &lekha) -> Arg { ferot ami.default_value(v); }
   kaj action(&bodlano ami, v: songkhya) -> Arg {
@@ -92,9 +91,9 @@ bastobayon Arg {
   // the Pirbaba convenience spelling, see docs/PARITY.md.
   kaj possible_value(&bodlano ami, v: &lekha) -> Arg {
     dhoro p: songkhya = cl_dup_lekha(v);
-    dhoro a: songkhya = cl_arr_push(ami.st, 14, 15, 16, p);
+    dhoro a: songkhya = cl_push3(ami.st, 14, p);
     // lengths in a parallel slot block: reuse poss array pairs
-    dhoro b: songkhya = cl_arr_push(ami.st, 14, 15, 16, v.doirgho());
+    dhoro b: songkhya = cl_push3(ami.st, 14, v.doirgho());
     ferot Arg { st: ami.st };
   }
   kaj sombhobbo_man(&bodlano ami, v: &lekha) -> Arg { ferot ami.possible_value(v); }
@@ -120,8 +119,7 @@ kaj jukti_notun(id: &lekha) -> Arg { ferot Arg::notun(id); }
 
 // ---- Command builder ----
 kaj cl_cmd_buf(name: &lekha) -> songkhya {
-  dhoro buf: songkhya = cl_buf_notun(80);
-  dhoro z: songkhya = cl_set_lekha(buf, 0, 1, name);
+  dhoro buf: songkhya = cl_handle_buf(80, name);
   dhoro z2: songkhya = cl_wset(buf, 73, 1);
   // Step 12: locale unset (-1) so subcommands inherit and an
   // explicit English (0) can override a non-English root.
@@ -199,25 +197,25 @@ kaj cl_cmd_arg_push(cmd: songkhya, jarg: songkhya) -> songkhya {
   dhoro zi: songkhya = cl_wset(cmd, 32, 0);
   dhoro zi2: songkhya = cl_wset(cmd, 33, 0);
   dhoro zi3: songkhya = cl_wset(cmd, 34, 0);
-  ferot cl_arr_push(cmd, 8, 9, 10, jarg);
+  ferot cl_push3(cmd, 8, jarg);
 }
 bastobayon Command {
   kaj notun(name: &lekha) -> Command { ferot Command { st: cl_cmd_buf(name) }; }
   kaj new(name: &lekha) -> Command { ferot Command { st: cl_cmd_buf(name) }; }
   kaj version(&bodlano ami, v: &lekha) -> Command {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 2, 3, v); ferot Command { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 2, v); ferot Command { st: ami.st };
   }
   kaj shongskoron(&bodlano ami, v: &lekha) -> Command { ferot ami.version(v); }
   kaj about(&bodlano ami, v: &lekha) -> Command {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 4, 5, v); ferot Command { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 4, v); ferot Command { st: ami.st };
   }
   kaj somporke(&bodlano ami, v: &lekha) -> Command { ferot ami.about(v); }
   kaj author(&bodlano ami, v: &lekha) -> Command {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 6, 7, v); ferot Command { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 6, v); ferot Command { st: ami.st };
   }
   kaj lekhok(&bodlano ami, v: &lekha) -> Command { ferot ami.author(v); }
   kaj bin_name(&bodlano ami, v: &lekha) -> Command {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 16, 17, v);
+    dhoro z: songkhya = cl_set_str(ami.st, 16, v);
     dhoro z92: songkhya = cl_wset(ami.st, 31, 1);
     ferot Command { st: ami.st };
   }
@@ -242,7 +240,7 @@ bastobayon Command {
   kaj subcommand(&bodlano ami, sub: &Command) -> Command {
     dhoro d: songkhya = cl_disp_assign_sub(ami.st, sub.st);
     dhoro zi: songkhya = cl_wset(ami.st, 34, 0);
-    dhoro z: songkhya = cl_arr_push(ami.st, 11, 12, 13, sub.st);
+    dhoro z: songkhya = cl_push3(ami.st, 11, sub.st);
     ferot Command { st: ami.st };
   }
   kaj upo_adesh(&bodlano ami, sub: &Command) -> Command { ferot ami.subcommand(sub); }
@@ -250,7 +248,7 @@ bastobayon Command {
     dhoro buf: songkhya = cl_cmd_buf(name);
     dhoro d: songkhya = cl_disp_assign_sub(ami.st, buf);
     dhoro zi: songkhya = cl_wset(ami.st, 34, 0);
-    dhoro z: songkhya = cl_arr_push(ami.st, 11, 12, 13, buf);
+    dhoro z: songkhya = cl_push3(ami.st, 11, buf);
     ferot Command { st: buf };
   }
   kaj upo_adesh_notun(&bodlano ami, name: &lekha) -> Command { ferot ami.subcommand_new(name); }
@@ -375,8 +373,8 @@ kaj cl_pad(out: &bodlano nijlekha, cur: songkhya, target: songkhya) -> songkhya 
 // already use this shape). triple list: ptr,len,visible (aliases).
 kaj cl_pair_push(buf: songkhya, pidx: songkhya, v: &lekha) -> songkhya {
   dhoro p: songkhya = cl_dup_lekha(v);
-  dhoro a: songkhya = cl_arr_push(buf, pidx, pidx + 1, pidx + 2, p);
-  ferot cl_arr_push(buf, pidx, pidx + 1, pidx + 2, v.doirgho());
+  dhoro a: songkhya = cl_push3(buf, pidx, p);
+  ferot cl_push3(buf, pidx, v.doirgho());
 }
 kaj cl_pair_contains(buf: songkhya, pidx: songkhya, p: songkhya, len: songkhya) -> bul {
   dhoro bodlano i: songkhya = 0;
@@ -388,9 +386,9 @@ kaj cl_pair_contains(buf: songkhya, pidx: songkhya, p: songkhya, len: songkhya) 
 }
 kaj cl_triple_push(buf: songkhya, pidx: songkhya, v: &lekha, visible: songkhya) -> songkhya {
   dhoro p: songkhya = cl_dup_lekha(v);
-  dhoro a: songkhya = cl_arr_push(buf, pidx, pidx + 1, pidx + 2, p);
-  dhoro b: songkhya = cl_arr_push(buf, pidx, pidx + 1, pidx + 2, v.doirgho());
-  ferot cl_arr_push(buf, pidx, pidx + 1, pidx + 2, visible);
+  dhoro a: songkhya = cl_push3(buf, pidx, p);
+  dhoro b: songkhya = cl_push3(buf, pidx, v.doirgho());
+  ferot cl_push3(buf, pidx, visible);
 }
 kaj cl_triple_contains(buf: songkhya, pidx: songkhya, p: songkhya, len: songkhya) -> bul {
   dhoro bodlano i: songkhya = 0;
@@ -491,7 +489,9 @@ kaj cl_poss_has_help(jarg: songkhya) -> bul {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_poss_count(jarg) {
     jodi cl_poss_hidden(jarg, i) == mittha {
-      jodi cl_w(cl_w(jarg, 74), i * 4 + 1) > 0 { ferot sotto; }
+      // Step 21 residue: help("") is set upstream
+      // (should_show_help is is_some), ptr marks presence
+      jodi cl_w(cl_w(jarg, 74), i * 4) != 0 { ferot sotto; }
     }
     i = i + 1;
   }
@@ -2009,45 +2009,38 @@ kaj cl_disp_finalize(cmd: songkhya) -> songkhya {
   // array (2700 arr_push calls on the large tree) and no
   // insertion sort. Owner-skipped entries (injected globals)
   // are stepped over before comparing seqs.
+  // Step 21 perf: cache each side's head buf/seq across
+  // iterations (the old loop re-read owner+seq words for
+  // both heads on every item) and inline the positional
+  // test; the merge order and every write are unchanged.
   dhoro bodlano ai: songkhya = 0;
   dhoro bodlano si: songkhya = 0;
+  dhoro bodlano ahead: songkhya = 0;
+  dhoro bodlano shead: songkhya = 0;
+  jotokkhon ai < nargs {
+    dhoro b: songkhya = cl_w(args_arr, ai);
+    jodi cl_w(b, 43) == cmd { ahead = b; thamo; }
+    ai = ai + 1;
+  }
+  jotokkhon si < nsubs {
+    dhoro b: songkhya = cl_w(subs_arr, si);
+    jodi cl_w(b, 28) == cmd { shead = b; thamo; }
+    si = si + 1;
+  }
   dhoro bodlano running: songkhya = 0;
   dhoro bodlano enabled: songkhya = 1;
   dhoro bodlano prev_snap: songkhya = 0;
   dhoro bodlano prev_enabled: songkhya = 1;
   dhoro bodlano i: songkhya = 0;
   jotokkhon sotto {
-    jotokkhon ai < nargs {
-      jodi cl_w(cl_w(args_arr, ai), 43) == cmd { thamo; }
-      ai = ai + 1;
-    }
-    jotokkhon si < nsubs {
-      jodi cl_w(cl_w(subs_arr, si), 28) == cmd { thamo; }
-      si = si + 1;
-    }
-    dhoro bodlano have_arg: songkhya = 0;
-    dhoro bodlano have_sub: songkhya = 0;
-    jodi ai < nargs { have_arg = 1; }
-    jodi si < nsubs { have_sub = 1; }
-    jodi have_arg == 0 { jodi have_sub == 0 { thamo; } }
+    jodi ahead == 0 { jodi shead == 0 { thamo; } }
     dhoro bodlano kind: songkhya = 0;
-    dhoro bodlano buf: songkhya = 0;
-    jodi have_arg == 1 {
-      jodi have_sub == 1 {
-        jodi cl_w(cl_w(subs_arr, si), 25) < cl_w(cl_w(args_arr, ai), 28) {
-          kind = 1;
-        }
-      }
-    } nahole {
-      kind = 1;
+    jodi ahead == 0 { kind = 1; }
+    nahole jodi shead != 0 {
+      jodi cl_w(shead, 25) < cl_w(ahead, 28) { kind = 1; }
     }
-    jodi kind == 0 {
-      buf = cl_w(args_arr, ai);
-      ai = ai + 1;
-    } nahole {
-      buf = cl_w(subs_arr, si);
-      si = si + 1;
-    }
+    dhoro bodlano buf: songkhya = ahead;
+    jodi kind == 1 { buf = shead; }
     dhoro bodlano snap: songkhya = 0;
     dhoro bodlano snap_enabled: songkhya = 1;
     dhoro bodlano explicit: songkhya = 0;
@@ -2056,11 +2049,26 @@ kaj cl_disp_finalize(cmd: songkhya) -> songkhya {
       snap = cl_w(buf, 41);
       snap_enabled = cl_w(buf, 42);
       jodi cl_w(buf, 63) != 0 { explicit = cl_aw(buf, 93); }
-      jodi cl_arg_is_positional(buf) { positional = 1; }
+      jodi cl_w(buf, 13) >= 0 { positional = 1; }
+      nahole jodi cl_w(buf, 2) == 0 { jodi cl_w(buf, 4) == 0 { positional = 1; } }
+      ai = ai + 1;
+      ahead = 0;
+      jotokkhon ai < nargs {
+        dhoro b: songkhya = cl_w(args_arr, ai);
+        jodi cl_w(b, 43) == cmd { ahead = b; thamo; }
+        ai = ai + 1;
+      }
     } nahole {
       snap = cl_w(buf, 26);
       snap_enabled = cl_w(buf, 27);
       explicit = cl_w(buf, 71);
+      si = si + 1;
+      shead = 0;
+      jotokkhon si < nsubs {
+        dhoro b: songkhya = cl_w(subs_arr, si);
+        jodi cl_w(b, 28) == cmd { shead = b; thamo; }
+        si = si + 1;
+      }
     }
     jodi i == 0 {
       running = snap;

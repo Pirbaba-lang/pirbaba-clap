@@ -229,7 +229,7 @@ kaj cl_man_option_entry(cmd: songkhya, jarg: songkhya, out: &bodlano nijlekha) -
   // body: long_help else help
   dhoro bodlano hp: songkhya = cl_w(jarg, 5);
   dhoro bodlano hl: songkhya = cl_w(jarg, 6);
-  jodi cl_w(jarg, 57) > 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
+  jodi cl_w(jarg, 56) != 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
   jodi hl > 0 {
     dhoro b: songkhya = cl_roff_escape_text(out, hp, hl);
     dhoro c: songkhya = cl_jog(out, "\n");
@@ -759,9 +759,11 @@ kaj cl_man_sec_subcommands(man: songkhya, out: &bodlano nijlekha) -> songkhya {
       jodi cl_w(man, 4) > 0 { dhoro t6: songkhya = cl_jog_ptr(out, cl_w(man, 3), cl_w(man, 4)); }
       nahole { dhoro t6: songkhya = cl_jog(out, "1"); }
       dhoro t7: songkhya = cl_jog(out, ")\n");
-      jodi cl_w(sub, 5) > 0 {
-        dhoro t8: songkhya = cl_roff_escape_text(out, cl_w(sub, 4), cl_w(sub, 5));
-        dhoro t9: songkhya = cl_jog(out, "\n");
+      jodi cl_w(sub, 4) != 0 {
+        jodi cl_w(sub, 5) > 0 {
+          dhoro t8: songkhya = cl_roff_escape_text(out, cl_w(sub, 4), cl_w(sub, 5));
+          dhoro t9: songkhya = cl_jog(out, "\n");
+        }
       } nahole jodi cl_cw(sub, 81) > 0 {
         dhoro t8: songkhya = cl_roff_escape_text(out, cl_cw(sub, 80), cl_cw(sub, 81));
         dhoro t9: songkhya = cl_jog(out, "\n");
@@ -892,19 +894,19 @@ bastobayon Man {
   }
   kaj new(cmd: &Command) -> Man { ferot Man::notun(cmd); }
   kaj title(&bodlano ami, v: &lekha) -> Man {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 1, 2, v); ferot Man { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 1, v); ferot Man { st: ami.st };
   }
   kaj section(&bodlano ami, v: &lekha) -> Man {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 3, 4, v); ferot Man { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 3, v); ferot Man { st: ami.st };
   }
   kaj date(&bodlano ami, v: &lekha) -> Man {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 5, 6, v); ferot Man { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 5, v); ferot Man { st: ami.st };
   }
   kaj source(&bodlano ami, v: &lekha) -> Man {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 7, 8, v); ferot Man { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 7, v); ferot Man { st: ami.st };
   }
   kaj manual(&bodlano ami, v: &lekha) -> Man {
-    dhoro z: songkhya = cl_set_lekha(ami.st, 9, 10, v); ferot Man { st: ami.st };
+    dhoro z: songkhya = cl_set_str(ami.st, 9, v); ferot Man { st: ami.st };
   }
   kaj render(&ami, out: &bodlano nijlekha) -> songkhya {
     dhoro before: songkhya = nijlekha_doirgho(out);

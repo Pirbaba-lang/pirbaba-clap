@@ -557,3 +557,13 @@ gates remaining: CL50, CL51/CL40, CL52 (cap,
 worked around), CL53 (no pub(crate) privacy),
 CL20/CL28/CL35/CL5/CL10 design gates, CL38/CL47
 partial. User gates unchanged. Verdict NOT_READY.
+
+Step 21 evidence (2026-12-23, package 0.26.0,
+Pirbaba 0.13.1): residue closed (ignerr,
+empty-help, Debug table), fuzz r10 4200/4200
+both seeds + dyn 5600/5600, regression
+5123/5123 re-run, in-binary 915/915, robustness
+435/435, medium build 1.77x real clap. Compiler
+gates unchanged: CL50, CL51/CL40, CL52, CL53,
+design gates, CL38/CL47 partial. User gates
+unchanged. Verdict NOT_READY.

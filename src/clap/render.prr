@@ -685,6 +685,13 @@ kaj cl_long_suffix(cmd: songkhya, jarg: songkhya, has_help: songkhya, out: &bodl
         dhoro bodlano hl: songkhya = 0;
         dhoro z: songkhya = cl_poss_meta_ensure(jarg);
         hl = cl_w(cl_w(jarg, 74), i * 4 + 1);
+        jodi hl == 0 {
+          // Step 21 residue: empty pv help still earns the
+          // colon upstream ("- a:"); wrap trims its padding
+          jodi cl_w(cl_w(jarg, 74), i * 4) != 0 {
+            dhoro co0: songkhya = cl_jog(&bodlano seg, ":");
+          }
+        }
         jodi hl > 0 {
           dhoro co: songkhya = cl_jog(&bodlano seg, ":");
           dhoro w: songkhya = cl_str_width(cmd, cl_w(cl_w(jarg, 14), i * 2), cl_w(cl_w(jarg, 14), i * 2 + 1));
@@ -702,7 +709,7 @@ kaj cl_long_suffix(cmd: songkhya, jarg: songkhya, has_help: songkhya, out: &bodl
       i = i + 1;
     }
   }
-  jodi spec_present == 0 { ferot 0; }
+  jodi spec_present == 0 { ferot poss_help; }
   dhoro bodlano spec: nijlekha = nijlekha_notun();
   dhoro sps0: songkhya = nijlekha_shuru(&bodlano spec);
   dhoro ind0: songkhya = cl_jog(out, "          ");
@@ -811,7 +818,7 @@ kaj cl_long_suffix(cmd: songkhya, jarg: songkhya, has_help: songkhya, out: &bodl
   dhoro wr: songkhya = cl_wrap_jog(cmd, out, cl_nij_ptr(&spec), nijlekha_doirgho(&spec), 10, 10, tw);
   dhoro sfr: songkhya = nijlekha_mukto(&bodlano spec);
   dhoro dn: songkhya = cl_jog(out, "\n");
-  ferot 0;
+  ferot 1;
 }
 // left column with upstream style segments: flag tokens literal,
 // ", " and spaces plain, <VALUE> placeholder
@@ -951,7 +958,9 @@ kaj cl_render_arg_line_long(cmd: songkhya, jarg: songkhya, out: &bodlano nijlekh
   dhoro nl: songkhya = cl_jog(out, "\n");
   dhoro bodlano hp: songkhya = cl_w(jarg, 5);
   dhoro bodlano hl: songkhya = cl_w(jarg, 6);
-  jodi cl_w(jarg, 57) > 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
+  // Step 21 residue: long_help("") is set and wins over
+  // help in long mode (ptr marks presence, len may be 0)
+  jodi cl_w(jarg, 56) != 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
   dhoro bodlano has_help: songkhya = 0;
   jodi hl > 0 {
     has_help = 1;
@@ -960,6 +969,14 @@ kaj cl_render_arg_line_long(cmd: songkhya, jarg: songkhya, out: &bodlano nijlekh
     dhoro nl2: songkhya = cl_jog(out, "\n");
   }
   dhoro sx: songkhya = cl_long_suffix(cmd, jarg, has_help, out, color);
+  jodi hl == 0 {
+    // Step 21 residue: empty help still earns the indented
+    // (spaces-only) line upstream when no spec/pv block
+    // takes that line instead
+    jodi sx == 0 {
+      dhoro ind0: songkhya = cl_jog(out, "          \n");
+    }
+  }
   ferot 0;
 }
 // Step 14 fuzz: narrow next-line help measured on tmpl/tmpl2/
@@ -981,7 +998,10 @@ kaj cl_narrow_next_line(cmd: songkhya, width: songkhya, max_help: songkhya) -> s
 }
 kaj cl_arg_help_len(cmd: songkhya, jarg: songkhya, color: bul) -> songkhya {
   dhoro bodlano n: songkhya = 0;
-  jodi cl_w(jarg, 6) > 0 { n = cl_str_width(cmd, cl_w(jarg, 5), cl_w(jarg, 6)); }
+  // Step 21 residue: help("") is set (ptr marks presence);
+  // short help falls back to long_help only when unset
+  jodi cl_w(jarg, 5) != 0 { n = cl_str_width(cmd, cl_w(jarg, 5), cl_w(jarg, 6)); }
+  nahole jodi cl_w(jarg, 56) != 0 { n = cl_str_width(cmd, cl_w(jarg, 56), cl_w(jarg, 57)); }
   // Step 15 D perf: certainly-empty suffix (same sufficient
   // condition as cl_help_suffix) needs no temp nijlekha
   // alloc/init/free per arg in the max-help pass
@@ -1019,18 +1039,23 @@ kaj cl_render_arg_line(cmd: songkhya, jarg: songkhya, width: songkhya, out: &bod
     dhoro b2: songkhya = cl_styled_left(cmd, left, out, color);
     dhoro nl2: songkhya = cl_jog(out, "\n");
     dhoro t2: songkhya = nijlekha_khali(text);
-    jodi cl_w(jarg, 6) > 0 { dhoro c2: songkhya = cl_jog_ptr(text, cl_w(jarg, 5), cl_w(jarg, 6)); }
+    // Step 21 residue: short help is help if set (even
+    // empty), else long_help (upstream get_help().or(..))
+    dhoro bodlano hp2: songkhya = cl_w(jarg, 5);
+    dhoro bodlano hl2: songkhya = cl_w(jarg, 6);
+    jodi hp2 == 0 { hp2 = cl_w(jarg, 56); hl2 = cl_w(jarg, 57); }
+    jodi hl2 > 0 { dhoro c2: songkhya = cl_jog_ptr(text, hp2, hl2); }
     dhoro d2: songkhya = cl_help_suffix(cmd, jarg, text, color);
     dhoro bodlano tp2: songkhya = cl_nij_ptr(text);
     dhoro bodlano tl2: songkhya = nijlekha_doirgho(text);
-    jodi cl_w(jarg, 6) == 0 {
+    jodi hl2 == 0 {
       jodi tl2 > 0 { jodi cl_b(tp2, 0) == 32 { tp2 = tp2 + 1; tl2 = tl2 - 1; } }
     }
-    jodi tl2 > 0 {
-      dhoro ind2: songkhya = cl_jog(out, "          ");
-      dhoro w2: songkhya = cl_wrap_jog(cmd, out, tp2, tl2, 10, 10, tw);
-      dhoro e2: songkhya = cl_jog(out, "\n");
-    }
+    // Step 21 residue: next-line empty help still earns
+    // the indented spaces-only line upstream
+    dhoro ind2: songkhya = cl_jog(out, "          ");
+    dhoro w2: songkhya = cl_wrap_jog(cmd, out, tp2, tl2, 10, 10, tw);
+    dhoro e2: songkhya = cl_jog(out, "\n");
     ferot 0;
   }
   dhoro s0: songkhya = nijlekha_khali(left);
@@ -1041,9 +1066,9 @@ kaj cl_render_arg_line(cmd: songkhya, jarg: songkhya, width: songkhya, out: &bod
   dhoro t0: songkhya = nijlekha_khali(text);
   dhoro bodlano hp: songkhya = cl_w(jarg, 5);
   dhoro bodlano hl: songkhya = cl_w(jarg, 6);
-  jodi long_mode == 1 {
-    jodi cl_w(jarg, 57) > 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
-  }
+  // Step 21 residue: see mode-2 selection above; the
+  // long_mode==1 arm is unreachable (handled earlier)
+  jodi hp == 0 { hp = cl_w(jarg, 56); hl = cl_w(jarg, 57); }
   jodi hl > 0 { dhoro c: songkhya = cl_jog_ptr(text, hp, hl); }
   dhoro d: songkhya = cl_help_suffix(cmd, jarg, text, color);
   dhoro bodlano tp: songkhya = cl_nij_ptr(text);
@@ -1051,16 +1076,17 @@ kaj cl_render_arg_line(cmd: songkhya, jarg: songkhya, width: songkhya, out: &bod
   jodi hl == 0 {
     jodi tl > 0 { jodi cl_b(tp, 0) == 32 { tp = tp + 1; tl = tl - 1; } }
   }
-  // Step 17: no help text and no suffix -> no column padding
-  // (upstream line is the spec alone, no trailing spaces)
-  jodi tl > 0 {
-    jodi cl_aw(jarg, 112) == 1 {
-      // next_line_help: help starts on the next line, indented
-      dhoro nl: songkhya = cl_jog(out, "\n");
-      dhoro pd: songkhya = cl_pad(out, 0, width + 2);
-    } nahole {
-      dhoro p: songkhya = cl_pad(out, cl_str_width(cmd, cl_nij_ptr(left), nijlekha_doirgho(left)), width + 2);
-    }
+  // Step 21 residue: upstream align_to_about pads to the
+  // help column even when help+spec are empty (trailing
+  // spaces; only the whole-help trim_end removes them on
+  // the final line). The Step 17 no-padding note measured
+  // that final-line shape only.
+  jodi cl_aw(jarg, 112) == 1 {
+    // next_line_help: help starts on the next line, indented
+    dhoro nl: songkhya = cl_jog(out, "\n");
+    dhoro pd: songkhya = cl_pad(out, 0, width + 2);
+  } nahole {
+    dhoro p: songkhya = cl_pad(out, cl_str_width(cmd, cl_nij_ptr(left), nijlekha_doirgho(left)), width + 2);
   }
   dhoro w: songkhya = cl_wrap_jog(cmd, out, tp, tl, width + 2, width + 2, tw);
   dhoro e: songkhya = cl_jog(out, "\n");
@@ -1092,15 +1118,14 @@ kaj cl_render_help_sub_entry(cmd: songkhya, width: songkhya, out: &bodlano nijle
 }
 // Step 18 remainder: commands-section about falls back to
 // long_about upstream (write_subcommand: get_about()
-// .or_else(get_long_about())); an empty about is
-// indistinguishable from unset in this storage, matching
-// the man subcommands section's existing convention
+// .or_else(get_long_about())). Step 21 residue: about("")
+// is set and wins over long_about (ptr marks presence).
 kaj cl_sub_about_p(sub: songkhya) -> songkhya {
-  jodi cl_w(sub, 5) > 0 { ferot cl_w(sub, 4); }
+  jodi cl_w(sub, 4) != 0 { ferot cl_w(sub, 4); }
   ferot cl_cw(sub, 80);
 }
 kaj cl_sub_about_l(sub: songkhya) -> songkhya {
-  jodi cl_w(sub, 5) > 0 { ferot cl_w(sub, 5); }
+  jodi cl_w(sub, 4) != 0 { ferot cl_w(sub, 5); }
   ferot cl_cw(sub, 81);
 }
 kaj cl_render_commands_section(cmd: songkhya, width_in: songkhya, out: &bodlano nijlekha, tmpl: songkhya) -> songkhya {
@@ -1327,11 +1352,15 @@ kaj cl_render_commands_section(cmd: songkhya, width_in: songkhya, out: &bodlano 
   ferot 0;
 }
 kaj cl_has_long(cmd: songkhya) -> bul {
-  jodi cl_cw(cmd, 81) > 0 { ferot sotto; }
+  // Step 21 residue: presence (ptr), not length --
+  // long_about("")/long_help("") still switch to long
+  jodi cl_cw(cmd, 80) != 0 { ferot sotto; }
+  jodi cl_cw(cmd, 107) != 0 { ferot sotto; }
+  jodi cl_cw(cmd, 109) != 0 { ferot sotto; }
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 9) {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
-    jodi cl_w(jarg, 57) > 0 { ferot sotto; }
+    jodi cl_w(jarg, 56) != 0 { ferot sotto; }
     jodi cl_poss_has_help(jarg) { ferot sotto; }
     i = i + 1;
   }
@@ -1947,6 +1976,67 @@ kaj cl_tmpl_bin(cmd: songkhya, out: &bodlano nijlekha) -> songkhya {
   }
   ferot cl_display_name(cmd, out);
 }
+// Step 21 residue: upstream write_help finish --
+// trim_start_lines (drop a blank first line), trim_end
+// (all trailing whitespace, incl. the empty-help column
+// padding on the final line), then one trailing newline.
+// Segment is out[out_start..]; caller prefix is preserved.
+kaj cl_help_trim(out: &bodlano nijlekha, out_start: songkhya) -> songkhya {
+  dhoro len: songkhya = nijlekha_doirgho(out);
+  dhoro bodlano skip: songkhya = out_start;
+  dhoro bodlano i: songkhya = out_start;
+  dhoro bodlano first_nl: songkhya = 0 - 1;
+  jotokkhon i < len {
+    jodi cl_b(cl_nij_ptr(out), i) == 10 { first_nl = i; i = len; }
+    nahole { i = i + 1; }
+  }
+  jodi first_nl >= 0 {
+    dhoro bodlano blank: songkhya = 1;
+    i = out_start;
+    jotokkhon i < first_nl {
+      dhoro c: songkhya = cl_b(cl_nij_ptr(out), i);
+      jodi c != 32 {
+        jodi c != 9 {
+          jodi c != 13 { blank = 0; }
+        }
+      }
+      i = i + 1;
+    }
+    jodi blank == 1 { skip = first_nl + 1; }
+  }
+  dhoro bodlano olen: songkhya = len;
+  jotokkhon olen > skip {
+    dhoro tc: songkhya = cl_b(cl_nij_ptr(out), olen - 1);
+    dhoro bodlano is_ws: songkhya = 0;
+    jodi tc == 32 { is_ws = 1; }
+    jodi tc == 9 { is_ws = 1; }
+    jodi tc == 10 { is_ws = 1; }
+    jodi tc == 13 { is_ws = 1; }
+    jodi is_ws == 0 { thamo; }
+    olen = olen - 1;
+  }
+  // fast path: already exactly one trailing newline
+  jodi skip == out_start {
+    jodi olen == len - 1 {
+      jodi len > out_start {
+        jodi cl_b(cl_nij_ptr(out), len - 1) == 10 { ferot 0; }
+      }
+    }
+  }
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro ts0: songkhya = nijlekha_shuru(&bodlano tmp);
+  jodi out_start > 0 {
+    dhoro a: songkhya = cl_jog_ptr(&bodlano tmp, cl_nij_ptr(out), out_start);
+  }
+  jodi olen > skip {
+    dhoro b: songkhya = cl_jog_ptr(&bodlano tmp, cl_nij_ptr(out) + skip, olen - skip);
+  }
+  dhoro c: songkhya = cl_jog(&bodlano tmp, "\n");
+  dhoro kh: songkhya = nijlekha_khali(out);
+  dhoro d: songkhya = cl_jog_ptr(out, cl_nij_ptr(&tmp), nijlekha_doirgho(&tmp));
+  dhoro fr: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot 0;
+}
 // Step 13: long_mode is an explicit parameter (1 = --help /
 // render_long_help, 0 = -h / render_help), threaded to every
 // section renderer; colour/Styles/width/locale all resolve
@@ -1992,51 +2082,35 @@ kaj cl_render_help(cmd: songkhya, out: &bodlano nijlekha, long_in: songkhya) -> 
   jodi cl_cw(cmd, 97) == 1 { has_tmpl = 1; }
   jodi has_tmpl == 1 {
     dhoro tr: songkhya = cl_template_jog(cmd, width, out, long_mode);
-    // Step 18 robustness: an empty-but-set template and an
-    // unterminated tag render as just "\n" upstream; a
-    // template ending in spaces/tabs (e.g. "{tab}{tab}")
-    // is trim_end-ed before the final newline, like
-    // StyledStr::trim_end in upstream help rendering.
-    dhoro bodlano olen: songkhya = nijlekha_doirgho(out);
-    jotokkhon olen > out_start {
-      dhoro tc: songkhya = cl_b(cl_nij_ptr(out), olen - 1);
-      dhoro bodlano is_ws: songkhya = 0;
-      jodi tc == 32 { is_ws = 1; }
-      jodi tc == 9 { is_ws = 1; }
-      jodi tc == 13 { is_ws = 1; }
-      jodi is_ws == 0 { thamo; }
-      olen = olen - 1;
-    }
-    dhoro ttr: songkhya = cl_nij_truncate(out, olen);
-    jodi olen == out_start {
-      dhoro tnl: songkhya = cl_jog(out, "\n");
-    } nahole jodi cl_b(cl_nij_ptr(out), olen - 1) != 10 {
-      dhoro tnl: songkhya = cl_jog(out, "\n");
-    }
+    // Step 18 robustness + Step 21 residue: upstream
+    // write_help trim_start_lines/trim_end + final newline
+    // (empty template renders as just "\n")
+    dhoro ttr: songkhya = cl_help_trim(out, out_start);
     dhoro tl: songkhya = cl_localize(out, loc);
     dhoro tsan: songkhya = cl_sanitize_range(cmd, out, out_start, 0);
     ferot tr;
   }
-  // before help
+  // before help (Step 21 residue: presence by ptr --
+  // before_long_help("") wins over before_help in long
+  // mode, empty text still earns its blank lines, which
+  // cl_help_trim then reduces like upstream)
+  dhoro bodlano bp: songkhya = cl_cw(cmd, 85);
+  dhoro bodlano bl: songkhya = cl_cw(cmd, 86);
   jodi long_mode == 1 {
-    jodi cl_cw(cmd, 108) > 0 {
-      dhoro a: songkhya = cl_wrap_jog(cmd, out, cl_cw(cmd, 107), cl_cw(cmd, 108), 0, 0, cl_term_width(cmd));
-      dhoro b: songkhya = cl_jog(out, "\n\n");
-    } nahole jodi cl_cw(cmd, 86) > 0 {
-      dhoro a: songkhya = cl_wrap_jog(cmd, out, cl_cw(cmd, 85), cl_cw(cmd, 86), 0, 0, cl_term_width(cmd));
-      dhoro b: songkhya = cl_jog(out, "\n\n");
-    }
-  } nahole jodi cl_cw(cmd, 86) > 0 {
-    dhoro a: songkhya = cl_wrap_jog(cmd, out, cl_cw(cmd, 85), cl_cw(cmd, 86), 0, 0, cl_term_width(cmd));
+    jodi cl_cw(cmd, 107) != 0 { bp = cl_cw(cmd, 107); bl = cl_cw(cmd, 108); }
+  }
+  jodi bp != 0 {
+    dhoro a: songkhya = cl_wrap_jog(cmd, out, bp, bl, 0, 0, cl_term_width(cmd));
     dhoro b: songkhya = cl_jog(out, "\n\n");
   }
-  // about / long_about
+  // about / long_about (short: about only, even empty;
+  // long: long_about if set, else about)
   dhoro bodlano ap: songkhya = cl_w(cmd, 4);
   dhoro bodlano al: songkhya = cl_w(cmd, 5);
   jodi long_mode == 1 {
-    jodi cl_cw(cmd, 81) > 0 { ap = cl_cw(cmd, 80); al = cl_cw(cmd, 81); }
+    jodi cl_cw(cmd, 80) != 0 { ap = cl_cw(cmd, 80); al = cl_cw(cmd, 81); }
   }
-  jodi al > 0 {
+  jodi ap != 0 {
     dhoro a: songkhya = cl_wrap_jog(cmd, out, ap, al, 0, 0, cl_term_width(cmd));
     dhoro b: songkhya = cl_jog(out, "\n\n");
   }
@@ -2048,22 +2122,18 @@ kaj cl_render_help(cmd: songkhya, out: &bodlano nijlekha, long_in: songkhya) -> 
   jodi cl_w(cmd, 62) == 0 {
     dhoro aa: songkhya = cl_render_all_args(cmd, width, out, long_mode);
   }
-  // after help
+  // after help (presence by ptr, as before/about above)
+  dhoro bodlano afp: songkhya = cl_cw(cmd, 92);
+  dhoro bodlano afl: songkhya = cl_cw(cmd, 106);
   jodi long_mode == 1 {
-    jodi cl_cw(cmd, 110) > 0 {
-      dhoro a: songkhya = cl_jog(out, "\n");
-      dhoro b: songkhya = cl_wrap_jog(cmd, out, cl_cw(cmd, 109), cl_cw(cmd, 110), 0, 0, cl_term_width(cmd));
-      dhoro c: songkhya = cl_jog(out, "\n");
-    } nahole jodi cl_cw(cmd, 106) > 0 {
-      dhoro a: songkhya = cl_jog(out, "\n");
-      dhoro b: songkhya = cl_wrap_jog(cmd, out, cl_cw(cmd, 92), cl_cw(cmd, 106), 0, 0, cl_term_width(cmd));
-      dhoro c: songkhya = cl_jog(out, "\n");
-    }
-  } nahole jodi cl_cw(cmd, 106) > 0 {
+    jodi cl_cw(cmd, 109) != 0 { afp = cl_cw(cmd, 109); afl = cl_cw(cmd, 110); }
+  }
+  jodi afp != 0 {
     dhoro a: songkhya = cl_jog(out, "\n");
-    dhoro b: songkhya = cl_wrap_jog(cmd, out, cl_cw(cmd, 92), cl_cw(cmd, 106), 0, 0, cl_term_width(cmd));
+    dhoro b: songkhya = cl_wrap_jog(cmd, out, afp, afl, 0, 0, cl_term_width(cmd));
     dhoro c: songkhya = cl_jog(out, "\n");
   }
+  dhoro htr: songkhya = cl_help_trim(out, out_start);
   dhoro lz: songkhya = cl_localize(out, loc);
   dhoro san: songkhya = cl_sanitize_range(cmd, out, out_start, 0);
   ferot 0;
@@ -2137,7 +2207,7 @@ kaj cl_jaro(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkhya {
   dhoro bodlano window: songkhya = maxlen / 2;
   jodi window > 0 { window = window - 1; }
   // Step 20 perf: single-word masks; same matching order
-  jodi al <= 64 { jodi bl <= 64 {
+  jodi al <= 64 { jodi bl <= 64 { jodi a != 0 { jodi b != 0 {
     dhoro bodlano a_mask: songkhya = 0;
     dhoro bodlano b_mask: songkhya = 0;
     dhoro bodlano m2: songkhya = 0;
@@ -2147,25 +2217,24 @@ kaj cl_jaro(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkhya {
       jodi i2 > window { lo2 = i2 - window; }
       dhoro bodlano hi2: songkhya = i2 + window + 1;
       jodi hi2 > bl { hi2 = bl; }
-      dhoro bodlano cand: songkhya = 0;
-      jodi lo2 < hi2 {
-        onirapod {
-          cand = (((1 << (hi2 - lo2)) - 1) << lo2) & ((0 - 1) ^ b_mask);
-        }
-      }
-      dhoro a_byte2: songkhya = cl_b(a, i2);
-      jotokkhon cand != 0 {
-        dhoro j2: songkhya = pichoner_shunno(cand);
-        jodi cl_b(b, j2) == a_byte2 {
-          onirapod {
-            a_mask = a_mask | (1 << i2);
-            b_mask = b_mask | (1 << j2);
-          }
-          m2 = m2 + 1;
-          cand = 0;
-        } nahole {
-          onirapod { cand = cand & (cand - 1); }
-        }
+      dhoro bodlano a_byte2: songkhya = 0;
+      onirapod { a_byte2 = poro8(a, i2); }
+      dhoro bodlano j2: songkhya = lo2;
+      jotokkhon j2 < hi2 {
+        dhoro bodlano seen2: songkhya = 0;
+        onirapod { seen2 = (b_mask >> j2) & 1; }
+        jodi seen2 == 0 {
+          dhoro bodlano bb2: songkhya = 0;
+          onirapod { bb2 = poro8(b, j2); }
+          jodi bb2 == a_byte2 {
+            onirapod {
+              a_mask = a_mask | (1 << i2);
+              b_mask = b_mask | (1 << j2);
+            }
+            m2 = m2 + 1;
+            j2 = hi2;
+          } nahole { j2 = j2 + 1; }
+        } nahole { j2 = j2 + 1; }
       }
       i2 = i2 + 1;
     }
@@ -2176,14 +2245,16 @@ kaj cl_jaro(a: songkhya, al: songkhya, b: songkhya, bl: songkhya) -> songkhya {
     jotokkhon aa != 0 {
       dhoro i3: songkhya = pichoner_shunno(aa);
       dhoro j3: songkhya = pichoner_shunno(bb);
-      jodi cl_b(a, i3) != cl_b(b, j3) { trans2 = trans2 + 1; }
+      dhoro bodlano d2: songkhya = 0;
+      onirapod { d2 = poro8(a, i3) - poro8(b, j3); }
+      jodi d2 != 0 { trans2 = trans2 + 1; }
       onirapod { aa = aa & (aa - 1); bb = bb & (bb - 1); }
     }
     dhoro t1b: songkhya = m2 * 1000 / al;
     dhoro t2b: songkhya = m2 * 1000 / bl;
     dhoro t3b: songkhya = (m2 - trans2 / 2) * 1000 / m2;
     ferot (t1b + t2b + t3b) / 3;
-  } }
+  } } } }
   // Step 13: match flags are local bitmasks (al/bl <= 128,
   // two words each) instead of a process-global scratch
   // buffer shared by every thread's suggestion search. No

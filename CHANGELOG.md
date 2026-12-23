@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.26.0 — Step 21 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). 1.0 verdict unchanged NOT_READY.
+Exactness breaks (output bytes are API): ignore_errors
+partial-parsing now upstream-exact (invalid/repeat
+entries removed or emptied as upstream react does);
+empty-help trailing padding/indent upstream-exact;
+`--` under allow_missing_positional jumps to the
+last positional, excess post-`--` token is
+cannot-be-used-multiple-times.
+
+- **Residue (A)**: ignerr partial-parsing closed
+  (fuzz r9 now 4200/4200 both seeds); empty-help
+  padding/presence upstream-exact (28 probe shapes);
+  Debug quoting full Rust escape table (917 ranges).
+- **Fuzz round 10 (B)** (`tools/fuzz-r10`, 7 new
+  families): 4200/4200 both seeds, dynamic
+  5600/5600, locale 600/600; regression 5123/5123
+  re-run. Fixes: allow_missing `--` jump + excess
+  error shape.
+- **Perf (C)**: inline 3-param push/set forms,
+  handle-buf id copy (one alloc), ptr-eq/hash/jaro
+  hot spots; callgrind Ir medium build -27.2%,
+  parse -14.2%, error -12.3%; vs real clap medium
+  build 1.77x / parse 2.00x / error 1.50x /
+  help 0.65x / fish 0.64x, large error 0.96x;
+  dumps byte-identical 10/10. Bench binary larger
+  (inline growth).
+- Verification (integrated tree): in-binary
+  915/915 (855 kept + 60 new), run_tests
+  pass=186 fail=0, robustness 435/435,
+  api-docs 592/0, zero tracked Python.
+- Registry note: hosted-registry docs extraction
+  reports symbols=0 for split packages (it scans
+  only src/lib.prr) — registry-tooling residue,
+  package itself verified by consumer smoke.
+- No new compiler problems. CL50/CL51/CL52/CL53
+  unchanged compiler-side.
+
 ## 0.25.0 — Step 20 (2026-12-23)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1

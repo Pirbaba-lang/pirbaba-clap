@@ -1,0 +1,15 @@
+[package]
+name = "clap-fuzz-r10"
+version = "0.1.0"
+edition = "2021"
+
+# Tooling only (never shipped): real-clap reference + seeded
+# differential driver for fuzz widening round 10. Path deps
+# assume a clap-upstream checkout beside the repo's parent
+# (~/workspace/clap-upstream), same convention as diff-harness.
+[dependencies]
+clap = { path = "../../../clap-upstream", features = ["wrap_help", "env", "unicode", "cargo", "color", "derive"] }
+clap_complete = { path = "../../../clap-upstream/clap_complete", features = ["unstable-dynamic"] }
+
+[patch.crates-io]
+is_executable = { path = "is_executable" }
