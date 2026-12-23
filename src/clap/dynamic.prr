@@ -1308,6 +1308,24 @@ kaj cl_dyn_options(list: songkhya, ctx: songkhya, cur_p: songkhya, cur_l: songkh
         }
         i = i + adv;
       }
+      // Step 23 fuzz r12: invalid-UTF8 bytes in the short
+      // cluster cursor are dropped from the candidate
+      // prefix upstream ("-\xff" completes "-n", not
+      // "-\u{fffd}n"); valid cluster chars are kept
+      dhoro bodlano pfx: nijlekha = nijlekha_notun();
+      dhoro pf0: songkhya = nijlekha_shuru(&bodlano pfx);
+      dhoro pf1: songkhya = cl_jog(&bodlano pfx, "-");
+      dhoro bodlano pi: songkhya = 1;
+      jotokkhon pi < cur_l {
+        dhoro cpbuf: songkhya = cl_buf_notun(1);
+        dhoro adv: songkhya = cl_utf8_decode(cur_p, cur_l, pi, cpbuf);
+        jodi cl_utf8_valid(cur_p + pi, adv) {
+          dhoro pf2: songkhya = cl_jog_ptr(&bodlano pfx, cur_p + pi, adv);
+        }
+        pi = pi + adv;
+      }
+      dhoro pfx_p: songkhya = cl_nij_ptr(&pfx);
+      dhoro pfx_l: songkhya = nijlekha_doirgho(&pfx);
       i = 0;
       jotokkhon i < cl_w(ctx, 9) {
         dhoro jarg: songkhya = cl_w(cl_w(ctx, 8), i);
@@ -1315,18 +1333,18 @@ kaj cl_dyn_options(list: songkhya, ctx: songkhya, cur_p: songkhya, cur_l: songkh
           jodi cl_w(jarg, 4) != 0 {
             dhoro bodlano cand: nijlekha = nijlekha_notun();
             dhoro c0: songkhya = nijlekha_shuru(&bodlano cand);
-            dhoro a: songkhya = cl_jog_ptr(&bodlano cand, cur_p, cur_l);
+            dhoro a: songkhya = cl_jog_ptr(&bodlano cand, pfx_p, pfx_l);
             dhoro ok: songkhya = cl_cp_jog(&bodlano cand, cl_w(jarg, 4));
-            pushed = pushed + cl_dyn_push(list, cl_dyn_option_rec(jarg, i, cl_nij_ptr(&cand), nijlekha_doirgho(&cand), cl_w(jarg, 18)), cur_p, cur_l, 1);
+            pushed = pushed + cl_dyn_push(list, cl_dyn_option_rec(jarg, i, cl_nij_ptr(&cand), nijlekha_doirgho(&cand), cl_w(jarg, 18)), pfx_p, pfx_l, 1);
             dhoro fr: songkhya = nijlekha_mukto(&bodlano cand);
             dhoro bodlano j: songkhya = 0;
             jotokkhon j < cl_aw(jarg, 91) {
               jodi cl_w(cl_aw(jarg, 90), j + 1) == 1 {
                 dhoro bodlano cand2: nijlekha = nijlekha_notun();
                 dhoro c2: songkhya = nijlekha_shuru(&bodlano cand2);
-                dhoro a2: songkhya = cl_jog_ptr(&bodlano cand2, cur_p, cur_l);
+                dhoro a2: songkhya = cl_jog_ptr(&bodlano cand2, pfx_p, pfx_l);
                 dhoro ok2: songkhya = cl_cp_jog(&bodlano cand2, cl_w(cl_aw(jarg, 90), j));
-                pushed = pushed + cl_dyn_push(list, cl_dyn_option_rec(jarg, i, cl_nij_ptr(&cand2), nijlekha_doirgho(&cand2), cl_w(jarg, 18)), cur_p, cur_l, 1);
+                pushed = pushed + cl_dyn_push(list, cl_dyn_option_rec(jarg, i, cl_nij_ptr(&cand2), nijlekha_doirgho(&cand2), cl_w(jarg, 18)), pfx_p, pfx_l, 1);
                 dhoro fr2: songkhya = nijlekha_mukto(&bodlano cand2);
               }
               j = j + 2;
@@ -1337,14 +1355,15 @@ kaj cl_dyn_options(list: songkhya, ctx: songkhya, cur_p: songkhya, cur_l: songkh
       }
       jodi want_help == 1 {
         jodi cl_find_short(ctx, 104) == 0 {
-          pushed = pushed + cl_dyn_push_pseudo(list, ctx, 0, 2, cur_p, cur_l);
+          pushed = pushed + cl_dyn_push_pseudo(list, ctx, 0, 2, pfx_p, pfx_l);
         }
       }
       jodi want_version == 1 {
         jodi cl_find_short(ctx, 86) == 0 {
-          pushed = pushed + cl_dyn_push_pseudo(list, ctx, 1, 2, cur_p, cur_l);
+          pushed = pushed + cl_dyn_push_pseudo(list, ctx, 1, 2, pfx_p, pfx_l);
         }
       }
+      dhoro pffr: songkhya = nijlekha_mukto(&bodlano pfx);
       ferot pushed;
     }
   }
@@ -1430,12 +1449,14 @@ kaj cl_dyn_walk(state: songkhya, p: songkhya, len: songkhya) -> songkhya {
     dhoro kind: songkhya = cl_w(state, 3);
     jodi kind != 0 {
       dhoro jarg: songkhya = cl_w(state, 4);
+      // Step 23 fuzz r12: clap_complete checks is_escape
+      // before opt_allows_hyphen, so `--` escapes even
+      // while collecting an allow_hyphen_values arg
+      // (unlike the real parser, where it is the value)
       jodi cl_ptr_eq_lekha(p, len, "--") {
-        jodi cl_w(jarg, 33) == 0 {
-          dhoro a: songkhya = cl_wset(state, 3, 0);
-          dhoro b: songkhya = cl_wset(state, 1, 1);
-          ferot 0;
-        }
+        dhoro a: songkhya = cl_wset(state, 3, 0);
+        dhoro b: songkhya = cl_wset(state, 1, 1);
+        ferot 0;
       }
       // a bare subcommand / help word descends even while an
       // option or positional is collecting values (measured)

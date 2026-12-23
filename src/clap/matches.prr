@@ -882,8 +882,14 @@ kaj cl_store_one(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, va
     jodi zpm == 1 { ferot 0; }
   }
   // OsString/PathBuf args keep raw bytes; every other parser is
-  // UTF-8 (upstream InvalidUtf8 for String-typed values)
+  // UTF-8 (upstream InvalidUtf8 for String-typed values).
+  // Step 23 fuzz r12: an env value for a bool flag is the
+  // exception -- upstream lossy-converts it and reports
+  // invalid value '<lossy>' with [possible values: true,
+  // false], not InvalidUtf8 (measured; CLI stays InvalidUtf8
+  // via the unexpected-value path, other env parsers too)
   jodi cl_aw(jarg, 83) == 0 {
+   jodi (cl_w(jarg, 40) != CLAP_PARSER_BOOL && cl_w(jarg, 12) != CLAP_ACTION_SET_TRUE && cl_w(jarg, 12) != CLAP_ACTION_SET_FALSE) || source == CLAP_SOURCE_COMMAND_LINE {
     jodi cl_utf8_valid(val_p, val_l) == mittha {
       dhoro bodlano msg: nijlekha = nijlekha_notun();
       dhoro s0: songkhya = nijlekha_shuru(&bodlano msg);
@@ -903,6 +909,7 @@ kaj cl_store_one(cmd: songkhya, m: songkhya, jarg: songkhya, val_p: songkhya, va
       jodi ign == 1 { dhoro z: songkhya = cl_entry_empty_push(cmd, m, jarg, source); }
       ferot uerr;
     }
+   }
   }
   dhoro err: songkhya = cl_validate_value(cmd, jarg, val_p, val_l);
   jodi err != 0 {
@@ -2240,6 +2247,11 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
       best_arg_outer = best_arg;
       best_pseudo_outer = best_pseudo;
     } nahole {
+      // Step 23 fuzz r12: upstream did_you_mean_flag
+      // builds every subcommand unexpanded here, which
+      // leaves nested flatten_help help lines as
+      // "[COMMAND]..." in this error's usage
+      dhoro fd: songkhya = cl_cwset(cmd, 125, 1);
       // Step 10 fuzz: subcommand-arg tip upstream
       // (did_you_mean_flag): no similar long here, but a
       // subcommand named later in the remaining tokens has a
@@ -2276,6 +2288,28 @@ kaj cl_unknown_arg_error(cmd: songkhya, p: songkhya, len: songkhya, is_long: bul
               aj = aj + 3;
             }
             ai = ai + 1;
+          }
+          // Step 23 fuzz r12: the subcommand keymap also
+          // carries --help/--version upstream, so an exact
+          // pseudo long beats a similar real long in the
+          // tip ('git --version' exists, not '--verbose')
+          jodi cl_w(sub, 38) == 0 {
+            jodi cl_w(sub, 62) == 0 {
+              dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("help"), 4);
+              jodi d >= 700 {
+                jodi d >= cand_j { cand_j = d; cand_p = cl_lekha_ptr("help"); cand_l = 4; }
+              }
+            }
+          }
+          jodi cl_w(sub, 3) > 0 || (cl_w(cmd, 37) == 1 && cl_w(cmd, 3) > 0) {
+            jodi cl_w(sub, 19) == 0 {
+              jodi cl_w(sub, 62) == 0 {
+                dhoro d: songkhya = cl_jaro(p + 2, len - 2, cl_lekha_ptr("version"), 7);
+                jodi d >= 700 {
+                  jodi d >= cand_j { cand_j = d; cand_p = cl_lekha_ptr("version"); cand_l = 7; }
+                }
+              }
+            }
           }
           jodi cand_p != 0 {
             dhoro bodlano score: songkhya = 0 - 1;

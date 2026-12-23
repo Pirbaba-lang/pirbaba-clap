@@ -4,6 +4,7 @@
 // per-module source cap ~1 MiB on Pirbaba 0.13.1). Internal
 // splice unit, not a standalone import: names are global
 // after splicing and earlier modules must come first.
+ghoshona kaj cl_inject_globals_scan(parent: songkhya, sub: songkhya, scan: songkhya) -> songkhya;
 
 // ---- parser ----
 // tokens buffer: 0 pairs_p 1 n 2 cap ; pair = ptr,len words
@@ -2206,9 +2207,42 @@ kaj cl_store_flag(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
   jodi pe != 0 { ferot pe; }
   dhoro occ: songkhya = cl_begin_occ(m);
   dhoro bodlano err: songkhya = 0;
-  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
+  jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT && (cl_aw(jarg, 124) > 0 || cl_w(jarg, 35) != 0) {
+    // Step 23 D: Count with default_missing_value(s) stores
+    // the missing value(s) on each occurrence instead of
+    // incrementing (upstream react: --verbose --verbose with
+    // default_missing_value("5") stays ["5"], plural ["5","7"]
+    // stays whole; values validate as u8, empty errors).
+    dhoro bodlano w: songkhya = 0;
+    dhoro bodlano ri: songkhya = 0;
+    jotokkhon ri < cl_w(m, 2) {
+      dhoro e: songkhya = cl_w(cl_w(m, 1), ri);
+      dhoro bodlano drop: songkhya = 0;
+      jodi cl_ptr_eq(cl_w(e, 0), cl_w(e, 1), cl_w(jarg, 0), cl_w(jarg, 1)) {
+        jodi cl_w(e, 4) == CLAP_SOURCE_COMMAND_LINE { drop = 1; }
+      }
+      jodi drop == 0 {
+        dhoro z: songkhya = cl_wset(cl_w(m, 1), w, e);
+        w = w + 1;
+      }
+      ri = ri + 1;
+    }
+    dhoro zw: songkhya = cl_wset(m, 2, w);
+    dhoro zd: songkhya = cl_pres_dirty(m);
+    jodi cl_aw(jarg, 124) > 0 {
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < cl_aw(jarg, 124) {
+        err = cl_store_one(cmd, m, jarg, cl_w(cl_aw(jarg, 123), j), cl_w(cl_aw(jarg, 123), j + 1), CLAP_SOURCE_COMMAND_LINE);
+        j = j + 2;
+      }
+    } nahole {
+      err = cl_store_one(cmd, m, jarg, cl_w(jarg, 35), cl_w(jarg, 36), CLAP_SOURCE_COMMAND_LINE);
+    }
+  } nahole jodi cl_w(jarg, 12) == CLAP_ACTION_COUNT {
     // Step 8 fuzz: upstream accumulates Count into one entry
-    // (occ=[2]), CLI count replaces any default
+    // (occ=[2]), CLI count replaces any default. Step 23 D:
+    // the stored u8 saturates at 255 (300 occurrences store
+    // "255" upstream, get_count 255).
     dhoro bodlano ci: songkhya = 0;
     dhoro bodlano done: songkhya = 0;
     jotokkhon ci < cl_w(m, 2) {
@@ -2225,7 +2259,9 @@ kaj cl_store_flag(cmd: songkhya, m: songkhya, jarg: songkhya) -> songkhya {
             }
             dhoro bodlano nb: nijlekha = nijlekha_notun();
             dhoro ns: songkhya = nijlekha_shuru(&bodlano nb);
-            dhoro nj: songkhya = cl_jog_songkhya(&bodlano nb, cur + 1);
+            dhoro bodlano nxt: songkhya = cur + 1;
+            jodi nxt > 255 { nxt = 255; }
+            dhoro nj: songkhya = cl_jog_songkhya(&bodlano nb, nxt);
             dhoro zcur: songkhya = cl_wset(m, 18, cl_w(m, 18) + 1);
             dhoro zseq: songkhya = cl_wset(e, 5, cl_w(m, 18));
             // Step 12 fuzz: upstream Count react removes and
@@ -2439,6 +2475,24 @@ kaj cl_build_prefixes(cmd: songkhya) -> songkhya {
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cl_w(cmd, 12) {
     dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
+    // Step 23 fuzz r12: build-time app_ext propagation to
+    // every subcommand (upstream _propagate_subcommand),
+    // not only the dispatched one: flatten_help renders
+    // undispatched subcommands with the parent's Styles /
+    // colour / term width (parent wins where set)
+    jodi cl_w(cmd, 63) != 0 { dhoro zs: songkhya = cl_wset(sub, 63, cl_w(cmd, 63)); }
+    jodi cl_w(sub, 43) == 0 { dhoro zc: songkhya = cl_wset(sub, 43, cl_w(cmd, 43)); }
+    jodi cl_w(cmd, 69) == 1 {
+      dhoro zt: songkhya = cl_wset(sub, 44, cl_w(cmd, 44));
+      dhoro zt2: songkhya = cl_wset(sub, 69, 1);
+    }
+    jodi cl_w(cmd, 52) != 0 { dhoro zm: songkhya = cl_wset(sub, 52, cl_w(cmd, 52)); }
+    // global args propagate at build upstream
+    // (_propagate_global_args); flatten_help sections and
+    // the auto-help long text read them on undispatched
+    // subcommands (a global long_help makes the flat
+    // section's -h line the summary form)
+    dhoro zg: songkhya = cl_inject_globals_scan(cmd, sub, 1);
     jodi cl_w(sub, 15) == 0 {
       dhoro z: songkhya = cl_set_usage_prefix(cmd, sub);
     }
@@ -3064,12 +3118,15 @@ kaj cl_inject_globals_scan(parent: songkhya, sub: songkhya, scan: songkhya) -> s
   // headers / error labels fell back to clap defaults.
   jodi cl_w(parent, 63) != 0 { dhoro zs: songkhya = cl_wset(sub, 63, cl_w(parent, 63)); }
   jodi cl_w(sub, 65) == 0 { dhoro z2: songkhya = cl_wset(sub, 65, cl_w(parent, 65)); }
-  // term width settings are global upstream (Step 6 C)
-  jodi cl_w(sub, 69) == 0 {
+  // term width settings are global upstream (Step 6 C);
+  // Step 23 fuzz r12: a parent term_width/max_term_width
+  // overwrites the subcommand's own (app_ext update in
+  // _propagate_subcommand), it does not merely fill unset
+  jodi cl_w(parent, 69) == 1 {
     dhoro z3: songkhya = cl_wset(sub, 44, cl_w(parent, 44));
-    dhoro z4: songkhya = cl_wset(sub, 69, cl_w(parent, 69));
+    dhoro z4: songkhya = cl_wset(sub, 69, 1);
   }
-  jodi cl_w(sub, 52) == 0 { dhoro z5: songkhya = cl_wset(sub, 52, cl_w(parent, 52)); }
+  jodi cl_w(parent, 52) != 0 { dhoro z5: songkhya = cl_wset(sub, 52, cl_w(parent, 52)); }
   // Step 22: dont_delimit_trailing_values and
   // disable_colored_help are global settings upstream
   jodi cl_cw(parent, 122) == 1 { dhoro zd22: songkhya = cl_cwset(sub, 122, 1); }

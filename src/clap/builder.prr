@@ -1955,8 +1955,15 @@ kaj cl_index_lookup(block: songkhya, which: songkhya, p: songkhya, len: songkhya
 // replaces a later record's marker, never an earlier one),
 // then markers become pointers by slot scan
 // (cl_ht_convert) instead of re-hashing every id/long/sub
-// key to find its slot again.
-kaj cl_index_from_assert(cmd: songkhya, id_ht: songkhya, long_ht: songkhya, sub_ht: songkhya) -> songkhya {
+// key to find its slot again. Step 23 perf: flags from the
+// assert pre-scan (1 long aliases, 2 sub aliases, 4 shorts
+// present) skip the alias-insert scans and the short-table
+// scan when those features are absent (absent short tables
+// read as no-hit through cl_w, exactly as cl_short_tables
+// leaving them null did); a shared id/long table
+// (id_ht == long_ht, identical key sets) converts once and
+// fills both index slots.
+kaj cl_index_from_assert(cmd: songkhya, id_ht: songkhya, long_ht: songkhya, sub_ht: songkhya, flags: songkhya) -> songkhya {
   jodi cl_w(cmd, 34) != 0 {
     jodi cl_w(cmd, 35) == cl_w(cmd, 9) {
       jodi cl_w(cmd, 36) == cl_w(cmd, 12) { ferot 0; }
@@ -1965,6 +1972,7 @@ kaj cl_index_from_assert(cmd: songkhya, id_ht: songkhya, long_ht: songkhya, sub_
   dhoro nargs: songkhya = cl_w(cmd, 9);
   dhoro nsubs: songkhya = cl_w(cmd, 12);
   dhoro bodlano i: songkhya = 0;
+  jodi flags % 2 == 1 {
   jotokkhon i < nargs {
     dhoro jarg: songkhya = cl_w(cl_w(cmd, 8), i);
     dhoro bodlano j: songkhya = 0;
@@ -1979,7 +1987,9 @@ kaj cl_index_from_assert(cmd: songkhya, id_ht: songkhya, long_ht: songkhya, sub_
     }
     i = i + 1;
   }
+  }
   i = 0;
+  jodi (flags / 2) % 2 == 1 {
   jotokkhon i < nsubs {
     dhoro sub: songkhya = cl_w(cl_w(cmd, 11), i);
     dhoro bodlano j: songkhya = 0;
@@ -1994,14 +2004,19 @@ kaj cl_index_from_assert(cmd: songkhya, id_ht: songkhya, long_ht: songkhya, sub_
     }
     i = i + 1;
   }
+  }
   dhoro c0: songkhya = cl_ht_convert(id_ht, cl_w(cmd, 8));
-  dhoro c1: songkhya = cl_ht_convert(long_ht, cl_w(cmd, 8));
+  jodi long_ht != id_ht {
+    dhoro c1: songkhya = cl_ht_convert(long_ht, cl_w(cmd, 8));
+  }
   dhoro c2: songkhya = cl_ht_convert(sub_ht, cl_w(cmd, 11));
   dhoro block: songkhya = cl_buf_notun(5);
   dhoro b0: songkhya = cl_wset(block, 0, id_ht);
   dhoro b1: songkhya = cl_wset(block, 1, long_ht);
   dhoro b2: songkhya = cl_wset(block, 2, sub_ht);
-  dhoro b34: songkhya = cl_short_tables(cmd, block);
+  jodi flags >= 4 {
+    dhoro b34: songkhya = cl_short_tables(cmd, block);
+  }
   dhoro z108: songkhya = cl_wset(cmd, 34, block);
   dhoro z109: songkhya = cl_wset(cmd, 35, nargs);
   dhoro z110: songkhya = cl_wset(cmd, 36, nsubs);

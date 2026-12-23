@@ -7,21 +7,19 @@ This repo also dogfoods Pirbaba: every compiler/std problem hit is
 logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
 forwarded to the Pirbaba creator chat.
 
-**Status: Step 22 (package 0.27.0, signed
+**Status: Step 23 (package 0.28.0, signed
 in the hosted registry; requires Pirbaba >= 0.13.1)
-— fuzz round 11 4200/4200 + dynamic 6300/6300
-+ locale 600/600, regression 5123/5123 + derive
-759/759 + round 3 4200/4200 re-run; API gaps
-closed (hide_short/long_help, required_if_eq*,
-requires_if*, subcommand_precedence_over_arg,
-dont_delimit_trailing_values, disable_colored_help,
-introspection getters, derive schema keys);
-robustness 435 -> 763 shapes; perf Ir medium
-parse -9%/error -18%, large error -20%;
-in-binary 1002/1002, run_tests pass=186 fail=0,
-api-docs 687/0 on Pirbaba 0.13.1. Prebuilt still
-blocked (CL51). 1.0 verdict still NOT_READY
-(docs/RELEASE_1_0_GATES.md).**
+— fuzz round 12 4200/4200 both seeds + dynamic
+7000/7000 + locale 600/600, regression 5123/5123
+re-run; deferred API closed (flatten_help render
+slice, _os family, mut_args/mut_group, singular
+derive keys, get_styles + Styles plain/styled +
+slot getters); robustness 763 -> 781 shapes; perf
+Ir medium parse -15%/error -13%, large parse
+-16%; in-binary 1115/1115, run_tests pass=189
+fail=0, api-docs 752/0 on Pirbaba 0.13.1.
+Prebuilt still blocked (CL51). 1.0 verdict still
+NOT_READY (docs/RELEASE_1_0_GATES.md).**
 This is
 not full clap parity. See
 [docs/PARITY.md](docs/PARITY.md) for the honest DONE / PARTIAL /
@@ -149,7 +147,7 @@ by `pirbaba fetch`):
 
 ```sh
 export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
-pirbaba add clap@0.27.0
+pirbaba add clap@0.28.0
 pirbaba fetch && pirbaba build
 ```
 

@@ -363,7 +363,7 @@ schema short-dash 'name = "x"
 [[arg]]
 id = "a"
 short = "-"
-' 0
+' 1
 schema short-eq 'name = "x"
 [[arg]]
 id = "a"
@@ -382,7 +382,7 @@ name = ""
 schema sub-named-help 'name = "x"
 [[subcommand]]
 name = "help"
-' 0
+' 1
 schema self-conflict 'name = "x"
 [[arg]]
 id = "a"
@@ -401,6 +401,144 @@ requires = "b"
 id = "b"
 requires = "a"
 ' 0
+# Step 23 D residue (oracle clap 4.6.10 debug+release):
+# short "-" / subcommand "help" are clean schema errors,
+# short "=" and cyclic requires stay legal, full-u64
+# bounds/defaults are legal, count defaults are u8.
+schema sub-help-disabled 'name = "x"
+disable_help_subcommand = true
+[[subcommand]]
+name = "help"
+' 0
+schema sub-alias-help 'name = "x"
+[[subcommand]]
+name = "run"
+alias = "help"
+' 1
+schema sub-visible-alias-help 'name = "x"
+[[subcommand]]
+name = "run"
+visible_aliases = ["help"]
+' 1
+schema nested-sub-help 'name = "x"
+[[subcommand]]
+name = "outer"
+[[subcommand]]
+name = "help"
+parent = "outer"
+' 1
+schema nested-sub-help-outer-disabled 'name = "x"
+[[subcommand]]
+name = "outer"
+disable_help_subcommand = true
+[[subcommand]]
+name = "help"
+parent = "outer"
+' 0
+schema nested-sub-help-root-disabled 'name = "x"
+disable_help_subcommand = true
+[[subcommand]]
+name = "outer"
+[[subcommand]]
+name = "help"
+parent = "outer"
+' 1
+schema cyclic-requires-all 'name = "x"
+[[arg]]
+id = "a"
+type = "bool"
+requires_all = ["b", "c"]
+[[arg]]
+id = "b"
+type = "bool"
+requires = "a"
+[[arg]]
+id = "c"
+type = "bool"
+' 0
+schema cyclic-group-requires 'name = "x"
+[[arg]]
+id = "a"
+type = "bool"
+[[arg]]
+id = "b"
+type = "bool"
+[[group]]
+id = "g1"
+args = ["a"]
+multiple = true
+requires = "g2"
+[[group]]
+id = "g2"
+args = ["b"]
+multiple = true
+requires = "g1"
+' 0
+schema u64-full-bounds 'name = "x"
+[[arg]]
+id = "n"
+type = "u64"
+min = 0
+max = 18446744073709551615
+' 0
+schema u64-hi-bounds 'name = "x"
+[[arg]]
+id = "n"
+type = "u64"
+min = 9223372036854775808
+max = 18446744073709551615
+' 0
+schema u64-bound-over-max 'name = "x"
+[[arg]]
+id = "n"
+type = "u64"
+min = 0
+max = 18446744073709551616
+' 1
+schema i64-bound-over-max 'name = "x"
+[[arg]]
+id = "n"
+type = "i64"
+min = 0
+max = 18446744073709551615
+' 1
+schema u64-neg-max 'name = "x"
+[[arg]]
+id = "n"
+type = "u64"
+min = 0
+max = -1
+' 1
+schema u64-full-default 'name = "x"
+[[arg]]
+id = "n"
+type = "u64"
+default = "18446744073709551615"
+' 0
+schema u64-default-over-max 'name = "x"
+[[arg]]
+id = "n"
+type = "u64"
+default = "18446744073709551616"
+' 1
+schema count-default-300 'name = "x"
+[[arg]]
+id = "v"
+type = "count"
+default = "300"
+' 1
+schema count-default-255 'name = "x"
+[[arg]]
+id = "v"
+type = "count"
+default = "255"
+' 0
+schema count-dm-300 'name = "x"
+[[arg]]
+id = "v"
+type = "count"
+default_missing_value = "300"
+' 1
 schema self-parent 'name = "x"
 [[subcommand]]
 name = "a"

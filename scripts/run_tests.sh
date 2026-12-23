@@ -163,6 +163,47 @@ printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "i64"\nmin = 5\nmax = 2\n' > "$TMP
 check "derive min>max"         1 - "min is greater than max" "$DERIVE_TOOL" "$TMP/bad6.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\n[[arg]]\nid = "a"\n' > "$TMP/bad7.toml"
 check "derive dup id"          1 - "duplicate generated field" "$DERIVE_TOOL" "$TMP/bad7.toml"
+# Step 23 derive keys: flatten_help, singular required_if_eq /
+# requires_if, env_os / default_missing_*_os
+cat > "$TMP/s23.toml" <<'EOF2'
+name = "s23tool"
+flatten_help = true
+[[arg]]
+id = "mode"
+long = "mode"
+[[arg]]
+id = "cfg"
+long = "cfg"
+required_if_eq = "mode=fast,slow"
+[[arg]]
+id = "out"
+long = "out"
+requires_if = "a=b=cfg"
+[[arg]]
+id = "tok"
+long = "tok"
+env_os = "S23_TOK"
+[[arg]]
+id = "tag"
+long = "tag"
+num_args = 0
+default_missing_values_os = ["m1", "m2"]
+[[subcommand]]
+name = "add"
+about = "Add a file"
+EOF2
+if "$DERIVE_TOOL" "$TMP/s23.toml" -o "$TMP/s23.prr" >/dev/null \
+   && grep -q 'flatten_help(sotto)' "$TMP/s23.prr" \
+   && grep -q 'required_if_eq("mode", "fast,slow")' "$TMP/s23.prr" \
+   && grep -q 'requires_if("a=b", "cfg")' "$TMP/s23.prr" \
+   && grep -q 'env_os(&' "$TMP/s23.prr" \
+   && grep -q 'default_missing_values_os(&' "$TMP/s23.prr"; then
+  pass=$((pass+1)); echo "ok derive step23 keys"
+else fail=$((fail+1)); echo "FAIL derive step23 keys"; fi
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nrequired_if_eq = "noequals"\n' > "$TMP/bad9.toml"
+check "derive singular pair format" 1 - "required_if_eq must look like" "$DERIVE_TOOL" "$TMP/bad9.toml"
+printf 'name = "x"\n[[arg]]\nid = "a"\nlong = "a"\nrequires_if = "v=ghost"\n' > "$TMP/bad10.toml"
+check "derive singular pair unknown id" 1 - "unknown arg id 'ghost'" "$DERIVE_TOOL" "$TMP/bad10.toml"
 printf 'name = "x"\n[[arg]]\nid = "a"\ntype = "string"\nignore_case = true\n' > "$TMP/bad8.toml"
 check "derive ignore_case orphan" 1 - "ignore_case requires" "$DERIVE_TOOL" "$TMP/bad8.toml"
 # wider schema: count/possible/bool_value/f64/set_false/env/alias

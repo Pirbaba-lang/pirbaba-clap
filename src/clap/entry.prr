@@ -5,6 +5,7 @@
 // splice unit, not a standalone import: names are global
 // after splicing and earlier modules must come first.
 
+ghoshona kaj cl_styles_buf() -> songkhya;
 // ---- ArgMatches getters ----
 // Pirbaba has no Option<String> payload (CL3), so get_one copies
 // into a caller nijlekha and returns bul (sotto = present).
@@ -46,26 +47,59 @@ bastobayon ArgMatches {
   }
   kaj potaka_nao(&ami, id: &lekha) -> bul { ferot ami.get_flag(id); }
   kaj get_count(&ami, id: &lekha) -> songkhya {
-    // Step 8: Count accumulates into one entry holding the
-    // total; sum numeric entry values (default counts too)
-    dhoro bodlano n: songkhya = 0;
+    // Step 23 D (oracle clap 4.6.10): get_count is the
+    // stored u8 of an ArgAction::Count arg -- the first
+    // stored value, saturated at 255 by the parser (CLI
+    // occurrences, default/env/default-missing values all
+    // validate 0..=255 before storing). It is NOT a digit
+    // sum over entries: default_values(["5","7"]) reads 5.
+    // Upstream panics on a non-Count arg, a group id, or an
+    // unknown id; Pirbaba returns the -1 sentinel instead
+    // (documented divergence, docs/API.md). An absent known
+    // Count arg reads 0. Empty matches (st 0) read 0.
+    jodi ami.st == 0 { ferot 0; }
+    dhoro cmd: songkhya = cl_w(ami.st, 0);
+    dhoro bodlano jarg: songkhya = 0;
+    jodi cmd != 0 {
+      jarg = cl_find_arg_id(cmd, cl_lekha_ptr(id), id.doirgho());
+    }
+    jodi jarg == 0 {
+      // global/propagated arg may only exist as an entry
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < cl_w(ami.st, 2) {
+        dhoro e: songkhya = cl_w(cl_w(ami.st, 1), i);
+        jodi cl_ptr_eq_lekha(cl_w(e, 0), cl_w(e, 1), id) {
+          jodi cl_w(e, 6) != 0 { jarg = cl_w(e, 6); }
+        }
+        i = i + 1;
+      }
+    }
+    jodi jarg == 0 { ferot 0 - 1; }
+    jodi cl_w(jarg, 12) != CLAP_ACTION_COUNT { ferot 0 - 1; }
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < cl_w(ami.st, 2) {
       dhoro e: songkhya = cl_w(cl_w(ami.st, 1), i);
       jodi cl_ptr_eq_lekha(cl_w(e, 0), cl_w(e, 1), id) {
-        dhoro bodlano v: songkhya = 0;
-        dhoro bodlano any_digit: songkhya = 0;
-        dhoro bodlano j: songkhya = 0;
-        jotokkhon j < cl_w(e, 3) {
-          dhoro c: songkhya = cl_b(cl_w(e, 2), j);
-          jodi c >= 48 { jodi c <= 57 { v = v * 10 + c - 48; any_digit = 1; } }
-          j = j + 1;
+        jodi cl_w(e, 8) == 0 {
+          dhoro bodlano v: songkhya = 0;
+          dhoro bodlano j: songkhya = 0;
+          jodi cl_w(e, 3) > 0 {
+            jodi cl_b(cl_w(e, 2), 0) == 43 { j = 1; }
+          }
+          jotokkhon j < cl_w(e, 3) {
+            dhoro c: songkhya = cl_b(cl_w(e, 2), j);
+            jodi c >= 48 { jodi c <= 57 {
+              v = v * 10 + c - 48;
+              jodi v > 255 { v = 255; }
+            } }
+            j = j + 1;
+          }
+          ferot v;
         }
-        jodi any_digit == 1 { n = n + v; } nahole { n = n + 1; }
       }
       i = i + 1;
     }
-    ferot n;
+    ferot 0;
   }
   kaj gona_nao(&ami, id: &lekha) -> songkhya { ferot ami.get_count(id); }
   kaj get_many_count(&ami, id: &lekha) -> songkhya {
@@ -2201,4 +2235,107 @@ bastobayon ArgMatches {
     ধরো fr: songkhya = nijlekha_mukto(&bodlano tmp);
     ফেরত sub_m;
   }
+}
+
+// ---- Step 23 deferred API ----
+// mut_args/mut_group callback shape: upstream takes
+// FnMut(Arg) -> Arg / FnOnce(ArgGroup) -> ArgGroup, but
+// Pirbaba 0.13.1 has no by-value struct parameters (CL5,
+// probed: fn(Arg) -> Arg is a type mismatch), so the
+// callback receives the handle word and returns a handle
+// word: 0 keeps the original, the same word means mutated
+// in place, any other word replaces the registered entry
+// (clap_arg_handle/clap_group_handle turn a word back into
+// the typed handle inside the callback).
+kaj clap_arg_handle(w: songkhya) -> Arg { ferot Arg { st: w }; }
+kaj jukti_handle_nao(w: songkhya) -> Arg { ferot Arg { st: w }; }
+কাজ যুক্তি_হ্যান্ডেল_নাও(w: সংখ্যা) -> Arg { ফেরত Arg { st: w }; }
+kaj clap_group_handle(w: songkhya) -> ArgGroup { ferot ArgGroup { st: w }; }
+kaj dol_handle_nao(w: songkhya) -> ArgGroup { ferot ArgGroup { st: w }; }
+কাজ দল_হ্যান্ডেল_নাও(w: সংখ্যা) -> ArgGroup { ফেরত ArgGroup { st: w }; }
+bastobayon Command {
+  // flatten_help: help/usage list every visible
+  // subcommand's args as sections instead of a Commands
+  // section (upstream Command::flatten_help)
+  kaj flatten_help(&bodlano ami, v: bul) -> Command {
+    dhoro bodlano x: songkhya = 0; jodi v { x = 1; }
+    dhoro z: songkhya = cl_cwset(ami.st, 124, x); ferot Command { st: ami.st };
+  }
+  kaj sahajjo_chapta_koro(&bodlano ami, v: bul) -> Command { ferot ami.flatten_help(v); }
+  কাজ সাহায্য_চ্যাপ্টা_করো(&বদলানো আমি, v: বুল) -> Command { ফেরত আমি.flatten_help(v); }
+  kaj is_flatten_help_set(&ami) -> bul {
+    jodi cl_cw(ami.st, 124) == 1 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj sahajjo_chapta_ache(&ami) -> bul { ferot ami.is_flatten_help_set(); }
+  কাজ সাহায্য_চ্যাপ্টা_আছে(&আমি) -> বুল { ফেরত আমি.is_flatten_help_set(); }
+  // get_styles: upstream returns &Styles, the default
+  // Styles when unset. Pirbaba handles are shared words:
+  // an attached Styles comes back as the same buffer
+  // (mutating it restyles the command); unset returns a
+  // fresh default Styles each call (mutating it does not
+  // affect the command, as upstream's &Styles cannot).
+  kaj get_styles(&ami) -> Styles {
+    jodi cl_w(ami.st, 63) != 0 { ferot Styles { st: cl_w(ami.st, 63) }; }
+    ferot Styles { st: cl_styles_buf() };
+  }
+  kaj rong_dhoron_nao(&ami) -> Styles { ferot ami.get_styles(); }
+  কাজ রঙ_ধরন_নাও(&আমি) -> Styles { ফেরত আমি.get_styles(); }
+  // mut_args: apply f to every registered arg in
+  // declaration order, preserving order (upstream
+  // Command::mut_args; built-in -h/-V are not registered
+  // args here and are never visited, as upstream)
+  kaj mut_args(&bodlano ami, f: fn(songkhya) -> songkhya) -> Command {
+    dhoro n: songkhya = cl_w(ami.st, 9);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro old: songkhya = cl_w(cl_w(ami.st, 8), i);
+      dhoro r: songkhya = f(old);
+      jodi r != 0 {
+        jodi r != old {
+          dhoro s: songkhya = cl_wset(cl_w(ami.st, 8), i, r);
+          dhoro o: songkhya = cl_wset(r, 43, ami.st);
+        }
+      }
+      i = i + 1;
+    }
+    dhoro inv: songkhya = cl_wset(ami.st, 32, 0);
+    dhoro inv2: songkhya = cl_wset(ami.st, 33, 0);
+    ferot Command { st: ami.st };
+  }
+  kaj sob_jukti_bodlao(&bodlano ami, f: fn(songkhya) -> songkhya) -> Command { ferot ami.mut_args(f); }
+  কাজ সব_যুক্তি_বদলাও(&বদলানো আমি, f: fn(songkhya) -> songkhya) -> Command { ফেরত আমি.mut_args(f); }
+  // mut_group: mutate one group by id; the group moves to
+  // the end of the group list (upstream remove+push).
+  // Unknown id is a no-op here; upstream panics
+  // ("Group `x` is undefined") -- documented deviation,
+  // matching mut_arg's empty-handle deviation.
+  kaj mut_group(&bodlano ami, id: &lekha, f: fn(songkhya) -> songkhya) -> Command {
+    dhoro bodlano idx: songkhya = 0 - 1;
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < cl_w(ami.st, 23) {
+      dhoro grp: songkhya = cl_w(cl_w(ami.st, 22), i);
+      jodi cl_ptr_eq(cl_lekha_ptr(id), id.doirgho(), cl_w(grp, 0), cl_w(grp, 1)) { idx = i; thamo; }
+      i = i + 1;
+    }
+    jodi idx < 0 { ferot Command { st: ami.st }; }
+    dhoro old: songkhya = cl_w(cl_w(ami.st, 22), idx);
+    dhoro bodlano j: songkhya = idx;
+    jotokkhon j + 1 < cl_w(ami.st, 23) {
+      dhoro s: songkhya = cl_wset(cl_w(ami.st, 22), j, cl_w(cl_w(ami.st, 22), j + 1));
+      j = j + 1;
+    }
+    dhoro last: songkhya = cl_wset(cl_w(ami.st, 22), cl_w(ami.st, 23) - 1, old);
+    dhoro r: songkhya = f(old);
+    jodi r != 0 {
+      jodi r != old {
+        dhoro s2: songkhya = cl_wset(cl_w(ami.st, 22), cl_w(ami.st, 23) - 1, r);
+      }
+    }
+    dhoro inv: songkhya = cl_wset(ami.st, 32, 0);
+    dhoro inv2: songkhya = cl_wset(ami.st, 33, 0);
+    ferot Command { st: ami.st };
+  }
+  kaj dol_bodlao(&bodlano ami, id: &lekha, f: fn(songkhya) -> songkhya) -> Command { ferot ami.mut_group(id, f); }
+  কাজ দল_বদলাও(&বদলানো আমি, id: &লেখা, f: fn(songkhya) -> songkhya) -> Command { ফেরত আমি.mut_group(id, f); }
 }

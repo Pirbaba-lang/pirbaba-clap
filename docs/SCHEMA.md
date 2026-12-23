@@ -87,13 +87,14 @@ nothing there (it hides a subcommand from help).
 | `infer_subcommands` | bool | unambiguous subcommand prefixes |
 | `disable_help_flag` | bool | no `-h/--help` |
 | `disable_version_flag` | bool | no `-V/--version` |
-| `disable_help_subcommand` | bool | no `help` subcommand |
+| `disable_help_subcommand` | bool | no auto `help` subcommand; also the only way a user subcommand may be named/aliased `help` (Step 23: otherwise a schema error naming the key, since upstream debug-asserts ``command name `help` is duplicated``; nested subcommands check their own parent, not the root) |
 | `arg_required_else_help` | bool | help when no args given |
 | `subcommand_required` | bool | a subcommand is required |
 | `args_conflicts_with_subcommands` | bool | root args vs subcommand |
 | `subcommand_precedence_over_arg` | bool | subcommand interrupts open positional/option values (Step 22) |
 | `dont_delimit_trailing_values` | bool | no delimiter split after `--` (Step 22) |
 | `disable_colored_help` | bool | print_help uncoloured (Step 22) |
+| `flatten_help` | bool | flattened subcommand help/usage sections (Step 23) |
 | `term_width` / `max_term_width` | int | help width (not negative) |
 | `display_order` | int | help ordering (not negative) |
 | `next_help_heading` | string | heading for following args |
@@ -118,7 +119,7 @@ id in the same command.
 | `type` | string | `string` (default), `i64`, `u64`, `f64`, `bool`, `bool_value`, `count`, `os_string`, `path_buf`, `value_enum` |
 | `action` | string | `set`, `append`, `count`, `set_true`, `set_false`; must agree with `type` (`set_true`/`set_false` need `bool`, `count` needs `count`, `append`/`set` reject `bool`/`count`) |
 | `vec` | bool | derive `Vec<T>` field: implies `action = "append"` (Vec args below) |
-| `short` | string | exactly one character |
+| `short` | string | exactly one character; `"-"` is a schema error (upstream debug-asserts ``short option name cannot be `-` ``), `"="` is legal (`-=` flag, `-=v` value) |
 | `long` | string | long name without `--`; non-empty, no leading `-`, `=` or spaces |
 | `no_long` | bool | suppress the auto-long (short-only arg) |
 | `positional` | bool | positional arg; suppresses auto-long |
@@ -170,12 +171,15 @@ matching command names. `long` combined with
 | `default_value_t` | string | typed default (must parse as `type`) |
 | `default_missing_value` | string | value when flag present without one |
 | `default_missing_values` | list | values when flag present without one (Step 22; wins over `default_missing_value` when both set) |
+| `default_missing_value_os` | string | OS-string spelling of `default_missing_value` (Step 23) |
+| `default_missing_values_os` | list | OS-string spelling of `default_missing_values` (Step 23) |
+| `env_os` | string | OS-string spelling of `env` (Step 23; wins over `env` when both set) |
 | `default_value_if` | string-or-list | `"cond=value:default"` or `"cond:default"`; `cond` must be a known id in the same command |
 | `possible` | list | allowed values |
 | `variants` | list | `value_enum` variant names (required for that type) |
 | `ignore_case` | bool | case-insensitive possible/variant match |
 | `rename_all` | string | variant casing: `camelCase`, `kebab-case`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `snake_case`, `lower`, `UPPER`, `verbatim` (spelling permissive; `screaming-kebab-case` is an error) |
-| `min` / `max` | int | ranged parser bounds for `i64`/`u64` (both or neither, `min <= max`, `u64` bounds not negative) |
+| `min` / `max` | int | ranged parser bounds for `i64`/`u64` (both or neither, `min <= max`, `u64` bounds not negative; Step 23: `u64` bounds accept the full unsigned range up to `18446744073709551615`, above that is a clean key-named error, and a bound above the `i64` range on `type = "i64"` is a schema error) |
 | `env` | string | environment variable fallback (non-empty) |
 | `value_parser` | string | `string`, `non_empty`, `non_empty_string`, `bool`, `boolish`, `i64`, `u64`, `f64`, `os_string`, `path_buf` |
 | `value_hint` | string | `file`, `dir`, `any_path`, `executable`, `command`, `username`, `hostname`, `url`, `email` |
@@ -185,12 +189,22 @@ matching command names. `long` combined with
 | `global` | bool | arg propagates to subcommands |
 | `exclusive` | bool | arg excludes all others |
 
+Default-missing precedence when several spellings are set
+(schema key order is not preserved in emission):
+`default_missing_value` < `default_missing_value_os` <
+`default_missing_values` < `default_missing_values_os`;
+the last in that order wins (Step 23).
+
 `required = true` combined with any default, or with
 `exclusive = true`, is an error (the runtime debug-asserts
 both). Default-family values must parse as the arg type:
 `type = "i64"` with `default = "abc"` is a schema error, not
 uncompilable generated code. `bool_value` defaults must be
-`true`/`false`; `count`/`u64` defaults must not be negative.
+`true`/`false`; `count` defaults (including
+`default_missing_value(s)`) must be in `0..=255` (the
+upstream `u8` count range, Step 23); `u64` defaults accept
+the full unsigned range up to `18446744073709551615` and are
+emitted as signed-word bit patterns.
 
 ### Relations
 
@@ -200,7 +214,14 @@ and line, not a runtime panic. Scope is the owning command:
 root args/groups for root args, that subcommand's args/groups
 for subcommand args. Targets may name an arg or a group,
 except group membership (`args = [...]`), which must name
-args. Self-references are errors.
+args. Self-references are errors. Cyclic `requires` are
+legal (Step 23, oracle-measured): `a` requires `b` and `b`
+requires `a` parses with neither or both present, and with
+only one present the missing-required error names the
+transitive closure; the same holds for `requires_all`,
+arg/group and group/group cycles. A default value neither
+triggers nor satisfies a cycle — only command-line presence
+does.
 
 | key | type | effect |
 |---|---|---|
@@ -216,6 +237,8 @@ args. Self-references are errors.
 | `required_if_eq_any` / `required_if_eq_all` | list | packed `"id=value"`; required when any/all conditions hold (Step 22; condition ids are not codegen-validated, runtime debug-assert covers unknown ids) |
 | `requires_ifs` | list | packed `"value=id"`; own value requires id (Step 22) |
 | `requires_if_present` | string | own presence requires this id (Step 22) |
+| `required_if_eq` | string | singular packed `"id=value"` (Step 23; split on the first `=`, so the value may contain `=` or commas; the id is codegen-validated against this command) |
+| `requires_if` | string | singular packed `"value=id"` (Step 23; split on the last `=`, so the value may contain `=` or commas; the id is codegen-validated) |
 | `alias` / `aliases` | string-or-list / list | hidden arg aliases |
 | `visible_alias` / `visible_aliases` | string-or-list / list | visible arg aliases |
 

@@ -2409,6 +2409,48 @@ bastobayon Styles {
   }
   kaj shironam(&bodlano ami, code: &lekha) -> Styles { ferot ami.header(code); }
   kaj bhul_rong(&bodlano ami, code: &lekha) -> Styles { ferot ami.error(code); }
+  // Step 23: upstream Styles::plain (every slot empty) and
+  // Styles::styled (the clap defaults, same as notun/new);
+  // slot getters copy the SGR code to out and return
+  // whether the slot is styled (upstream returns &Style;
+  // the Pirbaba spelling is the code string itself)
+  kaj plain() -> Styles {
+    dhoro buf: songkhya = cl_buf_notun(20);
+    dhoro z: songkhya = cl_wset(buf, 18, 1);
+    ferot Styles { st: buf };
+  }
+  kaj shada_mata() -> Styles { ferot Styles::plain(); }
+  কাজ সাদামাটা() -> Styles { ফেরত Styles::plain(); }
+  kaj styled() -> Styles { ferot Styles::notun(); }
+  kaj rongin() -> Styles { ferot Styles::styled(); }
+  কাজ রঙিন() -> Styles { ফেরত Styles::styled(); }
+  kaj get_header(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 0, out); }
+  kaj shironam_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_header(out); }
+  kaj get_usage(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 2, out); }
+  kaj byabohar_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_usage(out); }
+  kaj get_literal(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 4, out); }
+  kaj akkhorik_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_literal(out); }
+  kaj get_placeholder(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 6, out); }
+  kaj jaiga_dhari_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_placeholder(out); }
+  kaj get_error(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 8, out); }
+  kaj bhul_rong_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_error(out); }
+  kaj get_valid(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 10, out); }
+  kaj thik_rong_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_valid(out); }
+  kaj get_invalid(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 12, out); }
+  kaj oboidho_rong_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_invalid(out); }
+  kaj get_context(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 14, out); }
+  kaj prosongo_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_context(out); }
+  kaj get_context_value(&ami, out: &bodlano nijlekha) -> bul { ferot cl_style_slot_out(ami.st, 16, out); }
+  kaj prosongo_man_nao(&ami, out: &bodlano nijlekha) -> bul { ferot ami.get_context_value(out); }
+}
+kaj cl_style_slot_out(st: songkhya, slot: songkhya, out: &bodlano nijlekha) -> bul {
+  dhoro z: songkhya = nijlekha_khali(out);
+  jodi st == 0 { ferot mittha; }
+  jodi cl_w(st, slot + 1) > 0 {
+    dhoro n: songkhya = cl_jog_ptr(out, cl_w(st, slot), cl_w(st, slot + 1));
+    ferot sotto;
+  }
+  ferot mittha;
 }
 kaj styles_notun() -> Styles { ferot Styles::notun(); }
 
@@ -2471,13 +2513,34 @@ bastobayon Arg {
 bastobayon Command {
   // mut_arg: upstream takes a closure; Pirbaba handles are shared,
   // so mut_arg(id) hands back the registered Arg to keep chaining
-  // (mutations apply to the command's arg). Unknown id -> empty Arg
-  // with st 0; check with contains via get_arguments_count first.
+  // (mutations apply to the command's arg). Step 23: like
+  // upstream's remove+push, the arg moves to the end of the
+  // registration list. Unknown id -> empty Arg with st 0
+  // (upstream panics; documented deviation).
   kaj mut_arg(&bodlano ami, id: &lekha) -> Arg {
     dhoro jarg: songkhya = cl_find_arg_id(ami.st, cl_lekha_ptr(id), id.doirgho());
+    jodi jarg != 0 {
+      dhoro bodlano idx: songkhya = 0 - 1;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < cl_w(ami.st, 9) {
+        jodi cl_w(cl_w(ami.st, 8), i) == jarg { idx = i; thamo; }
+        i = i + 1;
+      }
+      jodi idx >= 0 {
+        dhoro bodlano j: songkhya = idx;
+        jotokkhon j + 1 < cl_w(ami.st, 9) {
+          dhoro s: songkhya = cl_wset(cl_w(ami.st, 8), j, cl_w(cl_w(ami.st, 8), j + 1));
+          j = j + 1;
+        }
+        dhoro last: songkhya = cl_wset(cl_w(ami.st, 8), cl_w(ami.st, 9) - 1, jarg);
+        dhoro inv: songkhya = cl_wset(ami.st, 32, 0);
+        dhoro inv2: songkhya = cl_wset(ami.st, 33, 0);
+      }
+    }
     ferot Arg { st: jarg };
   }
   kaj jukti_bodlao(&bodlano ami, id: &lekha) -> Arg { ferot ami.mut_arg(id); }
+  কাজ যুক্তি_বদলাও(&বদলানো আমি, id: &লেখা) -> Arg { ফেরত আমি.mut_arg(id); }
   kaj no_binary_name(&bodlano ami, v: bul) -> Command {
     jodi v { dhoro z: songkhya = cl_wset(ami.st, 59, 1); }
     nahole { dhoro z: songkhya = cl_wset(ami.st, 59, 0); }

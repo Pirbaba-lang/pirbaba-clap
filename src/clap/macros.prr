@@ -84,7 +84,79 @@ bastobayon Arg {
     dhoro z: songkhya = cl_awset(ami.st, 85, 1);
     ferot Arg { st: ami.st };
   }
-
+  kaj purbo_man_os(&bodlano ami, v: &OsString) -> Arg { ferot ami.default_value_os(v); }
+  কাজ পূর্ব_মান_ওএস(&বদলানো আমি, v: &OsString) -> Arg { ফেরত আমি.default_value_os(v); }
+  kaj purbo_man_gulo_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg { ferot ami.default_values_os(vals); }
+  কাজ পূর্ব_মান_গুলো_ওএস(&বদলানো আমি, vals: &vektor<songkhya>) -> Arg { ফেরত আমি.default_values_os(vals); }
+  // Step 23 _os family: upstream env_os/default_missing_*_os/
+  // default_value_if(s)_os are OsStr spellings of the plain
+  // setters (env_os is a deprecated alias of env upstream);
+  // bytes are duplicated raw, invalid UTF-8 included.
+  kaj env_os(&bodlano ami, v: &OsString) -> Arg {
+    dhoro z: songkhya = cl_wset(ami.st, 51, cl_dup(cl_w(v.st, 0), cl_w(v.st, 1)));
+    dhoro z2: songkhya = cl_wset(ami.st, 52, cl_w(v.st, 1));
+    ferot Arg { st: ami.st };
+  }
+  kaj poribesh_os(&bodlano ami, v: &OsString) -> Arg { ferot ami.env_os(v); }
+  কাজ পরিবেশ_ওএস(&বদলানো আমি, v: &OsString) -> Arg { ফেরত আমি.env_os(v); }
+  kaj default_missing_value_os(&bodlano ami, v: &OsString) -> Arg {
+    dhoro z: songkhya = cl_wset(ami.st, 35, cl_dup(cl_w(v.st, 0), cl_w(v.st, 1)));
+    dhoro z2: songkhya = cl_wset(ami.st, 36, cl_w(v.st, 1));
+    // last setter wins vs default_missing_values(_os)
+    dhoro z3: songkhya = cl_awset(ami.st, 124, 0);
+    ferot Arg { st: ami.st };
+  }
+  kaj na_thakle_man_os(&bodlano ami, v: &OsString) -> Arg { ferot ami.default_missing_value_os(v); }
+  কাজ না_থাকলে_মান_ওএস(&বদলানো আমি, v: &OsString) -> Arg { ফেরত আমি.default_missing_value_os(v); }
+  // vals: vector of OsString handle words, as default_values_os
+  kaj default_missing_values_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg {
+    dhoro z0: songkhya = cl_awset(ami.st, 124, 0);
+    dhoro bodlano i: songkhya = 0;
+    dhoro bodlano h: songkhya = 0;
+    dhoro hbuf: songkhya = cl_buf_notun(1);
+    jotokkhon cl_vec_word_copy(vals, i, hbuf) {
+      h = cl_w(hbuf, 0);
+      dhoro p: songkhya = cl_dup(cl_w(h, 0), cl_w(h, 1));
+      dhoro a: songkhya = cl_arr_push_slot(ami.st, 123, 124, 125, p, 63);
+      dhoro b: songkhya = cl_arr_push_slot(ami.st, 123, 124, 125, cl_w(h, 1), 63);
+      i = i + 1;
+    }
+    ferot Arg { st: ami.st };
+  }
+  kaj na_thakle_man_gulo_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg { ferot ami.default_missing_values_os(vals); }
+  কাজ না_থাকলে_মান_গুলো_ওএস(&বদলানো আমি, vals: &vektor<songkhya>) -> Arg { ফেরত আমি.default_missing_values_os(vals); }
+  // default_value_if_os: packed "id=value" condition as
+  // default_value_if, default bytes from the OsString
+  kaj default_value_if_os(&bodlano ami, cond: &lekha, value: &OsString) -> Arg {
+    dhoro bodlano eq: songkhya = 0 - 1;
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < cond.doirgho() {
+      jodi cl_b(cl_lekha_ptr(cond), i) == 61 { eq = i; i = cond.doirgho(); }
+      nahole { i = i + 1; }
+    }
+    dhoro bodlano id_l: songkhya = cond.doirgho();
+    dhoro bodlano val_p: songkhya = cl_lekha_ptr("");
+    dhoro bodlano val_l: songkhya = 0;
+    jodi eq >= 0 {
+      id_l = eq;
+      val_p = cl_lekha_ptr(cond) + eq + 1;
+      val_l = cond.doirgho() - eq - 1;
+    }
+    dhoro a: songkhya = cl_push3(ami.st, 71, cl_dup(cl_lekha_ptr(cond), id_l));
+    dhoro b: songkhya = cl_push3(ami.st, 71, id_l);
+    dhoro c: songkhya = cl_push3(ami.st, 71, cl_dup(val_p, val_l));
+    dhoro d: songkhya = cl_push3(ami.st, 71, val_l);
+    dhoro e: songkhya = cl_push3(ami.st, 71, cl_dup(cl_w(value.st, 0), cl_w(value.st, 1)));
+    dhoro f: songkhya = cl_push3(ami.st, 71, cl_w(value.st, 1));
+    ferot Arg { st: ami.st };
+  }
+  kaj sorto_purbo_man_os(&bodlano ami, cond: &lekha, value: &OsString) -> Arg { ferot ami.default_value_if_os(cond, value); }
+  কাজ শর্ত_পূর্ব_মান_ওএস(&বদলানো আমি, cond: &লেখা, value: &OsString) -> Arg { ফেরত আমি.default_value_if_os(cond, value); }
+  kaj default_value_ifs_os(&bodlano ami, cond: &lekha, value: &OsString) -> Arg {
+    ferot ami.default_value_if_os(cond, value);
+  }
+  kaj sorto_purbo_man_gulo_os(&bodlano ami, cond: &lekha, value: &OsString) -> Arg { ferot ami.default_value_ifs_os(cond, value); }
+  কাজ শর্ত_পূর্ব_মান_গুলো_ওএস(&বদলানো আমি, cond: &লেখা, value: &OsString) -> Arg { ফেরত আমি.default_value_ifs_os(cond, value); }
 }
 // ---- ValueParser handle (Step 5 D, upstream ValueParser) ----
 kathamo ValueParser { st: songkhya }

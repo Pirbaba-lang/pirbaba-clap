@@ -582,3 +582,20 @@ api-docs 687/0, Ir medium error -17.7%.
 Compiler gates unchanged: CL50, CL51/CL40,
 CL52, CL53, design gates, CL38/CL47 partial.
 User gates unchanged. Verdict NOT_READY.
+
+Step 23 evidence (2026-12-23, package 0.28.0,
+Pirbaba 0.13.1): deferred API closed
+(flatten_help render slice, _os family,
+mut_args/mut_group, singular derive keys,
+get_styles/Styles), fuzz r12 4200/4200 both
+seeds + dyn 7000/7000 + locale 600/600,
+regression 5123/5123 re-run, robustness
+781/781, in-binary 1115/1115, api-docs 752/0,
+Ir medium parse -15.26%. Named breaks:
+mut_arg move-to-end, get_count semantics,
+short('-') assert, derive help/short errors.
+Compiler gates unchanged: CL50, CL51/CL40,
+CL52, CL53, design gates, CL38/CL47 partial.
+User gates unchanged (scope fork + ruling,
+seed backup, PC hosted-fetch, real-machine
+verdict). Verdict NOT_READY.

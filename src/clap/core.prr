@@ -313,6 +313,10 @@ sthir CLAP_STYLE_CONTEXT_VALUE: songkhya = 8;
 // Command (ext) Step 22: 121 subcommand_precedence_over_arg
 //  122 dont_delimit_trailing_values (global) 123
 //  disable_colored_help (global)
+// Command (ext) Step 23: 124 flatten_help
+//  125 flat_help_dots (transient, fuzz r12: unknown-long
+//  suggestion search built subcommands unexpanded, so
+//  nested flatten help lines render [COMMAND]...)
 // CompletionCandidate (12 words): 0 val_p 1 val_l 2 help_p
 //  3 help_l 4 id_p 5 id_l 6 tag_p 7 tag_l 8 order 9 hidden
 //  10 order_set 11 reserved
@@ -982,7 +986,20 @@ kaj cl_ht_slot_h(t: songkhya, stride: songkhya, kp: songkhya, len: songkhya, cre
     }
     dhoro bodlano sl: songkhya = 0;
     onirapod { sl = poro64(t, off + 1); }
-    jodi cl_ptr_eq(sp, sl, kp, len) { ferot off; }
+    // Step 23 perf: length + last-byte gate before the
+    // cl_ptr_eq call (equality requires both; collision
+    // keys usually differ in one of them)
+    jodi sl == len {
+      dhoro bodlano maybe: songkhya = 1;
+      jodi len > 0 {
+        onirapod {
+          jodi poro8(sp, len - 1) != poro8(kp, len - 1) { maybe = 0; }
+        }
+      }
+      jodi maybe == 1 {
+        jodi cl_ptr_eq(sp, sl, kp, len) { ferot off; }
+      }
+    }
     idx = idx + 1;
     off = off + stride;
     jodi idx == cap { idx = 0; off = 2; }

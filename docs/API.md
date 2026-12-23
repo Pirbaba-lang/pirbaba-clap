@@ -232,7 +232,7 @@ what it does.
 | `Command::render_version_string(&ami, out: &bodlano String) -> songkhya` | English `String` out-param variant of `render_version`. |
 | `Command::সাহায্য_বানাও(&আমি, out: &বদলানো নিজলেখা) -> সংখ্যা` | Bangla alias of `render_help` (নিজলেখা out-param). |
 | `Command::print_long_help(&ami) -> songkhya` | Print long help to stdout; returns bytes written. |
-| `Command::mut_arg(&bodlano ami, id: &lekha) -> Arg` | Return the already-registered Arg handle for `id` so chaining mutates it in place (upstream takes a closure); unknown id yields an empty Arg handle. |
+| `Command::mut_arg(&bodlano ami, id: &lekha) -> Arg` | Return the already-registered Arg handle for `id` so chaining mutates it in place (upstream takes a closure); the arg moves to the end of the registration list (Step 23, upstream remove+push); unknown id yields an empty Arg handle. |
 | `Command::jukti_bodlao(&bodlano ami, id: &lekha) -> Arg` | Banglish alias of `mut_arg`. |
 | `Command::no_binary_name(&bodlano ami, v: bul) -> Command` | Builder: set no binary name; mutates the shared handle and returns it for chaining. |
 | `Command::ignore_errors(&bodlano ami, v: bul) -> Command` | Builder: set ignore errors; mutates the shared handle and returns it for chaining. |
@@ -240,7 +240,7 @@ what it does.
 | `Command::multicall(&bodlano ami, v: bul) -> Command` | Builder: set multicall; mutates the shared handle and returns it for chaining. |
 | `Command::styles(&bodlano ami, s: &Styles) -> Command` | Attach a Styles handle (ANSI SGR slot codes) for help/error rendering. |
 | `Command::rong_dhoron(&bodlano ami, s: &Styles) -> Command` | Banglish alias of `styles`. |
-| `Command::debug_asserts(&bodlano ami, v: bul) -> Command` | Enable/disable builder-misuse debug asserts (panic-style error, exit 101, when on). |
+| `Command::debug_asserts(&bodlano ami, v: bul) -> Command` | Enable/disable builder-misuse debug asserts (panic-style error, exit 101, when on). Step 23: includes `short('-')` (``short option name cannot be `-` ``), arg/subcommand short aliases `'-'` (``short alias name cannot be `-` ``) and subcommand name/alias `help` colliding with the auto help subcommand; primary subcommand `short_flag('-')` and any `short('=')` do not assert upstream and do not assert here. With asserts off, `short('-')` keeps the upstream release shape (`--, --aaa` in help, `--` stays the separator). |
 | `Command::get_matches_from(&bodlano ami, argv: &vektor<nijlekha>) -> ArgMatches` | Exiting form of try_get_matches_from over supplied argv. |
 | `Command::mil_nao_hote(&bodlano ami, argv: &vektor<nijlekha>) -> ArgMatches` | Banglish alias of `get_matches_from`. |
 | `Command::complete_env(&bodlano ami, bin: &lekha) -> bul` | Dynamic-completion entry point (method form of clap_complete_env): call first in main; true = completion handled, caller exits 0. |
@@ -430,7 +430,7 @@ what it does.
 | `Arg::value_parser_i64(&bodlano ami) -> Arg` | Typed parser: values must parse as i64 or parsing fails with InvalidValue/ValueValidation; builder. |
 | `Arg::value_parser_u64(&bodlano ami) -> Arg` | Typed parser: values must parse as u64 or parsing fails with InvalidValue/ValueValidation; builder. |
 | `Arg::value_parser_ranged_i64(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Typed parser: values must parse as ranged i64 or parsing fails with InvalidValue/ValueValidation; builder. |
-| `Arg::value_parser_ranged_u64(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Typed parser: values must parse as ranged u64 or parsing fails with InvalidValue/ValueValidation; builder. |
+| `Arg::value_parser_ranged_u64(&bodlano ami, lo: songkhya, hi: songkhya) -> Arg` | Typed parser: values must parse as ranged u64 or parsing fails with InvalidValue/ValueValidation; builder. `lo`/`hi` are signed-word bit patterns, so the full range is `value_parser_ranged_u64(0, 0 - 1)` and a lower bound of `9223372036854775808` is `0 - 9223372036854775807 - 1` (Step 23 verified: accepts `18446744073709551615`, rejects `18446744073709551616`). |
 | `Arg::value_parser_f64(&bodlano ami) -> Arg` | Typed parser: values must parse as f64 or parsing fails with InvalidValue/ValueValidation; builder. |
 | `Arg::value_parser_bool(&bodlano ami) -> Arg` | Typed parser: values must parse as bool or parsing fails with InvalidValue/ValueValidation; builder. |
 | `Arg::value_parser_boolish(&bodlano ami) -> Arg` | Typed parser: values must parse as boolish or parsing fails with InvalidValue/ValueValidation; builder. |
@@ -537,9 +537,9 @@ what it does.
 | `ArgMatches::ache_ki(&ami, id: &lekha) -> bul` | Banglish alias of `contains_id`. |
 | `ArgMatches::get_flag(&ami, id: &lekha) -> bul` | True iff id is present with value "true" (SetTrue/SetFalse flags). |
 | `ArgMatches::potaka_nao(&ami, id: &lekha) -> bul` | Banglish alias of `get_flag`. |
-| `ArgMatches::get_count(&ami, id: &lekha) -> songkhya` | Number of stored values/occurrences for id (Count action and Append both surface here). |
+| `ArgMatches::get_count(&ami, id: &lekha) -> songkhya` | Stored `u8` count of an `ArgAction::Count` arg (Step 23): first stored value, CLI occurrences saturate at 255, default/env/`default_missing_value(s)` values validate `0..=255`; absent known Count arg reads 0. Upstream panics on a non-Count arg, group id or unknown id — Pirbaba returns `-1` instead (documented divergence). Not a digit sum: `default_values(["5","7"])` reads 5. |
 | `ArgMatches::gona_nao(&ami, id: &lekha) -> songkhya` | Banglish alias of `get_count`. |
-| `ArgMatches::get_many_count(&ami, id: &lekha) -> songkhya` | Alias of `get_count`: number of stored values for id. |
+| `ArgMatches::get_many_count(&ami, id: &lekha) -> songkhya` | Number of stored values for id (not `get_count`: a Count arg stores one accumulated value). |
 | `ArgMatches::get_many_at(&ami, id: &lekha, idx: songkhya, out: &bodlano nijlekha) -> bul` | Copy the idx-th value for id into `out`; true if it exists. |
 | `ArgMatches::get_many(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Append all values for id to `out` vektor (caller inits/clears); returns count appended. |
 | `ArgMatches::onek_nao(&ami, id: &lekha, out: &bodlano vektor<nijlekha>) -> songkhya` | Banglish alias of `get_many`. |
@@ -912,6 +912,74 @@ follow the existing `vektor<nijlekha>` convention.
 | `is_required_set(&ami) -> bul` / `abosshok_ache` | ArgGroup getter. |
 | `get_id_string(&ami) -> nijlekha` | ArgGroup string form. |
 | `get_arg_at_string(&ami, idx: songkhya) -> nijlekha` | ArgGroup string form. |
+
+## Step 23 additions (deferred API, worker A)
+
+Measured against real clap 4.6.10 (upstream source +
+scratch probe) before implementing; in-binary assertions
+in `tests/cases` (`s23 ...` labels, 44 new). Claims below
+cover the measured shapes only, not universal parity.
+`check_api_docs.sh` names total after this slice: 752.
+
+### Command
+
+| Method | Semantics |
+|---|---|
+| `flatten_help(&bodlano ami, v: bul) -> Command` / `sahajjo_chapta_koro` / `সাহায্য_চ্যাপ্টা_করো` | Help/usage render slice: usage becomes one line per visible subcommand (declaration order, recursive through nested `flatten_help`, help subcommand last per level; own line dropped under `subcommand_required` without `args_conflicts_with_subcommands`), and the Commands section is replaced by one `<chain>:` section per visible subcommand (display-order sorted) listing its shown non-global args interleaved with auto `-h`/`-V`. Template `{all-args}` carries the flat sections, `{subcommands}` stays normal; smart usage is unaffected; full error usage is the flattened form. Rendering propagates globals/settings and recomputes usage prefixes, like upstream build. Override usage still wins the usage block; sections still flatten. |
+| `is_flatten_help_set(&ami) -> bul` / `sahajjo_chapta_ache` / `সাহায্য_চ্যাপ্টা_আছে` | Getter. |
+| `get_styles(&ami) -> Styles` / `rong_dhoron_nao` / `রঙ_ধরন_নাও` | Upstream returns `&Styles` (the default when unset). Attached Styles comes back as the same shared buffer (mutating it restyles the command); unset returns a fresh default Styles each call, so mutating it does not affect the command. |
+| `mut_args(&bodlano ami, f: fn(songkhya) -> songkhya) -> Command` / `sob_jukti_bodlao` / `সব_যুক্তি_বদলাও` | Apply `f` to every registered arg in declaration order, preserving order; built-in `-h`/`-V` are never visited. Pirbaba shape (CL5: no by-value struct parameters, so upstream `FnMut(Arg) -> Arg` is impossible): `f` receives the Arg handle word and returns a handle word — `0` keeps the original, the same word means mutated in place, any other word replaces the entry. Use `clap_arg_handle` inside the callback. |
+| `mut_group(&bodlano ami, id: &lekha, f: fn(songkhya) -> songkhya) -> Command` / `dol_bodlao` / `দল_বদলাও` | Mutate one group by id; the group moves to the end of the group list (upstream remove+push). Same callback shape as `mut_args` with `clap_group_handle`. Unknown id is a no-op (upstream panics; documented deviation, as `mut_arg`). |
+| `যুক্তি_বদলাও(&বদলানো আমি, id: &লেখা) -> Arg` | Bangla alias of `mut_arg`. Step 23: `mut_arg` now also moves the arg to the end of the registration list, matching upstream remove+push. |
+
+| Function | Semantics |
+|---|---|
+| `clap_arg_handle(w: songkhya) -> Arg` / `jukti_handle_nao` / `যুক্তি_হ্যান্ডেল_নাও` | Turn a `mut_args` callback word back into the typed Arg handle. |
+| `clap_group_handle(w: songkhya) -> ArgGroup` / `dol_handle_nao` / `দল_হ্যান্ডেল_নাও` | Turn a `mut_group` callback word back into the typed ArgGroup handle. |
+
+### Arg (`_os` family)
+
+Upstream `env_os`/`default_value_os` are deprecated OsStr
+spellings of `env`/`default_value`; the rest delegate to
+the plain setters. Bytes are duplicated raw, invalid
+UTF-8 included. `default_missing_values_os` takes a
+`vektor<songkhya>` of OsString handle words, as
+`default_values_os` already did. Last setter wins between
+singular and plural default-missing in both orders,
+across the plain and `_os` spellings.
+
+| Method | Semantics |
+|---|---|
+| `env_os(&bodlano ami, v: &OsString) -> Arg` / `poribesh_os` / `পরিবেশ_ওএস` | `env` with an OsString variable name. |
+| `default_missing_value_os(&bodlano ami, v: &OsString) -> Arg` / `na_thakle_man_os` / `না_থাকলে_মান_ওএস` | `default_missing_value` with OsString bytes. |
+| `default_missing_values_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg` / `na_thakle_man_gulo_os` / `না_থাকলে_মান_গুলো_ওএস` | `default_missing_values` with OsString handle words. |
+| `default_value_if_os(&bodlano ami, cond: &lekha, value: &OsString) -> Arg` / `sorto_purbo_man_os` / `শর্ত_পূর্ব_মান_ওএস` | Packed `"id=value"` condition as `default_value_if`; default bytes from the OsString. |
+| `default_value_ifs_os(&bodlano ami, cond: &lekha, value: &OsString) -> Arg` / `sorto_purbo_man_gulo_os` / `শর্ত_পূর্ব_মান_গুলো_ওএস` | Repeated-rule spelling of `default_value_if_os`. |
+| `purbo_man_os(&bodlano ami, v: &OsString) -> Arg` / `পূর্ব_মান_ওএস` | Banglish/Bangla aliases of `default_value_os`. |
+| `purbo_man_gulo_os(&bodlano ami, vals: &vektor<songkhya>) -> Arg` / `পূর্ব_মান_গুলো_ওএস` | Banglish/Bangla aliases of `default_values_os`. |
+
+### Styles
+
+Slot getters copy the slot's ANSI SGR code to `out` and
+return whether the slot is styled (upstream returns
+`&Style`; the Pirbaba spelling is the code string).
+Defaults match upstream: header/usage `1;4`, literal `1`,
+error `1;31`, valid `32`, invalid `33`, placeholder/
+context/context_value empty.
+
+| Method | Semantics |
+|---|---|
+| `Styles::plain() -> Styles` / `shada_mata` / `সাদামাটা` | Every slot empty. |
+| `Styles::styled() -> Styles` / `rongin` / `রঙিন` | The clap defaults, same as `notun`/`new`. |
+| `get_header(&ami, out: &bodlano nijlekha) -> bul` / `shironam_nao` | Header slot code. |
+| `get_usage(&ami, out: &bodlano nijlekha) -> bul` / `byabohar_nao` | Usage slot code. |
+| `get_literal(&ami, out: &bodlano nijlekha) -> bul` / `akkhorik_nao` | Literal slot code. |
+| `get_placeholder(&ami, out: &bodlano nijlekha) -> bul` / `jaiga_dhari_nao` | Placeholder slot code. |
+| `get_error(&ami, out: &bodlano nijlekha) -> bul` / `bhul_rong_nao` | Error slot code. |
+| `get_valid(&ami, out: &bodlano nijlekha) -> bul` / `thik_rong_nao` | Valid slot code. |
+| `get_invalid(&ami, out: &bodlano nijlekha) -> bul` / `oboidho_rong_nao` | Invalid slot code. |
+| `get_context(&ami, out: &bodlano nijlekha) -> bul` / `prosongo_nao` | Context slot code. |
+| `get_context_value(&ami, out: &bodlano nijlekha) -> bul` / `prosongo_man_nao` | Context-value slot code. |
 
 ## Localization (Step 7 G, opt-in)
 

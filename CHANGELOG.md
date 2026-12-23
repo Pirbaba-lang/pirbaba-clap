@@ -1,5 +1,110 @@
 # Changelog
 
+## 0.28.0 — Step 23 (2026-12-23)
+
+Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
+still latest at release check). Signed source-only
+in the hosted registry; prebuilt still blocked
+(CL51). 1.0 verdict unchanged NOT_READY (user's
+ruling).
+
+NAMED BREAKS (behaviour/output is API):
+- `mut_arg(id)` now moves the arg to the end of the
+  registration list (upstream remove+push); help
+  order / declaration-order effects follow the move.
+  `mut_group` (new) likewise moves the group to the
+  end.
+- `get_count` semantics: stored u8 count of a Count
+  arg only — first stored value, CLI occurrences
+  saturate at 255, default/env/default-missing
+  validate `0..=255`; non-Count/group/unknown id
+  returns the `-1` misuse sentinel (upstream
+  panics). It is no longer a stored-values count;
+  use `get_many_count` for that.
+- `short('-')` and short aliases `'-'` (arg and
+  subcommand) now debug-assert with upstream
+  wording (exit 101); primary subcommand
+  `short_flag('-')` and `short('=')` stay legal.
+  With `debug_asserts(false)` the release shape is
+  unchanged.
+- Derive schema: `short = "-"` and a subcommand
+  named/aliased `help` (unless the parent sets
+  `disable_help_subcommand = true`) are now clean
+  key-named schema errors instead of generating
+  code that asserts/panics upstream-style.
+Exactness breaks (toward measured upstream):
+propagated-global relations assert only at the
+declaring command; parent term_width/max_term_width
+and Styles overwrite subcommand settings at build;
+dynamic completion drops invalid-UTF8 short-cluster
+bytes from the candidate prefix and `--` escapes
+even under allow_hyphen_values; invalid-UTF8 env
+value for a bool flag is lossy invalid-value, not
+InvalidUtf8; bare token at a `last(true)` positional
+is unexpected-argument, never unrecognized
+subcommand; subcommand tip search includes
+`--help`/`--version`; flatten_help error usage
+nested `[COMMAND]...` only after unknown-long
+suggestion search.
+
+- **Deferred API (A)**: `flatten_help` full render
+  slice (multiline usage declaration-order +
+  recursive, per-subcommand sections display-order,
+  globals excluded, custom headings, template
+  `{all-args}`/`{subcommands}`, subcommand_required
+  own-line drop, bin_name/propagate_version;
+  byte-exact short+long vs clap 4.6.10 probe tree;
+  not measured: flatten+multicall, real subcommand
+  named `help`, man/completions effect), `_os`
+  family completed (`env_os`,
+  `default_missing_value_os`/`_values_os`,
+  `default_value_if_os`/`_ifs_os`), `mut_args`/
+  `mut_group` in Pirbaba callback shape
+  `fn(songkhya) -> songkhya` (CL5 blocks upstream
+  `FnMut(Arg) -> Arg`; unknown group id no-op vs
+  upstream panic, documented), singular derive keys
+  `required_if_eq`/`requires_if` + `flatten_help`/
+  `env_os`/`default_missing_*_os` schema keys,
+  `get_styles` + `Styles::plain`/`styled` + nine
+  slot getters. Trilingual forms throughout.
+  `mut_subcommand` still absent.
+- **Perf (B)**: `cl_debug_assert_hash` safe cut
+  (winning-dup recording instead of next-occurrence
+  chains, relation checks gated, shared id/long
+  table); callgrind Ir medium parse -15.26%,
+  medium error -13.30%, large parse -15.54%;
+  output dumps 10/10 identical.
+- **Fuzz round 12 (C)** (`tools/fuzz-r12`, 7
+  families: reqifchain/flatglob/delimeq/multidyn/
+  stylenarrow/envbytes/flathelp12): 4200/4200
+  exact both seeds, dynamic 7000/7000, locale
+  600/600 on the integrated tree (A's flatten_help
+  kept; C's duplicate dropped, its unknown-long
+  dots flag adapted to A's renderer; one narrow-
+  COLUMNS flat-help section divergence found at
+  integration and fixed). Library fixes: global
+  requires_if assert scope, parent
+  term_width/styles propagation, dynamic
+  invalid-UTF8 prefix + `--` escape, invalid-UTF8
+  env bool lossy, last-positional bare token, tip
+  search `--help`/`--version`. Regression
+  5123/5123 and round 11 re-run exact (below).
+- **Robustness (D)**: 763 -> 781 shapes;
+  short('-') asserts, help-subcommand derive
+  errors, cyclic requires oracle-measured legal,
+  get_count rework, full-u64 derive bounds
+  (bit-pattern emission, count defaults
+  `0..=255`).
+- Verification (integrated tree): in-binary
+  1115/1115 (1002 kept + 113 new: A 44 + C 12 +
+  D 57, 0 changed), run_tests pass=189 fail=0,
+  robustness 781/781, api-docs 752/0, zero tracked
+  Python. Largest module parse.prr 139,468 B.
+- No new compiler problems (the missing
+  `flatten_help` was a library API gap, now
+  implemented — not a compiler problem).
+  CL50/CL51/CL52/CL53 unchanged compiler-side.
+
 ## 0.27.0 — Step 22 (2026-12-23)
 
 Requires Pirbaba >= 0.13.1 (unchanged floor; v0.13.1
